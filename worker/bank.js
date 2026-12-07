@@ -65,3 +65,97 @@ C2:[
 ['Какой заголовок наиболее нейтрален для аналитической статьи?',['Факторы изменения потребительского спроса','Спрос сошёл с ума!','Вот это поворот: покупки исчезают','Кто виноват в покупательском хаосе?!'],'Факторы изменения потребительского спроса','Văn phong phân tích tránh giật gân và cảm thán.','Tiêu đề đầu mô tả chính xác chủ đề, không áp đặt đánh giá cảm xúc.']
 ]
 };
+
+// Vocabulary complements the grammar questions with distinct items at each level.
+// Each choice uses four different Vietnamese meanings from the same level.
+const vocabulary = {
+A1: [
+['дом','ngôi nhà'],['школа','trường học'],['стол','cái bàn'],['стул','cái ghế'],
+['окно','cửa sổ'],['дверь','cửa ra vào'],['вода','nước'],['хлеб','bánh mì'],
+['молоко','sữa'],['чай','trà'],['кофе','cà phê'],['сахар','đường ăn'],
+['соль','muối'],['мясо','thịt'],['рыба','cá'],['город','thành phố'],
+['улица','đường phố'],['магазин','cửa hàng'],['семья','gia đình'],['брат','anh hoặc em trai'],
+['сестра','chị hoặc em gái'],['мать','mẹ'],['отец','cha'],['друг','người bạn'],
+['работа','công việc'],['утро','buổi sáng'],['вечер','buổi tối'],['ночь','ban đêm'],
+['сегодня','hôm nay'],['завтра','ngày mai'],['спасибо','cảm ơn'],['пожалуйста','làm ơn / xin mời'],
+['здравствуйте','xin chào (lịch sự)'],['до свидания','tạm biệt'],['читать','đọc'],['писать','viết'],
+['говорить','nói'],['слушать','nghe'],['большой','to, lớn'],['маленький','nhỏ, bé'],
+['новый','mới'],['старый','cũ, già']
+],
+A2: [
+['вокзал','nhà ga'],['аэропорт','sân bay'],['остановка','trạm dừng'],['расписание','lịch trình'],
+['билет','vé'],['поездка','chuyến đi'],['чемодан','va li'],['гостиница','khách sạn'],
+['погода','thời tiết'],['температура','nhiệt độ'],['облако','đám mây'],['снег','tuyết'],
+['здоровье','sức khỏe'],['лекарство','thuốc'],['аптека','hiệu thuốc'],['больница','bệnh viện'],
+['завтрак','bữa sáng'],['обед','bữa trưa'],['ужин','bữa tối'],['счёт','hóa đơn / tài khoản'],
+['покупатель','người mua hàng'],['продавец','người bán hàng'],['размер','kích cỡ'],['скидка','khoản giảm giá'],
+['одежда','quần áo'],['обувь','giày dép'],['перчатки','găng tay'],['пальто','áo khoác dài'],
+['приглашать','mời'],['объяснять','giải thích'],['повторять','nhắc lại'],['забывать','quên'],
+['помнить','nhớ'],['выбирать','lựa chọn'],['помогать','giúp đỡ'],['встречать','đón, gặp'],
+['дорогой','đắt tiền'],['дешёвый','rẻ tiền'],['удобный','thuận tiện'],['свободный','rảnh / tự do'],
+['занятый','bận'],['вкусный','ngon']
+],
+B1: [
+['впечатление','ấn tượng'],['возможность','khả năng / cơ hội'],['решение','quyết định / lời giải'],['причина','nguyên nhân'],
+['последствие','hậu quả'],['привычка','thói quen'],['поведение','hành vi'],['отношение','thái độ / mối quan hệ'],
+['образование','giáo dục'],['профессия','nghề nghiệp'],['собеседование','buổi phỏng vấn'],['зарплата','tiền lương'],
+['объявление','thông báo / quảng cáo'],['заявление','đơn / lời tuyên bố'],['документ','tài liệu / giấy tờ'],['подпись','chữ ký'],
+['окружающая среда','môi trường xung quanh'],['загрязнение','sự ô nhiễm'],['природа','thiên nhiên'],['население','dân số'],
+['достижение','thành tựu'],['неудача','sự thất bại'],['успех','sự thành công'],['цель','mục tiêu'],
+['советовать','khuyên'],['предлагать','đề nghị'],['соглашаться','đồng ý'],['отказываться','từ chối'],
+['обсуждать','thảo luận'],['сравнивать','so sánh'],['развиваться','phát triển'],['участвовать','tham gia'],
+['зависеть','phụ thuộc'],['влиять','ảnh hưởng'],['достигать','đạt được'],['избегать','tránh'],
+['полезный','hữu ích'],['вредный','có hại'],['надёжный','đáng tin cậy'],['вероятный','có khả năng xảy ra'],
+['самостоятельный','tự lập'],['ответственный','có trách nhiệm']
+],
+B2: [
+['противоречие','sự mâu thuẫn'],['преимущество','ưu điểm / lợi thế'],['недостаток','khuyết điểm / sự thiếu hụt'],['обстоятельство','hoàn cảnh / tình tiết'],
+['сотрудничество','sự hợp tác'],['конкуренция','sự cạnh tranh'],['предприятие','doanh nghiệp'],['производство','sự sản xuất'],
+['потребление','sự tiêu dùng'],['спрос','nhu cầu thị trường'],['прибыль','lợi nhuận'],['убыток','khoản thua lỗ'],
+['исследование','nghiên cứu'],['доказательство','bằng chứng / sự chứng minh'],['гипотеза','giả thuyết'],['вывод','kết luận'],
+['источник','nguồn'],['достоверность','độ xác thực'],['осведомлённость','mức độ nắm thông tin'],['предубеждение','thành kiến'],
+['компромисс','sự thỏa hiệp'],['разногласие','sự bất đồng'],['убеждение','niềm tin / sự thuyết phục'],['возражение','ý kiến phản đối'],
+['обосновывать','đưa ra căn cứ cho'],['подтверждать','xác nhận'],['опровергать','bác bỏ'],['предусматривать','dự liệu / quy định sẵn'],
+['осуществлять','thực hiện'],['преодолевать','vượt qua'],['способствовать','góp phần thúc đẩy'],['препятствовать','cản trở'],
+['существенный','đáng kể / thiết yếu'],['незначительный','không đáng kể'],['неизбежный','không thể tránh khỏi'],['целесообразный','hợp lý về mục đích'],
+['взаимный','lẫn nhau'],['устойчивый','ổn định / bền vững'],['предварительный','sơ bộ'],['окончательный','cuối cùng / dứt khoát'],
+['постепенно','dần dần'],['впоследствии','về sau']
+],
+C1: [
+['закономерность','tính quy luật'],['обусловленность','tính bị chi phối bởi điều kiện'],['предпосылка','tiền đề'],['правомерность','tính chính đáng / hợp pháp'],
+['состоятельность','tính vững chắc / năng lực đáp ứng'],['неоднозначность','tính đa nghĩa / không đơn nhất'],['преемственность','tính kế thừa liên tục'],['самобытность','bản sắc riêng độc đáo'],
+['мировоззрение','thế giới quan'],['суждение','phán đoán / nhận định'],['умозаключение','suy luận rút ra kết luận'],['заблуждение','quan niệm sai lầm'],
+['осмысление','sự suy ngẫm để hiểu'],['переосмысление','sự nhìn nhận lại ý nghĩa'],['вмешательство','sự can thiệp'],['взаимодействие','sự tương tác'],
+['разграничение','sự phân định ranh giới'],['соотношение','tương quan'],['расхождение','sự khác biệt / phân kỳ'],['сближение','sự xích lại gần nhau'],
+['пренебрежение','sự coi thường / bỏ mặc'],['снисхождение','sự khoan dung từ vị thế bề trên'],['возмущение','sự phẫn nộ'],['недоумение','sự ngỡ ngàng khó hiểu'],
+['усугублять','làm trầm trọng thêm'],['нивелировать','san bằng / xóa nhòa khác biệt'],['выявлять','phát hiện và làm rõ'],['подразумевать','hàm ý'],
+['соотносить','đặt trong quan hệ tương quan'],['оспаривать','tranh bác tính đúng đắn'],['воплощать','hiện thực hóa / thể hiện cụ thể'],['отождествлять','đồng nhất hóa'],
+['исчерпывающий','đầy đủ đến mức bao quát hết'],['неотъемлемый','không thể tách rời'],['всеобъемлющий','bao trùm toàn diện'],['уместный','phù hợp với tình huống'],
+['несоизмеримый','không thể so cùng thước đo'],['непреложный','không thể phủ nhận hay thay đổi'],['мнимый','tưởng là có nhưng không thực'],['двусмысленный','có hai nghĩa / nước đôi'],
+['вопреки','bất chấp / trái với'],['посредством','thông qua phương tiện']
+],
+C2: [
+['иносказание','lối nói ngụ ý qua hình ảnh khác'],['недосказанность','điều được để lửng không nói hết'],['подоплёка','nguyên do sâu kín phía sau'],['подтекст','ý ngầm dưới lời văn'],
+['коннотация','sắc thái nghĩa liên tưởng'],['пресуппозиция','tiền giả định'],['имплицитность','tính hàm ẩn'],['эксплицитность','tính hiển ngôn'],
+['двоякость','tính hai mặt / hai cách hiểu'],['казуистика','lối lập luận lắt léo bám tiểu tiết'],['софистика','ngụy biện có vẻ hợp lý'],['демагогия','lối mị dân bằng lời lẽ'],
+['эклектика','sự pha trộn thiếu nhất quán hệ thống'],['апелляция','sự viện dẫn / kháng cáo'],['аллюзия','sự ám chỉ đến tác phẩm hay sự kiện'],['реминисценция','sự gợi nhắc dấu vết tác phẩm trước'],
+['градация','phép tăng hoặc giảm dần mức độ'],['антитеза','phép đối lập'],['оксюморон','phép kết hợp những ý đối nghịch'],['эвфемизм','uyển ngữ'],
+['плеоназм','sự thừa nghĩa trong diễn đạt'],['тавтология','sự lặp lại cùng nội dung bằng từ gần nhau'],['анахронизм','chi tiết sai lệch niên đại'],['неологизм','từ ngữ mới xuất hiện'],
+['инвектива','lời công kích gay gắt'],['панегирик','lời tụng ca hết mực'],['резонёрство','lối giảng giải dài dòng lên mặt'],['обскурантизм','tư tưởng chống tri thức và tiến bộ'],
+['благоговение','lòng kính ngưỡng sâu sắc'],['подобострастие','thái độ khúm núm lấy lòng'],['щепетильность','sự cẩn trọng về danh dự và nguyên tắc'],['непритязательность','tính giản dị không đòi hỏi cao'],
+['небезызвестный','khá nổi tiếng (cách nói phủ định kép)'],['достопамятный','đáng ghi nhớ (văn phong trang trọng)'],['злободневный','mang tính thời sự cấp thiết'],['одиозный','tai tiếng đến mức gây ác cảm'],
+['умозрительный','thuần suy lý trừu tượng'],['конъюнктурный','chạy theo tình thế để vụ lợi'],['априорный','có trước và độc lập với kinh nghiệm'],['безапелляционный','quả quyết không chấp nhận tranh luận'],
+['исподволь','âm thầm từng chút một'],['подспудно','ngấm ngầm dưới bề mặt']
+]
+};
+for (const [level, entries] of Object.entries(vocabulary)) {
+ for (const [index, [word, meaning]] of entries.entries()) {
+  bank[level].push([
+   `Chọn nghĩa tiếng Việt phù hợp với «${word}».`,
+   [meaning, ...[1, 7, 19].map(offset => entries[(index + offset) % entries.length][1])],
+   meaning,
+   'Chú ý nghĩa thông dụng và sắc thái của từ hoặc cụm từ.',
+   `«${word}» có nghĩa là: ${meaning}.`
+  ]);
+ }
+}

@@ -3,3 +3,5 @@ site.tar.gz
 
 .env*
 .dev.vars
+
+node_modules/
