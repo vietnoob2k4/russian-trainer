@@ -5,3 +5,6 @@ site.tar.gz
 .dev.vars
 
 node_modules/
+
+.next/
+out/

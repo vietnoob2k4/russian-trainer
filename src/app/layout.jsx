@@ -1,0 +1,20 @@
+import "./globals.css";
+import { TrainerProvider } from "@/components/trainer-provider";
+import { AppShell } from "@/components/app-shell";
+
+export const metadata = {
+  title: "Russo · Luyện tiếng Nga mỗi ngày",
+  description:
+    "Luyện tiếng Nga A1–C2, kho đề MongoDB, thi và luyện tập với giải thích bằng tiếng Việt.",
+};
+export default function RootLayout({ children }) {
+  return (
+    <html lang="vi">
+      <body>
+        <TrainerProvider>
+          <AppShell>{children}</AppShell>
+        </TrainerProvider>
+      </body>
+    </html>
+  );
+}

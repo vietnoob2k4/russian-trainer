@@ -1,0 +1,151 @@
+import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
+import path from "node:path";
+import { sceneSvg } from "./illustrations.mjs";
+
+const hash = (text) => createHash("sha256").update(text).digest("hex");
+const inFlight = new Map();
+const sampleAssets = new Map();
+export const memoryAssetStore = {
+  getAsset: async (id) => sampleAssets.get(id),
+  saveAsset: async (asset) => {
+    sampleAssets.set(asset._id, asset);
+  },
+};
+export function synthesizeRussian(text) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      "python3",
+      [path.join(process.cwd(), "scripts/synthesize.py")],
+      { stdio: ["pipe", "pipe", "pipe"] },
+    );
+    const chunks = [];
+    let size = 0;
+    const timer = setTimeout(() => child.kill(), 20000);
+    child.stdout.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > 6000000) child.kill();
+      else chunks.push(chunk);
+    });
+    child.stderr.resume();
+    child.on("error", () => {
+      clearTimeout(timer);
+      reject(
+        new Error(
+          "Máy chủ chưa có Python3 và giọng Nga eSpeak NG để tạo bản nghe.",
+        ),
+      );
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code !== 0 || !size)
+        reject(
+          new Error(
+            "Không tạo được bản nghe tiếng Nga. Kiểm tra giọng đọc trên máy chủ.",
+          ),
+        );
+      else resolve(Buffer.concat(chunks));
+    });
+    child.stdin.on("error", () => {});
+    child.stdin.end(text);
+  });
+}
+async function ensureAsset(store, id, mime, provider, generate) {
+  if (await store.getAsset(id)) return id;
+  if (!inFlight.has(id))
+    inFlight.set(
+      id,
+      Promise.resolve()
+        .then(generate)
+        .finally(() => inFlight.delete(id)),
+    );
+  const data = await inFlight.get(id);
+  await store.saveAsset({
+    _id: id,
+    mime,
+    provider,
+    data: Buffer.from(data).toString("base64"),
+  });
+  return id;
+}
+export async function prepareQuestionMedia(
+  items,
+  store,
+  { synthesize = synthesizeRussian } = {},
+) {
+  const result = [];
+  for (const item of items) {
+    const q = { ...item };
+    if (q.imageScene)
+      q.imageId = await ensureAsset(
+        store,
+        "image-" + hash(sceneSvg(q.imageScene)),
+        "image/svg+xml",
+        "russo-vector-v1",
+        () => Buffer.from(sceneSvg(q.imageScene)),
+      );
+    if (q.audioText)
+      q.audioId = await ensureAsset(
+        store,
+        "audio-" + hash("espeak-ru-145-v1:" + q.audioText),
+        "audio/wav",
+        "espeak-ng-ru",
+        () => synthesize(q.audioText),
+      );
+    result.push(q);
+  }
+  return result;
+}
+export async function transcribeRecording(env, audio, mime) {
+  if (!env.OPENAI_API_KEY)
+    throw new Error(
+      "Chưa có API AI để chuyển bản ghi thành văn bản. Bạn vẫn có thể lưu và nghe lại bản ghi.",
+    );
+  const form = new FormData();
+  const extension =
+    mime === "audio/mp4"
+      ? "m4a"
+      : mime === "audio/ogg"
+        ? "ogg"
+        : mime === "audio/wav"
+          ? "wav"
+          : "webm";
+  form.append(
+    "file",
+    new Blob([Buffer.from(audio, "base64")], { type: mime }),
+    "speech." + extension,
+  );
+  form.append("model", env.OPENAI_TRANSCRIBE_MODEL || "gpt-transcribe");
+  const response = await fetch(
+    "https://api.openai.com/v1/audio/transcriptions",
+    {
+      method: "POST",
+      headers: { Authorization: "Bearer " + env.OPENAI_API_KEY },
+      body: form,
+      signal: AbortSignal.timeout(90000),
+    },
+  );
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    if (
+      detail.error?.code === "insufficient_quota" ||
+      detail.error?.type === "insufficient_quota"
+    )
+      throw new Error(
+        "API đã hết credit. Bản ghi đã lưu; bạn có thể nghe lại và tự nhập lời nói để tiếp tục.",
+      );
+    throw new Error(
+      "Không chuyển được giọng nói thành văn bản. Bản ghi đã lưu; hãy thử lại hoặc tự nhập lời nói.",
+    );
+  }
+  const data = await response.json();
+  if (
+    typeof data.text !== "string" ||
+    !data.text.trim() ||
+    data.text.length > 5000
+  )
+    throw new Error(
+      "Không nhận được bản chép lời hợp lệ. Hãy kiểm tra bản ghi hoặc tự nhập lời nói.",
+    );
+  return data.text.trim();
+}

@@ -1,17 +1,24 @@
 # Russo — Luyện tiếng Nga
 
-Web tiếng Việt để luyện tiếng Nga A1–C2, 30/40/50 câu mỗi bài. Backend Node.js kết nối MongoDB Atlas, lưu đề AI và tái sử dụng để giảm số lần gọi AI. Chỉ nút “Tạo đề mới bằng AI” mới gọi AI ra đề.
+Web tiếng Việt để luyện tiếng Nga A1–C2, 30/40/50 câu mỗi bài. Ứng dụng Next.js App Router kết nối MongoDB Atlas, lưu đề AI và tái sử dụng để giảm số lần gọi AI. Chỉ nút “Tạo đề mới bằng AI” mới gọi AI ra đề.
 
 ## Chạy trên máy
 
-Yêu cầu Node.js 22.9 trở lên và npm.
+Yêu cầu Node.js 20.9 trở lên (khuyến nghị Node.js 22 LTS) và npm.
 
 ```bash
 npm install
+npm run dev
+```
+
+Truy cập http://localhost:4173. `npm run dev` chạy Next.js với cập nhật mã nguồn tự động. Chạy bản production bằng:
+
+```bash
+npm run build
 npm start
 ```
 
-Hoặc mở `start-russo.sh`. Truy cập http://localhost:4173. Backend chỉ lắng nghe trên máy cục bộ (`127.0.0.1`). `npm start` tự build và đọc `.env.local` nếu có; không đưa file này lên Git.
+Hoặc mở `start-russo.sh` để build rồi chạy production. Next.js tự đọc `.env.local`; không đưa file này lên Git. Server chỉ lắng nghe trên máy cục bộ (`127.0.0.1`).
 
 Khi mở app, nhập **username và password của tài khoản MongoDB Database Access**, không phải tài khoản đăng nhập website Atlas:
 
@@ -90,12 +97,56 @@ npm run validate
 
 Tests dùng MongoDB và AI mô phỏng, không gửi yêu cầu đến Atlas hoặc OpenAI thật. Kiểm tra 6 trình độ, 30/40/50 câu, giấu đáp án, chấm điểm, mã hóa token, đăng nhập/ngắt kết nối/hết phiên, chống gửi khác origin, tái sử dụng đề, chỉ tạo mới khi yêu cầu rõ ràng, giữ các đề cũ, không gọi AI khi kho trống, cache chấm theo nội dung, lỗi DB và các yêu cầu đồng thời. Kết nối Atlas thật cần nhập tài khoản trong app.
 
-## Mã nguồn và triển khai
+## Bài tập đa kỹ năng
 
-- UI: `web/`.
-- API tạo/chấm đề dùng chung: `worker/index.js`.
-- Kết nối, lưu và đọc MongoDB: `backend/database.mjs`.
-- Phiên đăng nhập và HTTP server Node.js: `backend/server.mjs`.
-- Điểm vào server: `scripts/dev.mjs`.
+Màn hình thiết kế có lựa chọn **Toàn diện**, Đọc, Viết & dịch, Nghe, Nói, Ngữ pháp, Nhìn ảnh hoặc Trắc nghiệm cơ bản. Bộ mẫu toàn diện có 50 câu mỗi trình độ; chọn 30/40 câu vẫn giữ đủ các nhóm kỹ năng. Có 12 dạng mới: đọc trắc nghiệm, đọc trả lời ngắn, điền từ, sửa lỗi ngữ pháp, dịch, viết tự luận, nhìn tranh điền từ, nghe trắc nghiệm, chính tả, nói theo tình huống, sắp xếp từ và hoàn thành hội thoại. Hai dạng cũ (`choice`, `short`) vẫn tương thích.
 
-`npm run build` vẫn tạo Worker độc lập trong `dist/server/index.js`. **Chức năng MongoDB chạy qua backend Node.js**, không nằm trong gói Worker độc lập trước đây trên ChatGPT Sites. Bản Worker cũ vẫn dùng được bài mẫu; muốn dùng MongoDB hãy chạy bằng `npm start` hoặc `start-russo.sh`. Task này không triển khai backend ra Internet.
+Trong kho đề, **Thêm 6 đề bốn kỹ năng · 300 câu** lưu bộ A1–C2, ảnh minh họa và bản nghe. Các đề dùng ID `skills-v1-A1`…`skills-v1-C2`; bấm lại không nhân bản. Đề cũ vẫn được giữ. Đề chuyên một kỹ năng có thể cần tạo AI mới nếu kho chưa đủ 30–50 câu phù hợp. AI nhận kế hoạch loại câu cụ thể và phải trả đúng đủ số câu; chỉ nút tạo đề mới gọi AI ra đề.
+
+Hai collection mới:
+
+- `assets`: ảnh SVG không có chữ và âm thanh WAV, dùng ID băm nội dung/cấu hình để chia sẻ giữa các câu hỏi. `questions` tham chiếu `imageId`/`audioId`, đồng thời giữ kịch bản nghe ở server. Không đưa kịch bản vào đề công khai trước khi chấm.
+- `recordings`: bản ghi nói theo tài khoản DB, lượt làm và câu hỏi; lưu âm thanh, MIME và bản chép lời nếu có. Bản ghi của tài khoản khác không đọc được. Bài đã nộp không sửa bản ghi. Bản ghi và nguyên văn bản chép lời được lưu để người học xem lại.
+
+Âm thanh được tổng hợp tiếng Nga **trên máy chủ**, tạo một lần khi chuẩn bị đề rồi lưu DB; bấm phát hoặc nghe lại không gọi API. Cần Python3, thư viện hệ thống `libespeak-ng` và dữ liệu giọng `ru` (đã có trên máy hiện tại). Giọng tổng hợp có thể nghe máy móc; đây chưa phải thu âm người bản xứ. `scripts/synthesize.py` dùng thư viện hệ thống, không tải dịch vụ bên ngoài. Nếu đổi engine/tốc độ, đổi phiên bản khóa cache âm thanh. Khi chưa kết nối DB, tài nguyên bài mẫu nằm trong bộ nhớ tiến trình.
+
+Bài nói có ghi âm tối đa 60 giây / 900 KB, nghe lại và tự lưu DB khi có kết nối. Chỉ nút **Chép lời bằng AI** gửi bản ghi đến OpenAI `/v1/audio/transcriptions`; model mặc định `gpt-transcribe`, có thể đổi bằng `OPENAI_TRANSCRIBE_MODEL`. Cùng bản ghi đã có bản chép lời được tái sử dụng. Người học có thể tự nhập/sửa lời nói mà không gọi API. Chấm từ bản chép lời chỉ đánh giá nội dung/ngôn ngữ, **không đo phát âm, trọng âm hoặc độ trôi chảy**.
+
+Trắc nghiệm, sửa ngữ pháp, điền từ, ảnh, chính tả và sắp xếp câu chấm theo đáp án, không gọi AI. Bản dịch/câu mở có thể được AI xem xét và cache. Bài viết/nói trong bộ mẫu mặc định trả rubric và đoạn minh họa, đánh dấu `needsReview` với `score: null`, không tự tính sai là 0. Có thể bấm **Chấm câu này bằng AI** khi luyện hoặc **Nộp và chấm phần tự luận bằng AI** ở cuối bài. Điểm tổng và điểm theo kỹ năng chỉ tính câu đã chấm; giao diện hiển thị rõ số câu còn cần đánh giá. Lỗi quota không tự thay đáp án hay xóa bài đang làm.
+
+## Cấu trúc Next.js
+
+```text
+src/
+  app/
+    layout.jsx             # Root layout và metadata
+    page.jsx               # Thiết kế buổi luyện
+    globals.css
+    library/page.jsx       # Kho đề đã lưu
+    exam/page.jsx          # Làm bài
+    result/page.jsx        # Kết quả trong phiên
+    history/page.jsx       # Lịch sử
+    history/[id]/page.jsx   # Xem lại bài từ MongoDB
+    guide/page.jsx
+    api/**/route.js         # Next.js Route Handlers
+  components/              # React components, provider và từng màn hình
+  lib/
+    client/                # Cấu hình UI và hook phân trang
+    server/
+      runtime.js           # Ranh giới server-only, singleton backend
+      api-handler.mjs      # Xác thực MongoDB, cookie và phiên kết nối
+      database.mjs         # Repository MongoDB
+      exam-service.mjs     # Các thao tác đề và lịch sử
+      exam-tokens.mjs      # Mã hóa token đề
+      grading.mjs          # Chấm và tái sử dụng kết quả
+      openai-client.mjs    # OpenAI Responses và schema
+      question-bank.mjs    # Ngân hàng trắc nghiệm cũ
+      skills-bank.mjs      # Bộ mẫu đa kỹ năng A1–C2
+      exercise-media.mjs   # Tạo/cache tài nguyên và chép lời
+      illustrations.mjs    # Tranh vector không tiết lộ đáp án
+tests/                     # Kiểm thử nghiệp vụ với MongoDB/AI mô phỏng
+```
+
+Layout và các page là Server Components; phần tương tác dùng Client Components. Các trang dùng Next Router, không còn thay giao diện bằng `innerHTML`. API dùng chuẩn Request/Response của Route Handlers, Node.js runtime; MongoDB, đáp án và cấu hình AI chỉ được import từ phía server. Các endpoint `/api/...` cũ được giữ tương thích. Không còn server HTTP tự viết hoặc bước nhúng HTML/CSS/JS thành Worker.
+
+`runtime.js` giữ một backend trong mỗi tiến trình để các route dùng chung phiên DB và khóa mã hóa, kể cả khi tải lại module trong development. Bản này dành cho một tiến trình Node.js lâu dài trên máy cá nhân. Nếu triển khai nhiều instance/serverless, cần chuyển kho phiên và khóa ký/mã hóa sang hạ tầng dùng chung trước. Chưa triển khai ứng dụng ra Internet.
