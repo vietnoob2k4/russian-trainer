@@ -58,7 +58,7 @@ export function HistoryScreen() {
       </h1>
       <p className="lead">
         {connected
-          ? "Lưu trong MongoDB theo tài khoản DB đang kết nối. Mở lại bài để xem từng câu trả lời và giải thích."
+          ? "Lưu trong MongoDB theo tài khoản đang đăng nhập. Mở lại bài để xem từng câu trả lời và giải thích."
           : "Chưa kết nối MongoDB. Các mục dưới đây là tóm tắt trên thiết bị này."}
       </p>
       {connected && (

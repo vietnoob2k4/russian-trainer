@@ -18,9 +18,9 @@ npm run build
 npm start
 ```
 
-Hoặc mở `start-russo.sh` để build rồi chạy production. Next.js tự đọc `.env.local`; không đưa file này lên Git. Server chỉ lắng nghe trên máy cục bộ (`127.0.0.1`).
+Hoặc mở `start-russo.sh` để tự dừng dịch vụ đang chiếm cổng 4173, build rồi chạy production. Script dùng `lsof` và chờ tối đa 5 giây trước khi buộc dừng tiến trình chưa thoát. Next.js tự đọc `.env.local`; không đưa file này lên Git. Server chỉ lắng nghe trên máy cục bộ (`127.0.0.1`).
 
-Khi mở app, nhập **username và password của tài khoản MongoDB Database Access**, không phải tài khoản đăng nhập website Atlas:
+App tự kết nối MongoDB bằng `appsettings.local.json` ở thư mục gốc dự án, không yêu cầu nhập username/password trên giao diện. File này đã được cấu hình trên máy hiện tại, được bỏ qua bởi Git và chỉ backend đọc. Khi thiết lập ở máy khác, sao chép `appsettings.example.json` thành `appsettings.local.json`, điền `MongoDB.Username` và `MongoDB.Password`, rồi khởi động lại server. Đây là tài khoản MongoDB Database Access, không phải tài khoản Windows hay tài khoản đăng nhập website Atlas.
 
 - Cluster: `cluster0.48ebnyh.mongodb.net`.
 - Database: `russian_trainer`, được tạo khi ghi dữ liệu đầu tiên.
@@ -29,7 +29,37 @@ Khi mở app, nhập **username và password của tài khoản MongoDB Database
 
 Backend dùng MongoDB Node.js driver với TLS của URI `mongodb+srv`, chuyển username/password qua tùy chọn `auth` thay vì ghép vào URI. Xem [MongoDB SCRAM authentication](https://www.mongodb.com/docs/drivers/node/current/security/authentication/scram/) và [connection pools](https://www.mongodb.com/docs/drivers/node/current/connect/connection-options/connection-pools/).
 
-Mật khẩu không lưu trong localStorage, sessionStorage, cookie hay file cấu hình. Driver giữ thông tin xác thực trong bộ nhớ backend trong thời gian kết nối. Cookie `HttpOnly`, `SameSite=Strict` chỉ chứa mã phiên ngẫu nhiên; phiên hết hạn sau 4 giờ hoặc khi backend khởi động lại. Nút MongoDB ở thanh điều hướng đóng kết nối và cho nhập lại tài khoản. Có thể chọn **Luyện bài mẫu không cần DB**.
+Mật khẩu MongoDB được lưu trong file cấu hình riêng theo yêu cầu, không gửi xuống giao diện hoặc lưu trong trình duyệt. Backend dùng một connection pool chung cho cấu hình dự án. Nếu chưa kết nối được, app hiển thị nút thử lại; cần DB để xác thực tài khoản. Sau khi sửa file cấu hình, khởi động lại server để áp dụng. Không commit hoặc chia sẻ file chứa mật khẩu.
+
+## Đăng nhập và phân quyền
+
+Lần đầu mở app sau khi kết nối DB, màn hình **Thiết lập tài khoản** yêu cầu đặt hai tên đăng nhập và mật khẩu riêng:
+
+- **Tài khoản ra đề**: tạo đề mới bằng AI, thêm bộ đề mẫu vào kho và mở đề để thử luyện.
+- **Tài khoản làm bài**: chọn đề đã lưu, ghép đề ngẫu nhiên, luyện bài mẫu, thi và xem lịch sử của mình. Không được tạo hoặc thêm đề, kể cả khi gọi trực tiếp API.
+
+Tên đăng nhập gồm 3–40 ký tự a–z, số, `_`, `.` hoặc `-`; mật khẩu cần 8–128 ký tự. Thiết lập xong app đăng nhập tài khoản ra đề. Dùng **Đăng xuất** để chuyển tài khoản. Đây là tài khoản của ứng dụng, độc lập với thông tin MongoDB trong appsettings. Không có mật khẩu mặc định.
+
+Collection `accounts` giữ một bản thiết lập gồm hai tài khoản, tạo nguyên tử để tránh ghi đè khi thiết lập đồng thời. Mật khẩu được băm bằng scrypt với salt riêng; không lưu mật khẩu rõ. `account_sessions` giữ mã băm token và ngày hết hạn, có TTL index. Cookie phiên dùng HttpOnly, SameSite=Strict và Secure khi chạy HTTPS; phiên kéo dài 12 giờ, tồn tại qua lần khởi động server và bị thu hồi khi đăng xuất. API giới hạn số lần đăng nhập và kiểm tra cùng origin. App hiện vẫn chỉ lắng nghe trên localhost.
+
+Kho đề/câu hỏi và cache chấm được dùng chung. Lịch sử, bản ghi âm và token bài làm tách theo ID tài khoản ứng dụng. Lịch sử cũ theo tài khoản MongoDB và tóm tắt localStorage cũ vẫn được giữ nguyên, không tự gán cho một trong hai tài khoản mới.
+
+## Bàn phím Cyrillic
+
+Sau khi đăng nhập, nút **⌨ РУ** luôn nằm ở góc dưới bên phải. Chọn ô trả lời rồi mở bàn phím để nhập đủ 33 chữ cái tiếng Nga, gồm `ё`, chuyển chữ hoa, thêm dấu cách, xuống dòng hoặc xóa. Chữ được chèn tại con trỏ hoặc thay phần đang chọn, đồng bộ với câu trả lời và tuân thủ giới hạn độ dài của ô. Không nhập vào ô mật khẩu. Bấm lại nút, dấu × hoặc Esc để đóng; giao diện tự thu gọn theo màn hình điện thoại.
+
+## Trang quản trị
+
+Đăng nhập tài khoản ra đề ban đầu rồi chọn **Quản trị** hoặc mở `/admin`. Tài khoản này tự có quyền admin, kể cả khi đã tạo từ phiên bản trước. Người làm bài và tài khoản ra đề thường không được truy cập API quản trị.
+
+- **Tổng quan**: số tài khoản, đề đang hiển thị/đã ẩn, câu hỏi dùng chung, bài đã nộp và kết quả chấm được tái sử dụng.
+- **Tài khoản**: tạo thêm quản trị viên, người ra đề hoặc người làm bài; đổi vai trò, khóa/mở khóa, đặt lại mật khẩu. Hỗ trợ tối đa 200 tài khoản. Không tự khóa hoặc bỏ quyền admin của chính mình; phải giữ ít nhất một admin đang hoạt động. Mỗi lần sửa quyền, khóa/mở khóa hoặc đổi mật khẩu đều thu hồi phiên cũ. Các cập nhật tài khoản dùng revision để tránh ghi đè khi hai admin thao tác đồng thời.
+- **Đề thi**: tìm theo tên/chủ đề, lọc trình độ/trạng thái, đổi tên, xem toàn bộ câu hỏi và đáp án, ẩn/khôi phục. Đề bị ẩn không còn trong kho của người học và không góp câu vào đề ngẫu nhiên; bài đã nộp vẫn giữ nguyên. Không xóa câu hỏi dùng chung khi ẩn đề.
+- **Câu hỏi**: tìm trong nội dung, lọc dạng bài, xem đáp án, giải thích và kịch bản nghe. Đây là mục tra cứu ngân hàng câu hỏi; không sửa trực tiếp nội dung bất biến đang được nhiều đề sử dụng.
+- **Bài làm**: xem bài đã nộp của mọi tài khoản, lọc theo người học, mở từng câu trả lời và kết quả chấm. Dữ liệu từ trước khi có tài khoản ứng dụng được ghi nhãn “Dữ liệu cũ”.
+- **Hệ thống**: trạng thái DB, việc cấu hình AI, model ra đề và thời hạn phiên. Không trả khóa API, thông tin kết nối hoặc mã băm mật khẩu về giao diện. Trạng thái có khóa AI không đồng nghĩa tài khoản OpenAI còn credit.
+
+Các danh sách đề, câu hỏi và bài làm phân trang 20 mục. Trang quản trị không tự gọi AI. Kho đề/câu hỏi/cache vẫn dùng chung; lịch sử cá nhân tiếp tục chỉ hiện bài của tài khoản đó, ngoài quyền xem toàn bộ của admin. Tài khoản vẫn lưu trong tài liệu `accounts` hiện có; không cần thiết lập lại hai tài khoản ban đầu.
 
 ## Cấu trúc MongoDB
 
@@ -70,7 +100,7 @@ Nút **Đề ngẫu nhiên** ghép 30/40/50 câu khác nhau từ `questions`, th
 
 Khi nộp bài có kết nối MongoDB, backend chấm điểm rồi lưu vào collection `attempts`: đề đã làm với thứ tự câu/lựa chọn thực tế, từng câu trả lời, điểm và nhận xét, thời gian, chế độ và ngày nộp. Điểm được tính ở backend; gửi lại cùng lượt không tạo lịch sử trùng hoặc chấm lại. Đã nộp thì làm lại cần bắt đầu lượt mới.
 
-Mục **Lịch sử làm bài** hiển thị các lượt của tài khoản DB đang đăng nhập, mới nhất trước, phân trang 20 lượt. **Xem lại bài** mở đúng kết quả đã lưu, không gọi AI. Lịch sử vẫn còn sau khi khởi động lại backend hoặc đổi trình duyệt nếu dùng cùng tài khoản DB. Tóm tắt cũ trong localStorage vẫn hiển thị riêng; những bài cũ chỉ có điểm sẽ không có chi tiết để mở lại. Chưa kết nối DB thì chỉ lưu tóm tắt trên thiết bị.
+Mục **Lịch sử làm bài** hiển thị các lượt của tài khoản ứng dụng đang đăng nhập, mới nhất trước, phân trang 20 lượt. **Xem lại bài** mở đúng kết quả đã lưu, không gọi AI. Lịch sử vẫn còn sau khi khởi động lại backend hoặc đổi trình duyệt khi đăng nhập cùng tài khoản. Trình duyệt lưu thêm tóm tắt theo ID tài khoản, không trộn lịch sử khi chuyển người dùng.
 
 ## Thi và luyện tập
 
@@ -95,7 +125,7 @@ npm test
 npm run validate
 ```
 
-Tests dùng MongoDB và AI mô phỏng, không gửi yêu cầu đến Atlas hoặc OpenAI thật. Kiểm tra 6 trình độ, 30/40/50 câu, giấu đáp án, chấm điểm, mã hóa token, đăng nhập/ngắt kết nối/hết phiên, chống gửi khác origin, tái sử dụng đề, chỉ tạo mới khi yêu cầu rõ ràng, giữ các đề cũ, không gọi AI khi kho trống, cache chấm theo nội dung, lỗi DB và các yêu cầu đồng thời. Kết nối Atlas thật cần nhập tài khoản trong app.
+Tests dùng MongoDB và AI mô phỏng, không gửi yêu cầu đến Atlas hoặc OpenAI thật. Kiểm tra 6 trình độ, 30/40/50 câu, giấu đáp án, chấm điểm, mã hóa token, chống gửi khác origin, tái sử dụng đề, chỉ tạo mới khi yêu cầu rõ ràng, giữ các đề cũ, không gọi AI khi kho trống, cache chấm theo nội dung, lỗi DB và các yêu cầu đồng thời. Tests tài khoản kiểm tra thiết lập nguyên tử, mật khẩu/token được băm, phiên hết hạn/đăng xuất, phân quyền ở API, kho chung và lịch sử riêng. Kết nối Atlas thật đọc cấu hình dự án.
 
 ## Bài tập đa kỹ năng
 
@@ -106,7 +136,7 @@ Trong kho đề, **Thêm 6 đề bốn kỹ năng · 300 câu** lưu bộ A1–C
 Hai collection mới:
 
 - `assets`: ảnh SVG không có chữ và âm thanh WAV, dùng ID băm nội dung/cấu hình để chia sẻ giữa các câu hỏi. `questions` tham chiếu `imageId`/`audioId`, đồng thời giữ kịch bản nghe ở server. Không đưa kịch bản vào đề công khai trước khi chấm.
-- `recordings`: bản ghi nói theo tài khoản DB, lượt làm và câu hỏi; lưu âm thanh, MIME và bản chép lời nếu có. Bản ghi của tài khoản khác không đọc được. Bài đã nộp không sửa bản ghi. Bản ghi và nguyên văn bản chép lời được lưu để người học xem lại.
+- `recordings`: bản ghi nói theo tài khoản ứng dụng, lượt làm và câu hỏi; lưu âm thanh, MIME và bản chép lời nếu có. Bản ghi của tài khoản khác không đọc được. Bài đã nộp không sửa bản ghi. Bản ghi và nguyên văn bản chép lời được lưu để người học xem lại.
 
 Âm thanh được tổng hợp tiếng Nga **trên máy chủ**, tạo một lần khi chuẩn bị đề rồi lưu DB; bấm phát hoặc nghe lại không gọi API. Cần Python3, thư viện hệ thống `libespeak-ng` và dữ liệu giọng `ru` (đã có trên máy hiện tại). Giọng tổng hợp có thể nghe máy móc; đây chưa phải thu âm người bản xứ. `scripts/synthesize.py` dùng thư viện hệ thống, không tải dịch vụ bên ngoài. Nếu đổi engine/tốc độ, đổi phiên bản khóa cache âm thanh. Khi chưa kết nối DB, tài nguyên bài mẫu nằm trong bộ nhớ tiến trình.
 
@@ -134,7 +164,8 @@ src/
     client/                # Cấu hình UI và hook phân trang
     server/
       runtime.js           # Ranh giới server-only, singleton backend
-      api-handler.mjs      # Xác thực MongoDB, cookie và phiên kết nối
+      api-handler.mjs      # Kết nối DB tự động và xử lý API
+      app-settings.mjs     # Đọc cấu hình DB riêng ở server
       database.mjs         # Repository MongoDB
       exam-service.mjs     # Các thao tác đề và lịch sử
       exam-tokens.mjs      # Mã hóa token đề
@@ -149,4 +180,4 @@ tests/                     # Kiểm thử nghiệp vụ với MongoDB/AI mô ph�
 
 Layout và các page là Server Components; phần tương tác dùng Client Components. Các trang dùng Next Router, không còn thay giao diện bằng `innerHTML`. API dùng chuẩn Request/Response của Route Handlers, Node.js runtime; MongoDB, đáp án và cấu hình AI chỉ được import từ phía server. Các endpoint `/api/...` cũ được giữ tương thích. Không còn server HTTP tự viết hoặc bước nhúng HTML/CSS/JS thành Worker.
 
-`runtime.js` giữ một backend trong mỗi tiến trình để các route dùng chung phiên DB và khóa mã hóa, kể cả khi tải lại module trong development. Bản này dành cho một tiến trình Node.js lâu dài trên máy cá nhân. Nếu triển khai nhiều instance/serverless, cần chuyển kho phiên và khóa ký/mã hóa sang hạ tầng dùng chung trước. Chưa triển khai ứng dụng ra Internet.
+`runtime.js` giữ một backend trong mỗi tiến trình để các route dùng chung connection pool DB và khóa mã hóa, kể cả khi tải lại module trong development. Bản này dành cho một tiến trình Node.js lâu dài trên máy cá nhân. Nếu triển khai nhiều instance/serverless, cần chuyển kho phiên và khóa ký/mã hóa sang hạ tầng dùng chung trước. Chưa triển khai ứng dụng ra Internet.

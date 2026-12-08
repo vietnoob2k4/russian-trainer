@@ -81,9 +81,10 @@ export default function GuidePage() {
           bộ nhớ trang; tải lại trang sẽ mất bài chưa nộp.
         </p>
         <p>
-          Mật khẩu DB chỉ gửi đến backend để kết nối, không lưu trong trình
-          duyệt hoặc mã nguồn. Câu tự luận chưa có kết quả chấm phù hợp sẽ được
-          gửi tới OpenAI. Không cần nhập thông tin cá nhân vào bài viết.
+          Tài khoản DB được cấu hình trong appsettings.local.json của dự án.
+          Backend tự kết nối; mật khẩu không gửi xuống giao diện hay lưu trong
+          trình duyệt. Câu tự luận chưa có kết quả chấm phù hợp sẽ được gửi tới
+          OpenAI. Không cần nhập thông tin cá nhân vào bài viết.
         </p>
       </section>
     </>

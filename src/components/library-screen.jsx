@@ -19,6 +19,7 @@ export function LibraryScreen() {
     error,
     run,
     databaseSettings,
+    canCreate,
   } = useTrainer();
   const resource = usePaginatedResource("/api/exams");
   const disabled = busy || resource.loading;
@@ -85,16 +86,24 @@ export function LibraryScreen() {
             >
               Đề ngẫu nhiên · {settings.level} · {settings.count} câu
             </button>
-            <button
-              className="primary"
-              disabled={disabled}
-              onClick={seedSkills}
-            >
-              Thêm 6 đề bốn kỹ năng · 300 câu
-            </button>
-            <button className="secondary" disabled={disabled} onClick={seed}>
-              Thêm 6 đề mẫu vào kho
-            </button>
+            {canCreate && (
+              <>
+                <button
+                  className="primary"
+                  disabled={disabled}
+                  onClick={seedSkills}
+                >
+                  Thêm 6 đề bốn kỹ năng · 300 câu
+                </button>
+                <button
+                  className="secondary"
+                  disabled={disabled}
+                  onClick={seed}
+                >
+                  Thêm 6 đề mẫu vào kho
+                </button>
+              </>
+            )}
             <button
               className="secondary"
               disabled={disabled}
@@ -142,8 +151,9 @@ export function LibraryScreen() {
               <section className="panel empty">
                 <h2>Chưa có đề nào được lưu</h2>
                 <p>
-                  Nhấn “Thêm 6 đề mẫu vào kho” để luyện ngay, hoặc quay lại và
-                  chọn “Tạo đề mới bằng AI”.
+                  {canCreate
+                    ? "Nhấn “Thêm 6 đề mẫu vào kho” để luyện ngay, hoặc quay lại và chọn “Tạo đề mới bằng AI”."
+                    : "Người ra đề chưa thêm đề phù hợp. Bạn có thể luyện bộ bài mẫu ở trang chủ."}
                 </p>
               </section>
             )

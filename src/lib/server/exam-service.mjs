@@ -1,3 +1,4 @@
+import { hasSameOrigin } from "./request-origin.mjs";
 import {
   exerciseTypes,
   profiles,
@@ -176,10 +177,7 @@ export default {
       if (url.pathname.startsWith("/api/")) {
         if (request.method !== "POST")
           return json({ error: "Phương thức không hỗ trợ." }, 405);
-        if (
-          request.headers.get("origin") &&
-          request.headers.get("origin") !== url.origin
-        )
+        if (!hasSameOrigin(request))
           return json({ error: "Nguồn yêu cầu không hợp lệ." }, 403);
         const raw = await request.text();
         if (raw.length > 1500000)

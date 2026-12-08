@@ -8,3 +8,6 @@ node_modules/
 
 .next/
 out/
+
+# Private server-side project settings
+appsettings.local.json

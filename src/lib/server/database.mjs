@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { MongoClient } from "mongodb";
 import { profiles } from "../shared/exercise-types.js";
+import { createAccountStore } from "./accounts.mjs";
+import { createAdminStore } from "./admin.mjs";
 
 export const CLUSTER = "cluster0.48ebnyh.mongodb.net";
 export const DATABASE = "russian_trainer";
@@ -49,7 +51,15 @@ export async function connectDatabase(username, password) {
     await db.command({ ping: 1 });
     const store = createExamStore(db, username);
     await store.initialize();
-    return { store, close: () => client.close() };
+    const accounts = createAccountStore(db);
+    await accounts.initialize();
+    return {
+      store,
+      accounts,
+      admin: createAdminStore(db),
+      forUser: (id) => createExamStore(db, `app-user:${id}`),
+      close: () => client.close(),
+    };
   } catch {
     await client.close().catch(() => {});
     // Driver errors can contain connection details; never forward them to the browser/logs.
@@ -296,7 +306,7 @@ export function createExamStore(db, namespace = "default") {
       try {
         const documents = await exams
           .find(
-            { version: VERSION },
+            { version: VERSION, archived: { $ne: true } },
             { projection: { questions: 0, questionIds: 0 } },
           )
           .sort({ createdAt: -1, _id: 1 })
@@ -328,6 +338,7 @@ export function createExamStore(db, namespace = "default") {
             {
               version: VERSION,
               level,
+              archived: { $ne: true },
               ...(topic === "Tổng hợp" ? {} : { topic }),
             },
             { projection: { questionIds: 1, origin: 1 } },
@@ -466,9 +477,10 @@ export function createExamStore(db, namespace = "default") {
       try {
         existing = await exams.findOne(
           examId
-            ? { version: VERSION, _id: examId }
+            ? { version: VERSION, _id: examId, archived: { $ne: true } }
             : {
                 version: VERSION,
+                archived: { $ne: true },
                 level,
                 topic,
                 count: { $gte: count },

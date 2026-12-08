@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTrainer } from "./trainer-provider";
 import { ConnectionForm } from "./connection-form";
+import { AccountForm } from "./account-form";
+import { CyrillicKeyboard } from "./cyrillic-keyboard";
 
 const navigation = [
   ["/", "▦", "Luyện tập"],
@@ -15,8 +17,11 @@ export function AppShell({ children }) {
   const pathname = usePathname();
   const trainer = useTrainer();
   const { status, setupSkipped, connected, busy, error } = trainer;
+  const links = trainer.user?.isAdmin
+    ? [...navigation, ["/admin", "⚙", "Quản trị"]]
+    : navigation;
   const title =
-    navigation.find(([path]) => path === pathname)?.[2] ||
+    links.find(([path]) => path === pathname)?.[2] ||
     (pathname.startsWith("/history/")
       ? "Xem lại bài"
       : pathname === "/exam"
@@ -39,7 +44,7 @@ export function AppShell({ children }) {
         </Link>
         <div className="workspace-label">KHÔNG GIAN HỌC TẬP</div>
         <nav aria-label="Điều hướng">
-          {navigation.map(([path, icon, label]) => (
+          {links.map(([path, icon, label]) => (
             <Link
               key={path}
               href={path}
@@ -61,9 +66,9 @@ export function AppShell({ children }) {
           className="nav-item"
           id="database-settings"
           onClick={trainer.databaseSettings}
-          disabled={busy}
+          disabled={busy || connected}
         >
-          {connected ? "✓ MongoDB · Ngắt kết nối" : "▤ Kết nối MongoDB"}
+          {connected ? "✓ MongoDB · Tự kết nối" : "▤ Thử kết nối MongoDB"}
         </button>
         <div className="sidebar-card">
           <span className="small-label">TỪNG CHÚT MỖI NGÀY</span>
@@ -82,9 +87,20 @@ export function AppShell({ children }) {
           </div>
         </div>
         <div className="sidebar-footer">
-          <span className="avatar">B</span>
+          <span className="avatar">
+            {trainer.user?.username?.[0]?.toUpperCase() || "Я"}
+          </span>
           <div>
-            Người học tiếng Nga<small>Hành trình của riêng bạn</small>
+            {trainer.user?.username || "Người học tiếng Nga"}
+            <small>
+              {trainer.user
+                ? trainer.user.isAdmin
+                  ? "Quản trị viên"
+                  : trainer.canCreate
+                    ? "Tài khoản ra đề"
+                    : "Tài khoản làm bài"
+                : "Hành trình của riêng bạn"}
+            </small>
           </div>
         </div>
       </aside>
@@ -94,9 +110,26 @@ export function AppShell({ children }) {
             Không gian học tập <span>/</span>
             <strong>{title}</strong>
           </div>
-          <span className="header-note">
-            Привет! <span aria-hidden="true">☀</span> Hôm nay học một chút nhé.
-          </span>
+          {trainer.user ? (
+            <div className="account-actions">
+              <span className="account-label" title={trainer.user.username}>
+                {trainer.user.username} ·{" "}
+                {trainer.canCreate ? "Ra đề" : "Làm bài"}
+              </span>
+              <button
+                className="secondary"
+                disabled={busy || trainer.recordingActive}
+                onClick={trainer.logout}
+              >
+                Đăng xuất
+              </button>
+            </div>
+          ) : (
+            <span className="header-note">
+              Привет! <span aria-hidden="true">☀</span> Hôm nay học một chút
+              nhé.
+            </span>
+          )}
         </header>
         <main id="main" tabIndex={-1}>
           {!status ? (
@@ -109,6 +142,12 @@ export function AppShell({ children }) {
             )
           ) : !connected && !setupSkipped ? (
             <ConnectionForm />
+          ) : status.authRequired && !trainer.user ? (
+            connected ? (
+              <AccountForm />
+            ) : (
+              <ConnectionForm />
+            )
           ) : (
             children
           )}
@@ -118,6 +157,7 @@ export function AppShell({ children }) {
           mỗi ngày.
         </footer>
       </div>
+      {trainer.user && <CyrillicKeyboard />}
     </>
   );
 }

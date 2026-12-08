@@ -46,6 +46,16 @@ export function TrainerProvider({ children }) {
       });
       const data = await response.json();
       if (!response.ok) {
+        if (path === "/api/auth/setup" && response.status === 409)
+          setStatus((s) => ({ ...s, accountsConfigured: true }));
+        if (data.code === "AUTH_REQUIRED") {
+          setStatus((s) => ({ ...s, user: null }));
+          setExam(null);
+          setAnswers([]);
+          setChecks([]);
+          setResult(null);
+          setHistory([]);
+        }
         if (data.code === "DB_REQUIRED") {
           setStatus((s) => ({ ...s, dbConnected: false }));
           setSetupSkipped(false);
@@ -78,8 +88,20 @@ export function TrainerProvider({ children }) {
       .catch((e) => {
         if (!cancelled) setError(e.message);
       });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const user = status?.user;
+  const historyKey = user ? `russo.history.${user.id}` : "russo.history";
+  useEffect(() => {
+    if (!status || (status.authRequired && !user)) {
+      setHistory([]);
+      return;
+    }
     try {
-      const saved = JSON.parse(localStorage.getItem("russo.history") || "[]");
+      const saved = JSON.parse(localStorage.getItem(historyKey) || "[]");
       if (Array.isArray(saved))
         setHistory(
           saved
@@ -94,10 +116,7 @@ export function TrainerProvider({ children }) {
     } catch {
       /* Ignore invalid legacy summaries. */
     }
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  }, [historyKey, status?.authRequired, user?.id]);
 
   useEffect(() => {
     if (!active) return;
@@ -123,7 +142,7 @@ export function TrainerProvider({ children }) {
   function persistHistory(next) {
     setHistory(next);
     try {
-      localStorage.setItem("russo.history", JSON.stringify(next));
+      localStorage.setItem(historyKey, JSON.stringify(next));
     } catch {
       setToast("Trình duyệt không lưu được tóm tắt lịch sử.");
     }
@@ -163,27 +182,55 @@ export function TrainerProvider({ children }) {
       setBusy(false);
     }
   }
-  async function connect(username, password) {
+  async function connect() {
     return run(async () => {
-      await api("/api/db/connect", { username, password });
-      setStatus((s) => ({ ...s, dbConnected: true }));
+      await api("/api/db/connect", {});
+      const response = await fetch("/api/status", { cache: "no-store" });
+      if (!response.ok)
+        throw new Error("Không kiểm tra được tài khoản. Hãy thử lại.");
+      setStatus(await response.json());
       setSetupSkipped(false);
       updateSettings({ mode: "ai" });
       router.push("/");
     });
   }
   async function databaseSettings() {
+    if (connected) return;
+    await connect();
+  }
+  async function authenticate(body, setup = false) {
+    return run(async () => {
+      const data = await api(
+        setup ? "/api/auth/setup" : "/api/auth/login",
+        body,
+      );
+      setStatus((s) => ({ ...s, user: data.user, accountsConfigured: true }));
+      setHistory([]);
+      router.push("/");
+    });
+  }
+  async function logout() {
+    if (recordingActive) {
+      setToast("Hãy dừng ghi âm trước khi đăng xuất.");
+      return;
+    }
     if (
       active &&
-      !window.confirm("Ngắt kết nối sẽ kết thúc bài đang làm. Tiếp tục?")
+      !window.confirm("Bài đang làm chưa được nộp. Bạn vẫn muốn đăng xuất?")
     )
       return;
     return run(async () => {
-      if (connected) await api("/api/db/disconnect", {});
-      setStatus((s) => ({ ...s, dbConnected: false }));
-      setSetupSkipped(false);
+      await api("/api/auth/logout", {});
+      setStatus((s) => ({ ...s, user: null }));
       setExam(null);
+      setAnswers([]);
+      setChecks([]);
       setResult(null);
+      setHistory([]);
+      Object.values(speechDrafts).forEach((d) => {
+        if (d.url) URL.revokeObjectURL(d.url);
+      });
+      setSpeechDrafts({});
       router.push("/");
     });
   }
@@ -287,6 +334,10 @@ export function TrainerProvider({ children }) {
   }
   const value = {
     status,
+    user,
+    canCreate: user?.role === "teacher",
+    authenticate,
+    logout,
     speechDrafts,
     updateSpeechDraft: (index, draft) =>
       setSpeechDrafts((old) => ({

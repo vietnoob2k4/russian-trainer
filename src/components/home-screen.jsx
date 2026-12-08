@@ -20,6 +20,7 @@ export function HomeScreen() {
     busy,
     error,
     start,
+    canCreate,
   } = useTrainer();
   const scoredHistory = history.filter((x) => Number.isFinite(x.score));
   const average = scoredHistory.length
@@ -229,7 +230,7 @@ export function HomeScreen() {
             >
               Đề ngẫu nhiên · Không gọi AI ra đề
             </button>
-            {settings.mode === "ai" && (
+            {settings.mode === "ai" && canCreate && (
               <button
                 className="secondary full spaced"
                 disabled={busy || !status?.ai}
@@ -239,7 +240,9 @@ export function HomeScreen() {
               </button>
             )}
             <p className="button-note">
-              Chỉ nút tạo mới dùng AI ra đề và tự lưu đề vào MongoDB.
+              {canCreate
+                ? "Chỉ nút tạo mới dùng AI ra đề và tự lưu đề vào MongoDB."
+                : "Chọn đề có sẵn hoặc đề ngẫu nhiên từ kho chung. Người ra đề sẽ bổ sung đề mới."}
             </p>
           </div>
         </section>

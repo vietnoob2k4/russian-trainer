@@ -1,4 +1,7 @@
-import { randomBytes } from "node:crypto";
+import { hasSameOrigin } from "./request-origin.mjs";
+import { createHmac, randomBytes } from "node:crypto";
+import { accountCookie, accountToken } from "./accounts.mjs";
+import { handleAdmin } from "./admin.mjs";
 import { connectDatabase, CLUSTER, DATABASE } from "./database.mjs";
 
 const SESSION_MS = 4 * 60 * 60 * 1000;
@@ -25,7 +28,39 @@ export function createBackend({
   env = process.env,
   connect = connectDatabase,
   now = Date.now,
+  databaseSettings = null,
+  requireAccounts = false,
 } = {}) {
+  const managed = databaseSettings !== null;
+  const configured =
+    managed && !!databaseSettings.username && !!databaseSettings.password;
+  let configuredConnection = null;
+  let connecting = null;
+  let retryAt = 0;
+  let databaseError = databaseSettings?.configurationError || "";
+  async function ensureConfiguredConnection(force = false) {
+    if (!configured || configuredConnection) return configuredConnection;
+    if (connecting) return connecting;
+    if (!force && retryAt > now()) return null;
+    connecting = (async () => {
+      try {
+        configuredConnection = await connect(
+          databaseSettings.username,
+          databaseSettings.password,
+        );
+        databaseError = "";
+        return configuredConnection;
+      } catch {
+        databaseError =
+          "Không kết nối được MongoDB. Kiểm tra cấu hình dự án và quyền truy cập Atlas rồi thử lại.";
+        retryAt = now() + 5000;
+        return null;
+      } finally {
+        connecting = null;
+      }
+    })();
+    return connecting;
+  }
   const sessions = new Map();
   const attempts = new Map();
   const secret = randomBytes(32).toString("base64url");
@@ -82,27 +117,154 @@ export function createBackend({
       await expireSessions();
       const url = new URL(request.url);
       const id = sessionId(request);
-      const session = sessions.get(id);
+      const session = managed ? null : sessions.get(id);
       if (url.pathname.startsWith("/api/")) {
         if (!["GET", "POST"].includes(request.method))
           return json({ error: "Phương thức không hỗ trợ." }, 405);
-        if (
-          request.headers.get("origin") &&
-          request.headers.get("origin") !== url.origin
-        )
+        if (!hasSameOrigin(request))
           return json({ error: "Nguồn yêu cầu không hợp lệ." }, 403);
+      }
+      const connection = managed
+        ? await ensureConfiguredConnection(url.pathname === "/api/db/connect")
+        : session?.connection;
+      let user = null;
+      let accountsConfigured = false;
+      if (requireAccounts && connection) {
+        try {
+          accountsConfigured = await connection.accounts.configured();
+          user = await connection.accounts.getUser(accountToken(request));
+        } catch {
+          return json(
+            {
+              error: "Không đọc được tài khoản. Hãy kiểm tra kết nối MongoDB.",
+            },
+            503,
+          );
+        }
       }
       if (url.pathname === "/api/status")
         return json({
           ai: !!env.OPENAI_API_KEY,
           dbSupported: true,
-          dbConnected: !!session,
+          dbConnected: !!connection,
+          dbManaged: managed,
+          dbConfigured: configured,
+          authRequired: requireAccounts,
+          accountsConfigured,
+          user,
+          ...(managed && !connection ? { dbError: databaseError } : {}),
           cluster: CLUSTER,
           database: DATABASE,
         });
+      if (url.pathname.startsWith("/api/auth/")) {
+        if (!requireAccounts || !connection)
+          return json({ error: "Cần kết nối MongoDB để dùng tài khoản." }, 503);
+        if (request.method !== "POST")
+          return json({ error: "Phương thức không hỗ trợ." }, 405);
+        const path = url.pathname;
+        if (
+          !["/api/auth/setup", "/api/auth/login", "/api/auth/logout"].includes(
+            path,
+          )
+        )
+          return json({ error: "Không tìm thấy chức năng." }, 404);
+        if (path === "/api/auth/logout") {
+          try {
+            await connection.accounts.logout(accountToken(request));
+            return json({ user: null }, 200, {
+              "Set-Cookie": accountCookie("", request, true),
+            });
+          } catch {
+            return json({ error: "Không đăng xuất được. Hãy thử lại." }, 503);
+          }
+        }
+        if (path === "/api/auth/setup" && accountsConfigured)
+          return json(
+            { error: "Tài khoản đã được thiết lập. Hãy đăng nhập." },
+            409,
+          );
+        const key = `auth:${remoteAddress}`;
+        const attempt = attempts.get(key) || { count: 0, reset: now() + 60000 };
+        if (attempt.count >= 10)
+          return json(
+            { error: "Đã thử quá nhiều lần. Hãy chờ một phút." },
+            429,
+          );
+        attempt.count++;
+        attempts.set(key, attempt);
+        try {
+          const text = await request.text();
+          if (text.length > 4096)
+            return json({ error: "Dữ liệu đăng nhập quá dài." }, 400);
+          let body;
+          try {
+            body = JSON.parse(text);
+          } catch {
+            return json({ error: "Dữ liệu không hợp lệ." }, 400);
+          }
+          const authenticated = path.endsWith("/setup")
+            ? await connection.accounts.setup(body)
+            : await connection.accounts.login(body);
+          const token = await connection.accounts.createSession(authenticated);
+          return json({ user: authenticated }, 200, {
+            "Set-Cookie": accountCookie(token, request),
+          });
+        } catch (error) {
+          return json(
+            {
+              error: error.status
+                ? error.message
+                : "Không lưu hoặc đọc được tài khoản. Hãy thử lại.",
+            },
+            error.status || 503,
+          );
+        }
+      }
+      if (requireAccounts && !url.pathname.startsWith("/api/db/")) {
+        if (!user)
+          return json(
+            { error: "Hãy đăng nhập để tiếp tục.", code: "AUTH_REQUIRED" },
+            401,
+          );
+        if (
+          url.pathname.startsWith("/api/exams/seed") ||
+          url.pathname === "/api/exam"
+        ) {
+          let body;
+          try {
+            body = await request.clone().json();
+          } catch {
+            return json({ error: "Dữ liệu không hợp lệ." }, 400);
+          }
+          if (
+            user.role !== "teacher" &&
+            (url.pathname.startsWith("/api/exams/seed") || body?.fresh)
+          )
+            return json(
+              {
+                error: "Chỉ tài khoản ra đề mới được tạo hoặc thêm đề vào kho.",
+              },
+              403,
+            );
+        }
+      }
+      if (url.pathname.startsWith("/api/admin/"))
+        return handleAdmin(request, connection, user, env);
       if (url.pathname === "/api/db/connect") {
         if (request.method !== "POST")
           return json({ error: "Phương thức không hỗ trợ." }, 405);
+        if (managed)
+          return connection
+            ? json({ connected: true, database: DATABASE })
+            : json(
+                {
+                  error:
+                    databaseError ||
+                    "Chưa cấu hình kết nối MongoDB trong appsettings.local.json.",
+                  code: "DB_CONFIG_REQUIRED",
+                },
+                503,
+              );
         const attempt = attempts.get(remoteAddress) || {
           count: 0,
           reset: now() + 60000,
@@ -141,9 +303,9 @@ export function createBackend({
             { error: "Máy chủ đang có nhiều phiên kết nối. Hãy thử lại sau." },
             503,
           );
-        let connection;
+        let manualConnection;
         try {
-          connection = await connect(body.username.trim(), body.password);
+          manualConnection = await connect(body.username.trim(), body.password);
         } catch {
           return json(
             {
@@ -158,7 +320,10 @@ export function createBackend({
           await session.connection.close().catch(() => {});
         }
         const nextId = randomBytes(32).toString("base64url");
-        sessions.set(nextId, { connection, expires: now() + SESSION_MS });
+        sessions.set(nextId, {
+          connection: manualConnection,
+          expires: now() + SESSION_MS,
+        });
         return json({ connected: true, database: DATABASE }, 200, {
           "Set-Cookie": cookie(nextId, request),
         });
@@ -166,6 +331,11 @@ export function createBackend({
       if (url.pathname === "/api/db/disconnect") {
         if (request.method !== "POST")
           return json({ error: "Phương thức không hỗ trợ." }, 405);
+        if (managed)
+          return json(
+            { error: "Kết nối MongoDB được quản lý trong cấu hình dự án." },
+            409,
+          );
         if (session) {
           sessions.delete(id);
           await session.connection.close().catch(() => {});
@@ -194,7 +364,7 @@ export function createBackend({
           (url.pathname === "/api/exam"
             ? body?.mode === "ai"
             : typeof body?.token === "string");
-        if (needsDatabase && !session)
+        if (needsDatabase && !connection)
           return json(
             {
               error: "Hãy kết nối MongoDB trước khi dùng đề AI hoặc đề đã lưu.",
@@ -205,12 +375,21 @@ export function createBackend({
       }
       return service.fetch(request, {
         ...env,
-        EXAM_SECRET: secret,
-        ...(session ? { EXAM_STORE: session.connection.store } : {}),
+        EXAM_SECRET: user
+          ? createHmac("sha256", secret).update(user.id).digest("hex")
+          : secret,
+        ...(connection
+          ? {
+              EXAM_STORE: user ? connection.forUser(user.id) : connection.store,
+            }
+          : {}),
       });
     },
     async close() {
       clearInterval(cleanup);
+      if (connecting) await connecting;
+      if (configuredConnection) await configuredConnection.close();
+      configuredConnection = null;
       await Promise.all(
         [...sessions.values()].map((s) => s.connection.close()),
       );

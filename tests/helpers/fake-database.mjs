@@ -8,26 +8,56 @@ export function fakeDatabase() {
     attempts: [],
     assets: [],
     recordings: [],
+    accounts: [],
+    account_sessions: [],
   };
   const state = { readError: false, writeError: false, failWritesTo: null };
+  const get = (doc, key) =>
+    key.split(".").reduce((value, part) => value?.[part], doc);
   const match = (doc, query) =>
     Object.entries(query).every(([key, value]) =>
-      value && typeof value === "object" && !(value instanceof Date)
-        ? "$exists" in value
-          ? value.$exists
-            ? Object.hasOwn(doc, key)
-            : !Object.hasOwn(doc, key)
-          : "$gte" in value
-            ? doc[key] >= value.$gte
-            : "$lt" in value
-              ? doc[key] < value.$lt
-              : value.$in.includes(doc[key])
-        : doc[key] === value,
+      key === "$or"
+        ? value.some((item) => match(doc, item))
+        : value && typeof value === "object" && !(value instanceof Date)
+          ? "$exists" in value
+            ? value.$exists
+              ? get(doc, key) !== undefined
+              : get(doc, key) === undefined
+            : "$ne" in value
+              ? get(doc, key) !== value.$ne
+              : "$regex" in value
+                ? new RegExp(value.$regex, value.$options).test(
+                    get(doc, key) || "",
+                  )
+                : "$gte" in value
+                  ? get(doc, key) >= value.$gte
+                  : "$lt" in value
+                    ? get(doc, key) < value.$lt
+                    : value.$in.includes(get(doc, key))
+          : get(doc, key) === value,
     );
   const db = {
     collection(name) {
       return {
+        async insertOne(document) {
+          if (state.writeError || state.failWritesTo === name)
+            throw Error("write failed");
+          if (rows[name].some((row) => row._id === document._id))
+            throw Object.assign(Error("duplicate key"), { code: 11000 });
+          rows[name].push(structuredClone(document));
+          return { insertedId: document._id };
+        },
+        async deleteOne(query) {
+          if (state.writeError) throw Error("write failed");
+          const index = rows[name].findIndex((row) => match(row, query));
+          if (index >= 0) rows[name].splice(index, 1);
+          return { deletedCount: index >= 0 ? 1 : 0 };
+        },
         async createIndex() {},
+        async countDocuments(query) {
+          if (state.readError) throw Error("offline");
+          return rows[name].filter((row) => match(row, query)).length;
+        },
         listIndexes() {
           return {
             async toArray() {
@@ -57,6 +87,7 @@ export function fakeDatabase() {
             Object.assign(row, structuredClone(update.$set || {}));
             for (const key of Object.keys(update.$unset || {})) delete row[key];
           }
+          return { matchedCount: row ? 1 : 0 };
         },
         find(query) {
           let sorting = {},
