@@ -177,7 +177,7 @@ export default {
       if (url.pathname.startsWith("/api/")) {
         if (request.method !== "POST")
           return json({ error: "Phương thức không hỗ trợ." }, 405);
-        if (!hasSameOrigin(request))
+        if (!hasSameOrigin(request, env))
           return json({ error: "Nguồn yêu cầu không hợp lệ." }, 403);
         const raw = await request.text();
         if (raw.length > 1500000)

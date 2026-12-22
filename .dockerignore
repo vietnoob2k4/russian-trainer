@@ -1,0 +1,10 @@
+.git
+.next
+node_modules
+dist
+out
+.env*
+.dev.vars
+appsettings.local.json
+site.tar.gz
+tests

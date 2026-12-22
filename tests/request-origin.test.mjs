@@ -93,4 +93,28 @@ test("ordinary same-origin hosts and server requests without Origin keep their b
     ),
     false,
   );
+  assert.equal(
+    hasSameOrigin(
+      new Request("http://russian-trainer.onrender.com/api/auth/login", {
+        headers: {
+          host: "russian-trainer.onrender.com",
+          origin: "https://russian-trainer.onrender.com",
+        },
+      }),
+      { RENDER_EXTERNAL_URL: "https://russian-trainer.onrender.com" },
+    ),
+    true,
+  );
+  assert.equal(
+    hasSameOrigin(
+      new Request("http://russian-trainer.onrender.com/api/auth/login", {
+        headers: {
+          host: "russian-trainer.onrender.com",
+          origin: "https://evil.example",
+        },
+      }),
+      { RENDER_EXTERNAL_URL: "https://russian-trainer.onrender.com" },
+    ),
+    false,
+  );
 });

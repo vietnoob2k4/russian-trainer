@@ -203,4 +203,14 @@ tests/                         # Kiểm thử nghiệp vụ với MongoDB/AI mô
 
 Layout và các page là Server Components; phần tương tác dùng Client Components. Các trang dùng Next Router, không còn thay giao diện bằng `innerHTML`. API dùng chuẩn Request/Response của Route Handlers, Node.js runtime; MongoDB, đáp án và cấu hình AI chỉ được import từ phía server. Các endpoint `/api/...` cũ được giữ tương thích. Không còn server HTTP tự viết hoặc bước nhúng HTML/CSS/JS thành Worker.
 
-`runtime.mjs` giữ một backend trong mỗi tiến trình để các route dùng chung connection pool DB và khóa mã hóa, kể cả khi tải lại module trong development. Bản này dành cho một tiến trình Node.js lâu dài trên máy cá nhân. Nếu triển khai nhiều instance/serverless, cần chuyển kho phiên và khóa ký/mã hóa sang hạ tầng dùng chung trước. Chưa triển khai ứng dụng ra Internet.
+`runtime.mjs` giữ một backend trong mỗi tiến trình để các route dùng chung connection pool DB và khóa mã hóa, kể cả khi tải lại module trong development. Bản này dành cho một tiến trình Node.js lâu dài.
+
+## Triển khai lên Render (Blueprint)
+
+Repo đã có sẵn `render.yaml` và `Dockerfile` (cài sẵn Node 22, Python3 và `libespeak-ng` cho phần nghe tiếng Nga):
+
+1. Trên Render Dashboard, chọn **New +** → **Blueprint** → chọn repo `vietnoob2k4/russian-trainer` (nhánh `main`).
+2. Điền các biến môi trường bắt buộc khi Render hỏi:
+   - `MONGODB_USERNAME` và `MONGODB_PASSWORD` (thay cho `appsettings.local.json` khi chạy trên Render).
+   - `OPENAI_API_KEY` (tùy chọn, dùng khi tạo đề mới hoặc chấm tự luận bằng AI).
+3. Trong MongoDB Atlas → **Network Access**, cho phép IP từ Render kết nối tới cluster.

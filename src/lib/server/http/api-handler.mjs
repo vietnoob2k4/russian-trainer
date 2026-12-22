@@ -64,8 +64,14 @@ export function createBackend({
   const sessions = new Map();
   const attempts = new Map();
   const secret = randomBytes(32).toString("base64url");
-  const cookie = (id, request, expire = false) =>
-    `russo.session=${id}; Path=/; HttpOnly; SameSite=Strict${new URL(request.url).protocol === "https:" ? "; Secure" : ""}${expire ? "; Max-Age=0" : ""}`;
+  const cookie = (id, request, expire = false) => {
+    const isHttps =
+      new URL(request.url).protocol === "https:" ||
+      (env.RENDER_EXTERNAL_URL || env.PUBLIC_ORIGIN || "").startsWith(
+        "https://",
+      );
+    return `russo.session=${id}; Path=/; HttpOnly; SameSite=Strict${isHttps ? "; Secure" : ""}${expire ? "; Max-Age=0" : ""}`;
+  };
   const expireSessions = async () => {
     for (const [id, session] of sessions)
       if (session.expires <= now()) {
@@ -121,7 +127,7 @@ export function createBackend({
       if (url.pathname.startsWith("/api/")) {
         if (!["GET", "POST"].includes(request.method))
           return json({ error: "Phương thức không hỗ trợ." }, 405);
-        if (!hasSameOrigin(request))
+        if (!hasSameOrigin(request, env))
           return json({ error: "Nguồn yêu cầu không hợp lệ." }, 403);
       }
       const connection = managed
@@ -172,7 +178,7 @@ export function createBackend({
           try {
             await connection.accounts.logout(accountToken(request));
             return json({ user: null }, 200, {
-              "Set-Cookie": accountCookie("", request, true),
+              "Set-Cookie": accountCookie("", request, true, env),
             });
           } catch {
             return json({ error: "Không đăng xuất được. Hãy thử lại." }, 503);
@@ -207,7 +213,7 @@ export function createBackend({
             : await connection.accounts.login(body);
           const token = await connection.accounts.createSession(authenticated);
           return json({ user: authenticated }, 200, {
-            "Set-Cookie": accountCookie(token, request),
+            "Set-Cookie": accountCookie(token, request, false, env),
           });
         } catch (error) {
           return json(

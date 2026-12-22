@@ -239,8 +239,16 @@ export function createAccountStore(db, now = Date.now) {
   };
 }
 
-export function accountCookie(token, request, expire = false) {
-  return `russo.account=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${expire ? 0 : SESSION_MS / 1000}${new URL(request.url).protocol === "https:" ? "; Secure" : ""}`;
+export function accountCookie(
+  token,
+  request,
+  expire = false,
+  env = process.env,
+) {
+  const isHttps =
+    new URL(request.url).protocol === "https:" ||
+    (env.RENDER_EXTERNAL_URL || env.PUBLIC_ORIGIN || "").startsWith("https://");
+  return `russo.account=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${expire ? 0 : SESSION_MS / 1000}${isHttps ? "; Secure" : ""}`;
 }
 
 export function accountToken(request) {

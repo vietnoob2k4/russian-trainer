@@ -30,10 +30,32 @@ test("project settings load only the MongoDB credentials and sanitize missing or
         MongoDB: { Username: " learner ", Password: "private-value" },
       }),
     );
-    assert.deepEqual(loadAppSettings(root), {
+    assert.deepEqual(loadAppSettings(root, {}), {
       username: "learner",
       password: "private-value",
     });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+test("project settings fall back to MongoDB environment variables when appsettings.local.json is absent", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "russo-env-settings-"));
+  try {
+    assert.deepEqual(
+      loadAppSettings(root, {
+        MONGODB_USERNAME: " render_user ",
+        MONGODB_PASSWORD: "render-secret",
+      }),
+      {
+        username: "render_user",
+        password: "render-secret",
+      },
+    );
+    assert.match(
+      loadAppSettings(root, { MONGODB_USERNAME: "only_user" })
+        .configurationError,
+      /Chưa có/,
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -11,8 +11,8 @@ export function ConnectionForm() {
         Kết nối <em>MongoDB.</em>
       </h1>
       <p className="auth-lead">
-        Ứng dụng tự kết nối bằng cấu hình dự án. Bạn không cần nhập tài khoản
-        cơ sở dữ liệu trên giao diện.
+        Ứng dụng tự kết nối bằng cấu hình dự án. Bạn không cần nhập tài khoản cơ
+        sở dữ liệu trên giao diện.
       </p>
       <div className="form-content">
         <p className="auth-db-status">Hiện chưa kết nối được kho đề.</p>
@@ -21,7 +21,11 @@ export function ConnectionForm() {
             {error || status.dbError}
           </div>
         )}
-        <button className="primary full spaced" disabled={busy} onClick={connect}>
+        <button
+          className="primary full spaced"
+          disabled={busy}
+          onClick={connect}
+        >
           {busy ? "Đang kết nối…" : "Thử kết nối lại"}
         </button>
         {!status?.authRequired && (
