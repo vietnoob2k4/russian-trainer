@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import service from "../src/lib/server/exam-service.mjs";
-import { bank } from "../src/lib/server/question-bank.mjs";
+import service from "../src/lib/server/exam/exam-service.mjs";
+import { bank } from "../src/lib/server/banks/question-bank.mjs";
 const call = (path, body, env = {}) =>
   service.fetch(
     new Request("http://localhost:4173" + path, {

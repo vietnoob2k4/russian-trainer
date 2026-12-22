@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { loadAppSettings } from "../src/lib/server/app-settings.mjs";
-import { createBackend } from "../src/lib/server/api-handler.mjs";
+import { loadAppSettings } from "../src/lib/server/config/app-settings.mjs";
+import { createBackend } from "../src/lib/server/http/api-handler.mjs";
 
 const request = (pathname, body) =>
   new Request("http://localhost:4173" + pathname, {

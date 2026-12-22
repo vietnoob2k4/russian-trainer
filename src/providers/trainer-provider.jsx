@@ -1,0 +1,396 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { defaultSettings } from "@/lib/client/constants";
+
+const TrainerContext = createContext(null);
+export function useTrainer() {
+  return useContext(TrainerContext);
+}
+
+export function TrainerProvider({ children }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [status, setStatus] = useState(null);
+  const [setupSkipped, setSetupSkipped] = useState(false);
+  const [settings, setSettings] = useState(defaultSettings);
+  const [exam, setExam] = useState(null);
+  const [answers, setAnswers] = useState([]);
+  const [checks, setChecks] = useState([]);
+  const [speechDrafts, setSpeechDrafts] = useState({});
+  const [recordingActive, setRecordingActive] = useState(false);
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [history, setHistory] = useState([]);
+  const [toast, setToast] = useState("");
+  const pending = useRef(false);
+  const active = !!exam && !result;
+  const connected = !!status?.dbConnected;
+
+  const api = useCallback(async (path, body) => {
+    try {
+      const response = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(115000),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        if (path === "/api/auth/setup" && response.status === 409)
+          setStatus((s) => ({ ...s, accountsConfigured: true }));
+        if (data.code === "AUTH_REQUIRED") {
+          setStatus((s) => ({ ...s, user: null }));
+          setExam(null);
+          setAnswers([]);
+          setChecks([]);
+          setResult(null);
+          setHistory([]);
+        }
+        if (data.code === "DB_REQUIRED") {
+          setStatus((s) => ({ ...s, dbConnected: false }));
+          setSetupSkipped(false);
+        }
+        throw new Error(data.error || "Không thể thực hiện. Hãy thử lại.");
+      }
+      return data;
+    } catch (error) {
+      if (["TimeoutError", "AbortError"].includes(error.name))
+        throw new Error(
+          "Yêu cầu mất quá lâu. Hãy thử lại; câu trả lời của bạn vẫn được giữ.",
+        );
+      throw error;
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/status", { cache: "no-store" })
+      .then((r) => {
+        if (!r.ok)
+          throw new Error("Không kết nối được backend. Hãy khởi động lại app.");
+        return r.json();
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setStatus(data);
+        if (data.dbConnected) setSettings((s) => ({ ...s, mode: "ai" }));
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const user = status?.user;
+  const historyKey = user ? `russo.history.${user.id}` : "russo.history";
+  useEffect(() => {
+    if (!status || (status.authRequired && !user)) {
+      setHistory([]);
+      return;
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem(historyKey) || "[]");
+      if (Array.isArray(saved))
+        setHistory(
+          saved
+            .filter(
+              (x) =>
+                x &&
+                (typeof x.score === "number" || x.score === null) &&
+                typeof x.level === "string",
+            )
+            .slice(0, 50),
+        );
+    } catch {
+      /* Ignore invalid legacy summaries. */
+    }
+  }, [historyKey, status?.authRequired, user?.id]);
+
+  useEffect(() => {
+    if (!active) return;
+    const warn = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [active]);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(""), 4500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  useEffect(() => {
+    setError("");
+  }, [pathname]);
+
+  const needsAuth =
+    !!status &&
+    ((!connected && !setupSkipped) || (status.authRequired && !user));
+  useEffect(() => {
+    if (!status) return;
+    if (needsAuth && pathname !== "/login") {
+      router.replace("/login");
+    } else if (!needsAuth && pathname === "/login") {
+      router.replace("/");
+    }
+  }, [status, needsAuth, pathname, router]);
+
+  function updateSettings(patch) {
+    setSettings((s) => ({ ...s, ...patch }));
+  }
+  function persistHistory(next) {
+    setHistory(next);
+    try {
+      localStorage.setItem(historyKey, JSON.stringify(next));
+    } catch {
+      setToast("Trình duyệt không lưu được tóm tắt lịch sử.");
+    }
+  }
+  function navigate(path, { discard = true } = {}) {
+    if (pending.current) return;
+    if (recordingActive) {
+      setToast("Hãy dừng ghi âm trước khi chuyển trang.");
+      return;
+    }
+    if (active && discard) {
+      if (
+        !window.confirm(
+          "Bạn đang làm bài. Chuyển trang sẽ kết thúc bài chưa nộp. Tiếp tục?",
+        )
+      )
+        return;
+      setExam(null);
+      setAnswers([]);
+      setChecks([]);
+      setResult(null);
+    }
+    setError("");
+    router.push(path);
+  }
+  async function run(task) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      return await task();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+  async function connect() {
+    return run(async () => {
+      await api("/api/db/connect", {});
+      const response = await fetch("/api/status", { cache: "no-store" });
+      if (!response.ok)
+        throw new Error("Không kiểm tra được tài khoản. Hãy thử lại.");
+      const nextStatus = await response.json();
+      setStatus(nextStatus);
+      setSetupSkipped(false);
+      updateSettings({ mode: "ai" });
+      router.push(nextStatus.authRequired && !nextStatus.user ? "/login" : "/");
+    });
+  }
+  async function databaseSettings() {
+    if (connected) return;
+    await connect();
+  }
+  async function authenticate(body, setup = false) {
+    return run(async () => {
+      const data = await api(
+        setup ? "/api/auth/setup" : "/api/auth/login",
+        body,
+      );
+      setStatus((s) => ({ ...s, user: data.user, accountsConfigured: true }));
+      setHistory([]);
+      router.push("/");
+    });
+  }
+  async function logout() {
+    if (recordingActive) {
+      setToast("Hãy dừng ghi âm trước khi đăng xuất.");
+      return;
+    }
+    if (
+      active &&
+      !window.confirm("Bài đang làm chưa được nộp. Bạn vẫn muốn đăng xuất?")
+    )
+      return;
+    return run(async () => {
+      await api("/api/auth/logout", {});
+      setStatus((s) => ({ ...s, user: null }));
+      setExam(null);
+      setAnswers([]);
+      setChecks([]);
+      setResult(null);
+      setHistory([]);
+      Object.values(speechDrafts).forEach((d) => {
+        if (d.url) URL.revokeObjectURL(d.url);
+      });
+      setSpeechDrafts({});
+      router.push("/login");
+    });
+  }
+  async function start({ fresh = false, examId, random = false } = {}) {
+    if (!fresh && !examId && !random && settings.mode === "ai") {
+      navigate("/library");
+      return;
+    }
+    if ((settings.mode === "ai" || random || examId) && !connected) {
+      setSetupSkipped(false);
+      return;
+    }
+    return run(async () => {
+      const next = await api("/api/exam", {
+        ...settings,
+        mode: random || examId ? "ai" : settings.mode,
+        fresh,
+        random,
+        hints: settings.sessionMode === "practice" && settings.hints,
+        ...(examId ? { examId } : {}),
+      });
+      Object.values(speechDrafts).forEach((d) => {
+        if (d.url) URL.revokeObjectURL(d.url);
+      });
+      setSpeechDrafts({});
+      setExam(next);
+      setAnswers(next.questions.map(() => ""));
+      setChecks(next.questions.map(() => null));
+      setResult(null);
+      router.push("/exam");
+    });
+  }
+  function changeAnswer(index, value) {
+    setAnswers((old) => old.map((answer, i) => (i === index ? value : answer)));
+    setChecks((old) => old.map((check, i) => (i === index ? null : check)));
+    setError("");
+  }
+  async function checkAnswer(index, answer = answers[index], useAI = false) {
+    if (exam.sessionMode === "exam") return;
+    if (!answer.trim()) {
+      setToast("Hãy nhập câu trả lời trước khi kiểm tra.");
+      return;
+    }
+    return run(async () => {
+      const checked = await api("/api/check", {
+        token: exam.token,
+        questionId: index,
+        answer,
+        useAI,
+      });
+      setChecks((old) =>
+        old.map((value, i) => (i === index ? checked : value)),
+      );
+    });
+  }
+  async function submit(useAI = false) {
+    const missing = answers.filter((a) => !a.trim()).length;
+    if (missing && exam.sessionMode === "exam") {
+      setToast(`Còn ${missing} câu chưa trả lời.`);
+      return;
+    }
+    if (
+      missing &&
+      !window.confirm(`Bạn còn ${missing} câu chưa trả lời. Vẫn nộp bài?`)
+    )
+      return;
+    return run(async () => {
+      const graded = await api("/api/grade", { token: exam.token, answers });
+      setResult(graded);
+      const now = new Date();
+      const entry = {
+        id: graded.attemptId,
+        cloud: !!graded.historySaved,
+        level: exam.level,
+        title: exam.title,
+        mode: exam.mode,
+        source: exam.source,
+        sessionMode: exam.sessionMode,
+        hints: exam.hints,
+        score: graded.score,
+        pendingReview: graded.pendingReview || 0,
+        count: exam.questions.length,
+        seconds: Math.round((now.getTime() - exam.startedAt) / 1000),
+        day: new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Ho_Chi_Minh",
+        }).format(now),
+        date: now.toISOString(),
+      };
+      persistHistory(
+        [entry, ...history.filter((h) => !entry.id || h.id !== entry.id)].slice(
+          0,
+          50,
+        ),
+      );
+      router.push("/result");
+    });
+  }
+  function skipDatabase() {
+    setSetupSkipped(true);
+    updateSettings({ mode: "sample" });
+  }
+  const value = {
+    status,
+    user,
+    canCreate: user?.role === "teacher",
+    authenticate,
+    logout,
+    speechDrafts,
+    updateSpeechDraft: (index, draft) =>
+      setSpeechDrafts((old) => ({
+        ...old,
+        [index]: { ...old[index], ...draft },
+      })),
+    recordingActive,
+    setRecordingActive,
+    setupSkipped,
+    connected,
+    settings,
+    updateSettings,
+    exam,
+    answers,
+    checks,
+    result,
+    busy,
+    error,
+    setError,
+    history,
+    persistHistory,
+    api,
+    navigate,
+    connect,
+    databaseSettings,
+    start,
+    changeAnswer,
+    checkAnswer,
+    submit,
+    skipDatabase,
+    run,
+  };
+  return (
+    <TrainerContext.Provider value={value}>
+      {children}
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
+    </TrainerContext.Provider>
+  );
+}

@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createAccountStore } from "../src/lib/server/accounts.mjs";
-import { createAdminStore } from "../src/lib/server/admin.mjs";
-import { createBackend } from "../src/lib/server/api-handler.mjs";
-import { createExamStore } from "../src/lib/server/database.mjs";
-import service from "../src/lib/server/exam-service.mjs";
+import { createAccountStore } from "../src/lib/server/auth/accounts.mjs";
+import { createAdminStore } from "../src/lib/server/admin/admin.mjs";
+import { createBackend } from "../src/lib/server/http/api-handler.mjs";
+import { createExamStore } from "../src/lib/server/db/database.mjs";
+import service from "../src/lib/server/exam/exam-service.mjs";
 import { fakeDatabase } from "./helpers/fake-database.mjs";
 
 const credentials = {

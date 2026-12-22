@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTrainer } from "@/components/trainer-provider";
+import { useTrainer } from "@/providers/trainer-provider";
 
 export function usePaginatedResource(endpoint) {
   const { api, connected } = useTrainer();

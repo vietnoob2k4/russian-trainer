@@ -1,0 +1,263 @@
+.brand-red-gold {
+  display: none;
+}
+.header-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 18px;
+}
+.theme-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: white;
+  color: var(--ink);
+  white-space: nowrap;
+  font-size: 12px;
+}
+.theme-symbol {
+  font-size: 23px;
+  line-height: 1;
+  color: var(--red);
+}
+.theme-switch-track {
+  display: inline-flex;
+  align-items: center;
+  width: 32px;
+  height: 19px;
+  padding: 3px;
+  background: #d7dbe1;
+  border-radius: 999px;
+}
+.theme-switch-track > span {
+  width: 13px;
+  height: 13px;
+  background: white;
+  border-radius: 50%;
+  transition: transform 160ms ease;
+}
+.theme-switch[aria-checked="true"] .theme-switch-track {
+  background: #a61420;
+}
+.theme-switch[aria-checked="true"] .theme-switch-track > span {
+  transform: translateX(13px);
+  background: #ffd34d;
+}
+
+:root[data-theme="red-gold"] {
+  --red: #ae1723;
+  --red-dark: #85101a;
+  --ink: #3b2020;
+  --muted: #7e6155;
+  --line: #e8d5a2;
+  --bg: #fff8e8;
+  --soft: #fff0c2;
+  --green: #28705a;
+  --gold: #ffd34d;
+}
+[data-theme="red-gold"] body {
+  background:
+    radial-gradient(ellipse at top right, #ffe7a866, transparent 60%), var(--bg);
+}
+[data-theme="red-gold"] .sidebar {
+  background: linear-gradient(165deg, #b31b29, #800e19);
+  color: #fff2d0;
+  border-right: 3px solid var(--gold);
+}
+[data-theme="red-gold"] .brand,
+[data-theme="red-gold"] .brand-dot {
+  color: var(--gold);
+}
+[data-theme="red-gold"] .brand-mark {
+  background: #8e0f1b;
+  color: var(--gold);
+  border: 1px solid #ffd34d99;
+  font-family: sans-serif;
+}
+[data-theme="red-gold"] .brand-default {
+  display: none;
+}
+[data-theme="red-gold"] .brand-red-gold {
+  display: inline;
+  font-size: 30px;
+}
+[data-theme="red-gold"] .workspace-label,
+[data-theme="red-gold"] .sidebar-footer small {
+  color: #f3d496;
+}
+[data-theme="red-gold"] .sidebar .nav-item {
+  color: #fff0cc;
+}
+[data-theme="red-gold"] .sidebar .nav-item.active {
+  background: var(--gold);
+  color: #76121a;
+  box-shadow: 0 3px 12px #60081533;
+}
+[data-theme="red-gold"] .sidebar .nav-item:hover:not(.active) {
+  background: #ffffff12;
+}
+[data-theme="red-gold"] .sidebar-card {
+  background: #760d18;
+  border-color: #ffd34d66;
+}
+[data-theme="red-gold"] .sidebar-card .small-label {
+  color: var(--gold);
+}
+[data-theme="red-gold"] .sidebar-card > span:last-of-type {
+  color: #f1d7a9;
+}
+[data-theme="red-gold"] .mini-art,
+[data-theme="red-gold"] .mini-art b,
+[data-theme="red-gold"] .mini-art i {
+  color: #ffd34d99;
+}
+[data-theme="red-gold"] .sidebar-footer {
+  border-color: #ffd34d55;
+}
+[data-theme="red-gold"] .avatar {
+  background: var(--gold);
+  color: #80101b;
+}
+[data-theme="red-gold"] header {
+  background: #fff3d5;
+  border-bottom: 2px solid #dbb74b;
+}
+[data-theme="red-gold"] .breadcrumb,
+[data-theme="red-gold"] .breadcrumb strong {
+  color: #7a4c36;
+}
+[data-theme="red-gold"] .breadcrumb span {
+  color: #b58a3e;
+}
+[data-theme="red-gold"] .theme-switch {
+  background: #ffdf70;
+  color: #7e101b;
+  border-color: #c59225;
+}
+[data-theme="red-gold"] .panel {
+  border-color: var(--line);
+  box-shadow: 0 5px 20px #9b5e0d08;
+}
+[data-theme="red-gold"] .panel-header,
+[data-theme="red-gold"] .form-bottom {
+  background: #fffbef;
+}
+[data-theme="red-gold"] .primary {
+  background: var(--red);
+  color: #ffe794;
+  box-shadow: inset 0 0 0 1px #c88c2540;
+}
+[data-theme="red-gold"] .primary:hover {
+  background: var(--red-dark);
+}
+[data-theme="red-gold"] .secondary {
+  background: #fffcf3;
+}
+[data-theme="red-gold"] .secondary:hover {
+  background: #fff1bf;
+  border-color: #bd8d23;
+}
+[data-theme="red-gold"] .coach-card {
+  background: linear-gradient(140deg, #b21b28, #7f0d19);
+  border: 1px solid #d4a634;
+}
+[data-theme="red-gold"] .coach-card .eyebrow,
+[data-theme="red-gold"] .coach-card h2 {
+  color: var(--gold);
+}
+[data-theme="red-gold"] .coach-card p,
+[data-theme="red-gold"] .coach-check {
+  color: #ffe8b8;
+}
+[data-theme="red-gold"] .keyboard-toggle {
+  background: var(--red);
+  color: var(--gold);
+  border: 2px solid #e5b83b;
+}
+[data-theme="red-gold"] .cyrillic-keyboard,
+[data-theme="red-gold"] .admin-dialog {
+  background: #fffcf1;
+  border-color: #d2aa46;
+}
+[data-theme="red-gold"] .cyrillic-key {
+  background: #fff7df;
+}
+[data-theme="red-gold"] .admin-dialog-heading {
+  background: #fffcf1;
+}
+[data-theme="red-gold"] .mode.selected,
+[data-theme="red-gold"] .level.selected,
+[data-theme="red-gold"] .option.selected {
+  background: #fff0bd;
+  border-color: var(--red);
+}
+
+@media (max-width: 1250px) {
+  .header-tools .header-note {
+    display: none;
+  }
+}
+@media (max-width: 950px) {
+  header {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 84px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    gap: 10px;
+  }
+  .header-tools {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+@media (max-width: 480px) {
+  .theme-switch-label {
+    display: none;
+  }
+  .theme-switch {
+    padding: 6px 8px;
+  }
+  .header-tools {
+    margin-left: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-switch-track > span {
+    transition: none;
+  }
+}
+
+[data-theme="red-gold"] .auth-brand {
+  background: rgba(128, 14, 25, 0.78);
+  border-color: rgba(255, 211, 77, 0.5);
+  color: var(--gold);
+}
+[data-theme="red-gold"] .auth-modal {
+  border-color: rgba(255, 211, 77, 0.45);
+}
+[data-theme="red-gold"] .auth-showcase {
+  background: linear-gradient(
+    155deg,
+    rgba(176, 22, 34, 0.9) 0%,
+    rgba(104, 12, 20, 0.94) 100%
+  );
+  border-right-color: rgba(255, 211, 77, 0.35);
+}
+[data-theme="red-gold"] .auth-pill {
+  border-color: rgba(255, 211, 77, 0.45);
+  color: var(--gold);
+}
+[data-theme="red-gold"] .auth-form-pane,
+[data-theme="red-gold"] .auth-card {
+  background: rgba(255, 251, 240, 0.96);
+  border-color: rgba(232, 213, 162, 0.85);
+}
+[data-theme="red-gold"] .auth-eye-btn {
+  background: #fff0c2;
+  color: #85101a;
+}

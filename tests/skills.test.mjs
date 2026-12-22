@@ -3,20 +3,20 @@ import assert from "node:assert/strict";
 import {
   skillsBank,
   selectSkillsQuestions,
-} from "../src/lib/server/skills-bank.mjs";
-import { createExamStore } from "../src/lib/server/database.mjs";
+} from "../src/lib/server/banks/skills-bank.mjs";
+import { createExamStore } from "../src/lib/server/db/database.mjs";
 import {
   prepareQuestionMedia,
   synthesizeRussian,
-} from "../src/lib/server/exercise-media.mjs";
-import { seal } from "../src/lib/server/exam-tokens.mjs";
-import { gradeQuestions } from "../src/lib/server/grading.mjs";
+} from "../src/lib/server/media/exercise-media.mjs";
+import { seal } from "../src/lib/server/exam/exam-tokens.mjs";
+import { gradeQuestions } from "../src/lib/server/exam/grading.mjs";
 import {
   profiles,
   isChoice,
   isOpen,
 } from "../src/lib/shared/exercise-types.js";
-import service from "../src/lib/server/exam-service.mjs";
+import service from "../src/lib/server/exam/exam-service.mjs";
 import { fakeDatabase } from "./helpers/fake-database.mjs";
 const config = {
   level: "A1",

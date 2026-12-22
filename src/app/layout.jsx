@@ -1,6 +1,7 @@
-import "./globals.css";
-import { TrainerProvider } from "@/components/trainer-provider";
-import { AppShell } from "@/components/app-shell";
+import "@/styles/globals.css";
+import "@/styles/themes.css";
+import { TrainerProvider } from "@/providers/trainer-provider";
+import { AppShell } from "@/components/layout/app-shell";
 
 export const metadata = {
   title: "Russo · Luyện tiếng Nga mỗi ngày",

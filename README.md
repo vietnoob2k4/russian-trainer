@@ -149,35 +149,58 @@ Trắc nghiệm, sửa ngữ pháp, điền từ, ảnh, chính tả và sắp x
 ```text
 src/
   app/
-    layout.jsx             # Root layout và metadata
-    page.jsx               # Thiết kế buổi luyện
-    globals.css
-    library/page.jsx       # Kho đề đã lưu
-    exam/page.jsx          # Làm bài
-    result/page.jsx        # Kết quả trong phiên
-    history/page.jsx       # Lịch sử
-    history/[id]/page.jsx   # Xem lại bài từ MongoDB
-    guide/page.jsx
-    api/**/route.js         # Next.js Route Handlers
-  components/              # React components, provider và từng màn hình
+    layout.jsx                 # Root layout và metadata
+    login/page.jsx             # Trang đăng nhập riêng không có menu
+    page.jsx                   # Thiết kế buổi luyện
+    library/page.jsx           # Kho đề đã lưu
+    exam/page.jsx              # Làm bài
+    result/page.jsx            # Kết quả trong phiên
+    history/page.jsx           # Lịch sử
+    history/[id]/page.jsx      # Xem lại bài từ MongoDB
+    guide/page.jsx             # Hướng dẫn học
+    admin/page.jsx             # Trang quản trị
+    api/**/route.js            # Next.js Route Handlers
+  styles/
+    globals.css                # CSS dùng chung
+    themes.css                 # Giao diện sáng / đỏ vàng
+  providers/
+    trainer-provider.jsx       # React context & trạng thái phiên học
+  components/
+    layout/                    # Khung ứng dụng và nút đổi giao diện
+    ui/                        # Thành phần dùng chung (phân trang, chế độ)
+    auth/                      # Kết nối DB và đăng nhập / thiết lập tài khoản
+    home/                      # Màn hình thiết kế buổi luyện
+    library/                   # Màn hình kho đề đã lưu
+    exam/                      # Làm bài, đa phương tiện, ghi âm, bàn phím & kết quả
+    history/                   # Danh sách và chi tiết lịch sử làm bài
+    admin/                     # Giao diện quản trị và các dialog/bảng chi tiết
   lib/
-    client/                # Cấu hình UI và hook phân trang
+    shared/
+      exercise-types.js        # Định nghĩa dạng bài & hồ sơ kỹ năng
+    client/                    # Hằng số giao diện và hook phân trang
     server/
-      runtime.js           # Ranh giới server-only, singleton backend
-      api-handler.mjs      # Kết nối DB tự động và xử lý API
-      app-settings.mjs     # Đọc cấu hình DB riêng ở server
-      database.mjs         # Repository MongoDB
-      exam-service.mjs     # Các thao tác đề và lịch sử
-      exam-tokens.mjs      # Mã hóa token đề
-      grading.mjs          # Chấm và tái sử dụng kết quả
-      openai-client.mjs    # OpenAI Responses và schema
-      question-bank.mjs    # Ngân hàng trắc nghiệm cũ
-      skills-bank.mjs      # Bộ mẫu đa kỹ năng A1–C2
-      exercise-media.mjs   # Tạo/cache tài nguyên và chép lời
-      illustrations.mjs    # Tranh vector không tiết lộ đáp án
-tests/                     # Kiểm thử nghiệp vụ với MongoDB/AI mô phỏng
+      runtime.mjs              # Ranh giới server-only, singleton backend
+      config/app-settings.mjs  # Đọc cấu hình DB riêng ở server
+      db/database.mjs          # Repository MongoDB
+      http/
+        api-handler.mjs        # Kết nối DB tự động và xử lý API
+        request-origin.mjs     # Kiểm tra cùng origin
+      auth/accounts.mjs        # Tài khoản, băm mật khẩu & phiên
+      admin/admin.mjs          # Nghiệp vụ và API quản trị
+      ai/openai-client.mjs     # OpenAI Responses và schema
+      exam/
+        exam-service.mjs       # Các thao tác đề và lịch sử
+        exam-tokens.mjs        # Mã hóa token đề
+        grading.mjs            # Chấm và tái sử dụng kết quả
+      media/
+        exercise-media.mjs     # Tạo/cache tài nguyên và chép lời
+        illustrations.mjs      # Tranh vector không tiết lộ đáp án
+      banks/
+        question-bank.mjs      # Ngân hàng trắc nghiệm cũ
+        skills-bank.mjs        # Bộ mẫu đa kỹ năng A1–C2
+tests/                         # Kiểm thử nghiệp vụ với MongoDB/AI mô phỏng
 ```
 
 Layout và các page là Server Components; phần tương tác dùng Client Components. Các trang dùng Next Router, không còn thay giao diện bằng `innerHTML`. API dùng chuẩn Request/Response của Route Handlers, Node.js runtime; MongoDB, đáp án và cấu hình AI chỉ được import từ phía server. Các endpoint `/api/...` cũ được giữ tương thích. Không còn server HTTP tự viết hoặc bước nhúng HTML/CSS/JS thành Worker.
 
-`runtime.js` giữ một backend trong mỗi tiến trình để các route dùng chung connection pool DB và khóa mã hóa, kể cả khi tải lại module trong development. Bản này dành cho một tiến trình Node.js lâu dài trên máy cá nhân. Nếu triển khai nhiều instance/serverless, cần chuyển kho phiên và khóa ký/mã hóa sang hạ tầng dùng chung trước. Chưa triển khai ứng dụng ra Internet.
+`runtime.mjs` giữ một backend trong mỗi tiến trình để các route dùng chung connection pool DB và khóa mã hóa, kể cả khi tải lại module trong development. Bản này dành cho một tiến trình Node.js lâu dài trên máy cá nhân. Nếu triển khai nhiều instance/serverless, cần chuyển kho phiên và khóa ký/mã hóa sang hạ tầng dùng chung trước. Chưa triển khai ứng dụng ra Internet.

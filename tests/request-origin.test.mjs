@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server.js";
-import { hasSameOrigin } from "../src/lib/server/request-origin.mjs";
-import { createBackend } from "../src/lib/server/api-handler.mjs";
-import service from "../src/lib/server/exam-service.mjs";
+import { hasSameOrigin } from "../src/lib/server/http/request-origin.mjs";
+import { createBackend } from "../src/lib/server/http/api-handler.mjs";
+import service from "../src/lib/server/exam/exam-service.mjs";
 
 function nextRequest(host, origin, extra = {}) {
   return new NextRequest(`http://${host}/api/exams`, {
