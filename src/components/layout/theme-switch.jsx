@@ -1,78 +1,197 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const storageKey = "russo.theme";
+const themeEventName = "russo-theme-change";
 
-export function ThemeSwitch({ compact = false }) {
-  const [enabled, setEnabled] = useState(false);
+const THEME_OPTIONS = [
+  {
+    id: "default",
+    label: "Thường",
+    description: "Sáng ấm",
+    symbol: null,
+  },
+  {
+    id: "red-gold",
+    label: "XHCN",
+    description: "Liên Xô 70s",
+    symbol: "☭",
+  },
+];
+
+function normalizeTheme(value) {
+  return value === "red-gold" ? "red-gold" : "default";
+}
+
+function readStoredTheme() {
+  try {
+    return normalizeTheme(localStorage.getItem(storageKey));
+  } catch {
+    return "default";
+  }
+}
+
+export function applyRussoTheme(nextTheme) {
+  const normalized = normalizeTheme(nextTheme);
+  if (typeof document !== "undefined") {
+    document.documentElement.dataset.theme = normalized;
+  }
+  try {
+    localStorage.setItem(storageKey, normalized);
+  } catch {
+    /* Optional preference storage. */
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent(themeEventName, { detail: normalized }),
+    );
+  }
+}
+
+/**
+ * Subscribes to the active Russo theme (`"default"` or `"red-gold"`).
+ * Initializes to `"default"` on SSR and syncs from localStorage on mount.
+ */
+export function useRussoTheme() {
+  const [theme, setTheme] = useState("default");
+
   useEffect(() => {
-    function restore() {
-      try {
-        const active = localStorage.getItem(storageKey) === "red-gold";
-        document.documentElement.dataset.theme = active
-          ? "red-gold"
-          : "default";
-        setEnabled(active);
-      } catch {
-        // The switch still works when browser storage is unavailable.
-      }
-    }
-    restore();
-    const sync = (event) => {
-      if (event.key === storageKey || event.key === null) restore();
+    const sync = () => {
+      const stored = readStoredTheme();
+      document.documentElement.dataset.theme = stored;
+      setTheme(stored);
     };
-    window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
+    sync();
+
+    const onStorage = (event) => {
+      if (event.key === storageKey || event.key === null) sync();
+    };
+    const onThemeEvent = (event) => {
+      setTheme(normalizeTheme(event.detail));
+    };
+
+    window.addEventListener("storage", onStorage);
+    window.addEventListener(themeEventName, onThemeEvent);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(themeEventName, onThemeEvent);
+    };
   }, []);
 
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={enabled}
-      aria-label="Giao diện đỏ vàng búa liềm"
-      className={`theme-switch${compact ? " theme-switch-compact" : ""}`}
-      title={
-        enabled
-          ? "Chuyển về giao diện mặc định"
-          : "Bật giao diện đỏ vàng búa liềm"
+  return theme;
+}
+
+/**
+ * Theme selector dropdown switching between Normal (`Thường`) and 1970s Soviet (`XHCN`) themes.
+ */
+export function ThemeSwitch({ compact = false }) {
+  const theme = useRussoTheme();
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event) => {
+      if (rootRef.current && !rootRef.current.contains(event.target)) {
+        setOpen(false);
       }
-      onClick={() => {
-        const next = !enabled;
-        setEnabled(next);
-        document.documentElement.dataset.theme = next ? "red-gold" : "default";
-        try {
-          localStorage.setItem(storageKey, next ? "red-gold" : "default");
-        } catch {
-          /* Optional preference storage. */
-        }
-      }}
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const current =
+    THEME_OPTIONS.find((opt) => opt.id === theme) || THEME_OPTIONS[0];
+
+  return (
+    <div
+      ref={rootRef}
+      className={`theme-dropdown${compact ? " theme-dropdown-compact" : ""}`}
     >
-      {compact ? (
-        <svg
-          width="26"
-          height="26"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
-        </svg>
-      ) : (
-        <>
+      <button
+        type="button"
+        className="theme-dropdown-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`Chọn chủ đề giao diện (đang chọn: ${current.label})`}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        {current.symbol ? (
           <span className="theme-symbol" aria-hidden="true">
-            ☭
+            {current.symbol}
           </span>
-          <span className="theme-switch-label">Đỏ & vàng</span>
-          <span className="theme-switch-track" aria-hidden="true">
-            <span />
-          </span>
-        </>
+        ) : (
+          <span className="theme-dot" aria-hidden="true" />
+        )}
+        <span className="theme-dropdown-text">
+          {compact ? (
+            <strong>{current.label}</strong>
+          ) : (
+            <>
+              Chủ đề: <strong>{current.label}</strong>
+            </>
+          )}
+        </span>
+        <span className="theme-caret" aria-hidden="true">
+          {open ? "▴" : "▾"}
+        </span>
+      </button>
+
+      {open && (
+        <div
+          className="theme-dropdown-menu"
+          role="listbox"
+          aria-label="Chủ đề giao diện"
+        >
+          {THEME_OPTIONS.map((opt) => {
+            const active = opt.id === theme;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="option"
+                aria-selected={active}
+                className={`theme-dropdown-option${active ? " active" : ""}`}
+                onClick={() => {
+                  applyRussoTheme(opt.id);
+                  setOpen(false);
+                }}
+              >
+                <span className="theme-option-main">
+                  {opt.symbol ? (
+                    <span className="theme-option-symbol" aria-hidden="true">
+                      {opt.symbol}
+                    </span>
+                  ) : (
+                    <span className="theme-option-circle" aria-hidden="true">
+                      ○
+                    </span>
+                  )}
+                  <span>
+                    {opt.label}{" "}
+                    <small className="theme-option-desc">
+                      ({opt.description})
+                    </small>
+                  </span>
+                </span>
+                {active && (
+                  <span className="theme-option-check" aria-hidden="true">
+                    ✓
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       )}
-    </button>
+    </div>
   );
 }

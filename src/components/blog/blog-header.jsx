@@ -1,22 +1,49 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { useTrainer } from "@/providers/trainer-provider";
-import { ThemeSwitch } from "@/components/layout/theme-switch";
-import { LanguageSwitch } from "@/components/layout/language-switch";
-import { pick } from "@/lib/shared/i18n";
+import { ThemeSwitch, useRussoTheme } from "@/components/layout/theme-switch";
 
-export function BlogHeader({ showBackToBlog = false }) {
-  const { user, lang } = useTrainer();
+const BLOG_TABS = [
+  { id: "articles", label: "Bài viết" },
+  { id: "roadmap", label: "Lộ trình A1–C2" },
+  { id: "tips", label: "Mẹo đọc chuẩn" },
+];
+
+export function BlogHeader({
+  showBackToBlog = false,
+  activeTab = "articles",
+  onSelectTab,
+}) {
+  const { user } = useTrainer();
+  const theme = useRussoTheme();
+  const isXhcn = theme === "red-gold";
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    if (!showBackToBlog) return;
+    const onScroll = () => {
+      const doc = document.documentElement;
+      const scrollable = doc.scrollHeight - window.innerHeight;
+      if (scrollable <= 0) {
+        setProgress(0);
+        return;
+      }
+      setProgress(
+        Math.min(100, Math.max(0, (window.scrollY / scrollable) * 100)),
+      );
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [showBackToBlog]);
+
   const portalHref = user ? "/portal" : "/login";
   const portalLabel = user
-    ? pick(
-        lang,
-        `Cổng người học · ${user.username}`,
-        `Портал · ${user.username}`,
-      )
-    : pick(lang, "Cổng người học", "Вход для учеников");
+    ? `Cổng người học · ${user.username}`
+    : "Cổng người học";
 
   return (
     <header className="blog-header">
@@ -25,44 +52,46 @@ export function BlogHeader({ showBackToBlog = false }) {
           <Link
             className="blog-brand"
             href="/"
-            aria-label={pick(
-              lang,
-              "Russo Blog trang chủ",
-              "Russo Блог — главная",
-            )}
+            aria-label="Russo Blog trang chủ"
           >
             <BrandLogo />
           </Link>
-          <span className="blog-tag">
-            {pick(lang, "BLOG TIẾNG NGA", "БЛОГ РКИ")}
-          </span>
-        </div>
-
-        <nav
-          className="blog-nav"
-          aria-label={pick(lang, "Điều hướng blog", "Навигация по блогу")}
-        >
           {showBackToBlog ? (
-            <Link className="blog-nav-link" href="/">
-              {pick(lang, "← Tất cả bài viết", "← Все статьи")}
+            <Link className="blog-back-pill" href="/">
+              ← Tất cả bài viết
             </Link>
           ) : (
-            <>
-              <a className="blog-nav-link" href="#articles">
-                {pick(lang, "Bài viết", "Статьи")}
-              </a>
-              <a className="blog-nav-link" href="#roadmap">
-                {pick(lang, "Lộ trình A1–C2", "Маршрут A1–C2")}
-              </a>
-              <a className="blog-nav-link" href="#tips">
-                {pick(lang, "Mẹo đọc chuẩn", "Шпаргалка")}
-              </a>
-            </>
+            <span className="blog-tag">
+              {isXhcn ? "★ ЖУРНАЛ СССР · 70-е" : "BLOG TIẾNG NGA"}
+            </span>
           )}
-        </nav>
+        </div>
+
+        {!showBackToBlog && (
+          <nav
+            className="blog-nav"
+            role="tablist"
+            aria-label="Chuyển tab nội dung blog"
+          >
+            {BLOG_TABS.map((tab) => {
+              const selected = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  className={`blog-nav-link${selected ? " active" : ""}`}
+                  onClick={() => onSelectTab?.(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
+        )}
 
         <div className="blog-header-actions">
-          <LanguageSwitch compact />
           <ThemeSwitch />
           <Link className="primary blog-portal-btn" href={portalHref}>
             <span>{portalLabel}</span>
@@ -70,6 +99,18 @@ export function BlogHeader({ showBackToBlog = false }) {
           </Link>
         </div>
       </div>
+
+      {showBackToBlog && (
+        <div
+          className="blog-reading-progress"
+          role="progressbar"
+          aria-valuenow={Math.round(progress)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Tiến độ đọc bài viết"
+          style={{ width: `${progress}%` }}
+        />
+      )}
     </header>
   );
 }
