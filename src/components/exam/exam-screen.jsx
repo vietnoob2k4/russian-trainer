@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isChoice, isOpen } from "@/lib/shared/exercise-types";
 import { exerciseTypeLabel, pick } from "@/lib/shared/i18n";
 import { ExerciseInput } from "./exercise-input";
@@ -27,6 +27,21 @@ export function ExamScreen() {
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState({});
   const [now, setNow] = useState(Date.now);
+  const mapRef = useRef(null);
+  const cardRef = useRef(null);
+  // On small screens the question map is a one-line strip: keep the current
+  // number visible, and bring a new question's start back into view.
+  useEffect(() => {
+    const map = mapRef.current;
+    const current = map?.children[index];
+    if (map && current)
+      map.scrollLeft =
+        current.offsetLeft -
+        map.offsetLeft -
+        (map.clientWidth - current.clientWidth) / 2;
+    if (cardRef.current?.getBoundingClientRect().top < 0)
+      cardRef.current.scrollIntoView({ block: "start" });
+  }, [index]);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 15000);
     return () => clearInterval(timer);
@@ -117,7 +132,7 @@ export function ExamScreen() {
         </button>
       </div>
       <div className="exam-layout">
-        <section className="panel question-card">
+        <section className="panel question-card" ref={cardRef}>
           <div className="question-header">
             <span>
               {pick(
@@ -320,7 +335,7 @@ export function ExamScreen() {
         <aside>
           <section className="panel question-map">
             <h3>{pick(lang, "Hành trình của bạn", "Ваш прогресс")}</h3>
-            <div className="map-grid">
+            <div className="map-grid" ref={mapRef}>
               {exam.questions.map((_, i) => (
                 <button
                   key={i}

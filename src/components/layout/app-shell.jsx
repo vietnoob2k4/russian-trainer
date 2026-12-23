@@ -18,11 +18,37 @@ export function AppShell({ children }) {
   const [securityOpen, setSecurityOpen] = useState(false);
   const { status, setupSkipped, connected, busy, lang } = trainer;
   const navigation = [
-    ["/portal", "⌂", pick(lang, "Trang chính", "Главная")],
-    ["/practice", "▦", pick(lang, "Luyện tập", "Тренировка")],
-    ["/library", "▤", pick(lang, "Kho đề đã lưu", "Банк тестов")],
-    ["/history", "◷", pick(lang, "Lịch sử làm bài", "История")],
-    ["/guide", "✧", pick(lang, "Cách học hiệu quả", "Методика")],
+    // path, icon, label, short label for the phone navigation bar
+    [
+      "/portal",
+      "⌂",
+      pick(lang, "Trang chính", "Главная"),
+      pick(lang, "Chính", "Главная"),
+    ],
+    [
+      "/practice",
+      "▦",
+      pick(lang, "Luyện tập", "Тренировка"),
+      pick(lang, "Luyện", "Тесты"),
+    ],
+    [
+      "/library",
+      "▤",
+      pick(lang, "Kho đề đã lưu", "Банк тестов"),
+      pick(lang, "Kho đề", "Банк"),
+    ],
+    [
+      "/history",
+      "◷",
+      pick(lang, "Lịch sử làm bài", "История"),
+      pick(lang, "Lịch sử", "История"),
+    ],
+    [
+      "/guide",
+      "✧",
+      pick(lang, "Cách học hiệu quả", "Методика"),
+      pick(lang, "Cách học", "Советы"),
+    ],
   ];
   const isPublicBlog = pathname === "/" || pathname.startsWith("/blog");
   if (isPublicBlog) {
@@ -37,7 +63,15 @@ export function AppShell({ children }) {
     return <AuthScreen />;
   }
   const links = trainer.user?.isAdmin
-    ? [...navigation, ["/admin", "⚙", pick(lang, "Quản trị", "Управление")]]
+    ? [
+        ...navigation,
+        [
+          "/admin",
+          "⚙",
+          pick(lang, "Quản trị", "Управление"),
+          pick(lang, "Quản trị", "Админ"),
+        ],
+      ]
     : navigation;
   const title =
     links.find(([path]) => path === pathname)?.[2] ||
@@ -68,7 +102,7 @@ export function AppShell({ children }) {
           {pick(lang, "KHÔNG GIAN HỌC TẬP", "УЧЕБНОЕ ПРОСТРАНСТВО")}
         </div>
         <nav aria-label={pick(lang, "Điều hướng", "Навигация")}>
-          {links.map(([path, icon, label]) => (
+          {links.map(([path, icon, label, shortLabel]) => (
             <Link
               key={path}
               href={path}
@@ -82,7 +116,10 @@ export function AppShell({ children }) {
               }}
             >
               <span aria-hidden="true">{icon}</span>
-              {label}
+              <span className="nav-label">
+                <span className="label-full">{label}</span>
+                <span className="label-short">{shortLabel}</span>
+              </span>
             </Link>
           ))}
         </nav>
@@ -92,20 +129,30 @@ export function AppShell({ children }) {
           onClick={trainer.databaseSettings}
           disabled={busy || connected}
         >
-          {connected
-            ? pick(lang, "✓ MongoDB · Tự kết nối", "✓ MongoDB · Подключено")
-            : pick(lang, "▤ Thử kết nối MongoDB", "▤ Подключить MongoDB")}
+          <span aria-hidden="true">{connected ? "✓" : "↻"}</span>
+          <span className="nav-label">
+            {connected
+              ? pick(lang, "MongoDB · Tự kết nối", "MongoDB · Подключено")
+              : pick(lang, "Thử kết nối MongoDB", "Подключить MongoDB")}
+          </span>
         </button>
         <Link
           className="nav-item"
           href="/"
+          title={pick(lang, "Blog tiếng Nga", "Блог о русском")}
+          aria-label={pick(lang, "Blog tiếng Nga", "Блог о русском")}
           onClick={(e) => {
             e.preventDefault();
             trainer.navigate("/");
           }}
         >
           <span aria-hidden="true">✎</span>
-          {pick(lang, "Blog tiếng Nga", "Блог о русском")}
+          <span className="nav-label">
+            <span className="label-full">
+              {pick(lang, "Blog tiếng Nga", "Блог о русском")}
+            </span>
+            <span className="label-short">{pick(lang, "Blog", "Блог")}</span>
+          </span>
         </Link>
         <div className="sidebar-card">
           <span className="small-label">
@@ -161,7 +208,10 @@ export function AppShell({ children }) {
       <div className="shell">
         <header>
           <div className="breadcrumb">
-            {pick(lang, "Không gian học tập", "Учебный портал")} <span>/</span>
+            <span className="breadcrumb-root">
+              {pick(lang, "Không gian học tập", "Учебный портал")}
+              <span>/</span>
+            </span>
             <strong>{title}</strong>
           </div>
           <div className="header-tools">

@@ -188,10 +188,6 @@
   .admin-attempt {
     flex-wrap: wrap;
   }
-  .sidebar nav {
-    flex-wrap: wrap;
-    justify-content: end;
-  }
 }
 .account-panel {
   max-width: 850px;
@@ -487,7 +483,7 @@ a {
   margin: 5px 0;
   color: var(--muted);
 }
-.nav-item span {
+.nav-item > span:not(.nav-label) {
   font-size: 21px;
   width: 22px;
 }
@@ -585,7 +581,7 @@ header {
   color: #9297a0;
   white-space: nowrap;
 }
-.breadcrumb span {
+.breadcrumb-root > span {
   margin: 0 13px;
   color: #c7cbd1;
 }
@@ -1487,18 +1483,10 @@ footer span {
   .brand {
     font-size: 28px;
   }
-  .sidebar nav {
-    display: flex;
-    gap: 8px;
-  }
   .nav-item {
     width: auto;
     padding: 7px;
-    font-size: 0;
     margin: 0;
-  }
-  .nav-item span {
-    font-size: 24px;
   }
   .workspace-label,
   .sidebar-card,
@@ -1774,9 +1762,6 @@ nav .nav-item {
   .sidebar {
     flex-wrap: wrap;
     gap: 8px;
-  }
-  .sidebar nav {
-    margin-left: auto;
   }
   .nav-item {
     overflow: hidden;

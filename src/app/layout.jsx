@@ -1,5 +1,6 @@
 import "@/styles/globals.css";
 import "@/styles/themes.css";
+import "@/styles/responsive.css";
 import { TrainerProvider } from "@/providers/trainer-provider";
 import { AppShell } from "@/components/layout/app-shell";
 

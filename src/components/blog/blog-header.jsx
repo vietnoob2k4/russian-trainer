@@ -45,17 +45,13 @@ export function BlogHeader({
 
   const portalHref = user ? "/portal" : "/login";
   const portalLabel = user
-    ? pick(
-        lang,
-        `Cổng người học · ${user.username}`,
-        `Портал · ${user.username}`,
-      )
+    ? pick(lang, "Cổng người học", "Портал")
     : pick(lang, "Cổng người học", "Вход для учеников");
 
   return (
     <header className="blog-header">
       <div className="blog-header-inner">
-        <div className="blog-brand-group">
+        <div className={`blog-brand-group${showBackToBlog ? " has-back" : ""}`}>
           <Link
             className="blog-brand"
             href="/"
@@ -68,8 +64,16 @@ export function BlogHeader({
             <BrandLogo />
           </Link>
           {showBackToBlog ? (
-            <Link className="blog-back-pill" href="/">
-              {pick(lang, "← Tất cả bài viết", "← Все статьи")}
+            <Link
+              className="blog-back-pill"
+              href="/"
+              aria-label={pick(lang, "Tất cả bài viết", "Все статьи")}
+            >
+              <span aria-hidden="true">←</span>
+              <span className="label-full">
+                {" "}
+                {pick(lang, "Tất cả bài viết", "Все статьи")}
+              </span>
             </Link>
           ) : (
             <span className="blog-tag">
@@ -108,7 +112,17 @@ export function BlogHeader({
           <LanguageSwitch compact />
           <ThemeSwitch />
           <Link className="primary blog-portal-btn" href={portalHref}>
-            <span>{portalLabel}</span>
+            <span className="label-full">
+              {portalLabel}
+              {user && (
+                <span className="blog-portal-user"> · {user.username}</span>
+              )}
+            </span>
+            <span className="label-short">
+              {user
+                ? pick(lang, "Vào học", "Портал")
+                : pick(lang, "Vào học", "Вход")}
+            </span>
             <span aria-hidden="true">→</span>
           </Link>
         </div>

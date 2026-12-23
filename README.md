@@ -165,6 +165,7 @@ src/
   styles/
     globals.css                # CSS dùng chung
     themes.css                 # Giao diện sáng / đỏ vàng
+    responsive.css             # Bố cục điện thoại / máy tính bảng cho toàn site
   providers/
     trainer-provider.jsx       # React context & trạng thái phiên học
   components/

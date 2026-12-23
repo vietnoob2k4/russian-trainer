@@ -512,8 +512,8 @@ export function BlogMiniCalendar({ isXhcn, selectedDate, onSelectDate }) {
       <p className="blog-cal-hint">
         {pick(
           lang,
-          "Di chuột vào ngày để xem tên & cách đọc",
-          "Наведите на число, чтобы увидеть чтение",
+          "Chọn một ngày để xem tên & cách đọc",
+          "Выберите число, чтобы увидеть чтение",
         )}
       </p>
 
