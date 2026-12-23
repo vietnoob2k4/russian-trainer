@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
 import { usePaginatedResource } from "@/lib/client/use-paginated-resource";
@@ -56,24 +57,52 @@ export function DashboardScreen() {
 
   const historyResource = usePaginatedResource("/api/history");
   const examsResource = usePaginatedResource("/api/exams");
+  const [dbStats, setDbStats] = useState(null);
+
+  useEffect(() => {
+    if (!connected) {
+      setDbStats(null);
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/stats", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setDbStats(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [connected, history.length]);
 
   const records = connected
     ? historyResource.data?.attempts || history
     : history;
   const recentAttempts = records.slice(0, 4);
   const scored = records.filter((x) => Number.isFinite(x.score));
-  const average = scored.length
-    ? Math.round(scored.reduce((sum, x) => sum + x.score, 0) / scored.length)
-    : 0;
-  const totalCount =
-    connected && Number.isFinite(historyResource.data?.total)
-      ? historyResource.data.total
-      : records.length;
-  const activeDays = new Set(records.map(extractDay).filter(Boolean)).size;
+  const average = dbStats
+    ? dbStats.averageScore
+    : scored.length
+      ? Math.round(scored.reduce((sum, x) => sum + x.score, 0) / scored.length)
+      : 0;
+  const totalCount = dbStats ? dbStats.totalCount : records.length;
+  const activeDays = dbStats
+    ? dbStats.activeDays
+    : new Set(records.map(extractDay).filter(Boolean)).size;
   const savedExams = (examsResource.data?.exams || []).slice(0, 3);
   const hasActiveExam = !!exam && !result;
 
   const levelStats = levels.map((lvl, idx) => {
+    const dbItem = dbStats?.levelStats?.find((item) => item.level === lvl);
+    if (dbItem) {
+      return {
+        level: lvl,
+        name: lang === "ru" ? levelNamesRu[idx] : levelNames[idx],
+        count: dbItem.count,
+        best: dbItem.best,
+      };
+    }
     const items = records.filter((r) => r.level === lvl);
     const best = items.reduce(
       (max, r) => (Number.isFinite(r.score) && r.score > max ? r.score : max),

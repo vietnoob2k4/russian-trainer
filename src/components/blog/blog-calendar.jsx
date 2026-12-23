@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTrainer } from "@/providers/trainer-provider";
 import { pick } from "@/lib/shared/i18n";
 import { speakRussian } from "./blog-artwork";
@@ -135,6 +135,110 @@ export function formatRussianDateDetails(date) {
   };
 }
 
+const MONTH_PREPOSITIONAL = [
+  ["в январе", "v yan-va-RYE"],
+  ["в феврале", "f fev-ra-LYE"],
+  ["в марте", "v MAR-tye"],
+  ["в апреле", "v ap-RYE-lye"],
+  ["в мае", "v MA-ye"],
+  ["в июне", "v i-YU-nye"],
+  ["в июле", "v i-YU-lye"],
+  ["в августе", "v AV-gus-tye"],
+  ["в сентябре", "f sen-tyab-RYE"],
+  ["в октябре", "v ak-tyab-RYE"],
+  ["в ноябре", "v na-yab-RYE"],
+  ["в декабре", "v de-kab-RYE"],
+];
+
+const YEAR_ORDINALS_1_19 = [
+  ["первый", "PYER-vyy"],
+  ["второй", "fta-ROY"],
+  ["третий", "TRYE-tiy"],
+  ["четвёртый", "chet-VYOR-tyy"],
+  ["пятый", "PYA-tyy"],
+  ["шестой", "shes-TOY"],
+  ["седьмой", "sed-MOY"],
+  ["восьмой", "vas-MOY"],
+  ["девятый", "de-VYA-tyy"],
+  ["десятый", "de-SYA-tyy"],
+  ["одиннадцатый", "a-DEE-nat-tsa-tyy"],
+  ["двенадцатый", "dve-NAT-tsa-tyy"],
+  ["тринадцатый", "tri-NAT-tsa-tyy"],
+  ["четырнадцатый", "che-TYR-nat-tsa-tyy"],
+  ["пятнадцатый", "pyat-NAT-tsa-tyy"],
+  ["шестнадцатый", "shes-NAT-tsa-tyy"],
+  ["семнадцатый", "sem-NAT-tsa-tyy"],
+  ["восемнадцатый", "va-sem-NAT-tsa-tyy"],
+  ["девятнадцатый", "de-vyat-NAT-tsa-tyy"],
+];
+
+// Index = tens digit (2..9)
+const YEAR_TENS_CARDINAL = {
+  2: ["двадцать", "DVAT-tsat"],
+  3: ["тридцать", "TRID-tsat"],
+  4: ["сорок", "SO-rak"],
+  5: ["пятьдесят", "pyat-de-SYAT"],
+  6: ["шестьдесят", "shes-de-SYAT"],
+  7: ["семьдесят", "SYEM-de-syat"],
+  8: ["восемьдесят", "VO-sem-de-syat"],
+  9: ["девяносто", "de-vya-NO-sta"],
+};
+const YEAR_TENS_ORDINAL = {
+  2: ["двадцатый", "dvat-TSA-tyy"],
+  3: ["тридцатый", "trit-TSA-tyy"],
+  4: ["сороковой", "sa-ra-ka-VOY"],
+  5: ["пятидесятый", "pya-ti-de-SYA-tyy"],
+  6: ["шестидесятый", "shes-ti-de-SYA-tyy"],
+  7: ["семидесятый", "sye-mi-de-SYA-tyy"],
+  8: ["восьмидесятый", "vas-mi-de-SYA-tyy"],
+  9: ["девяностый", "de-vya-NO-styy"],
+};
+
+/**
+ * Reads a year from 2000 to 2099 as a Russian ordinal (e.g. 2026 → «две тысячи двадцать шестой год»).
+ * Other years fall back to plain digits.
+ */
+export function formatRussianYear(year) {
+  if (!Number.isInteger(year) || year < 2000 || year > 2099) {
+    return { ru: `${year} год`, phonetic: `${year} god` };
+  }
+  const yy = year - 2000;
+  if (yy === 0) {
+    return { ru: "двухтысячный год", phonetic: "dvukh-TY-syach-nyy god" };
+  }
+  const base = ["две тысячи", "dvye TY-sya-chi"];
+  let tail;
+  if (yy < 20) {
+    tail = YEAR_ORDINALS_1_19[yy - 1];
+  } else if (yy % 10 === 0) {
+    tail = YEAR_TENS_ORDINAL[yy / 10];
+  } else {
+    const [tensRu, tensPh] = YEAR_TENS_CARDINAL[Math.floor(yy / 10)];
+    const [unitRu, unitPh] = YEAR_ORDINALS_1_19[(yy % 10) - 1];
+    tail = [`${tensRu} ${unitRu}`, `${tensPh} ${unitPh}`];
+  }
+  return {
+    ru: `${base[0]} ${tail[0]} год`,
+    phonetic: `${base[1]} ${tail[1]} god`,
+  };
+}
+
+export function formatRussianMonthYear(monthIdx, year) {
+  const month = MONTHS_INFO[monthIdx];
+  const [prepRu, prepPh] = MONTH_PREPOSITIONAL[monthIdx];
+  const yearInfo = formatRussianYear(year);
+  return {
+    month,
+    monthNumber: monthIdx + 1,
+    year,
+    prepRu,
+    prepPh,
+    yearRu: yearInfo.ru,
+    yearPhonetic: yearInfo.phonetic,
+    speakText: `${month.nom}, ${yearInfo.ru}`,
+  };
+}
+
 function isSameDay(a, b) {
   return (
     a &&
@@ -147,12 +251,17 @@ function isSameDay(a, b) {
 
 /**
  * Compact interactive Russian calendar for the right sticky column.
+ * Hovering or focusing any date shows a small speech-bubble ("comment") popover
+ * with the date's Russian name and pronunciation.
  */
 export function BlogMiniCalendar({ isXhcn, selectedDate, onSelectDate }) {
   const { lang } = useTrainer();
+  const calRef = useRef(null);
+  const closeTimerRef = useRef(null);
   const [viewYear, setViewYear] = useState(2026);
   const [viewMonth, setViewMonth] = useState(11);
   const [today, setToday] = useState(null);
+  const [popover, setPopover] = useState(null);
 
   useEffect(() => {
     const now = new Date();
@@ -160,6 +269,62 @@ export function BlogMiniCalendar({ isXhcn, selectedDate, onSelectDate }) {
     setViewYear(now.getFullYear());
     setViewMonth(now.getMonth());
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
+
+  const cancelClose = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimerRef.current = setTimeout(() => {
+      setPopover(null);
+    }, 170);
+  };
+
+  const computeAnchor = (el, placement) => {
+    const calEl = calRef.current;
+    let anchorY = 120;
+    let anchorRight = 228;
+    if (calEl && el) {
+      const calRect = calEl.getBoundingClientRect();
+      const elRect = el.getBoundingClientRect();
+      anchorY = Math.max(
+        24,
+        Math.min(
+          calRect.height - 24,
+          elRect.top - calRect.top + elRect.height / 2,
+        ),
+      );
+      anchorRight =
+        placement === "outside"
+          ? calRect.width + 12
+          : Math.max(24, calRect.width - (elRect.left - calRect.left) + 9);
+    }
+    return { anchorY, anchorRight };
+  };
+
+  const openForButton = (cellDate, buttonEl) => {
+    cancelClose();
+    setPopover({
+      kind: "day",
+      date: cellDate,
+      ...computeAnchor(buttonEl, "beside"),
+    });
+  };
+
+  const openForTitle = (titleEl) => {
+    cancelClose();
+    setPopover({ kind: "month", ...computeAnchor(titleEl, "outside") });
+  };
 
   const firstWeekdayMon = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
@@ -177,12 +342,32 @@ export function BlogMiniCalendar({ isXhcn, selectedDate, onSelectDate }) {
     const next = new Date(viewYear, viewMonth + delta, 1);
     setViewYear(next.getFullYear());
     setViewMonth(next.getMonth());
+    setPopover(null);
   };
+
+  const activeInfo =
+    popover?.kind === "day" ? formatRussianDateDetails(popover.date) : null;
+  const monthInfo =
+    popover?.kind === "month"
+      ? formatRussianMonthYear(viewMonth, viewYear)
+      : null;
+  const fullDisplay = activeInfo
+    ? activeInfo.fullRu.charAt(0).toUpperCase() + activeInfo.fullRu.slice(1)
+    : "";
+  const weekdayDisplay = activeInfo
+    ? activeInfo.weekday.ru.charAt(0).toUpperCase() +
+      activeInfo.weekday.ru.slice(1)
+    : "";
 
   return (
     <section
+      ref={calRef}
       className={`blog-mini-cal${isXhcn ? " is-xhcn" : ""}`}
       aria-label={pick(lang, "Lịch tiếng Nga", "Русский календарь")}
+      onMouseLeave={scheduleClose}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setPopover(null);
+      }}
     >
       <div className="blog-cal-head">
         <button
@@ -193,7 +378,15 @@ export function BlogMiniCalendar({ isXhcn, selectedDate, onSelectDate }) {
         >
           ‹
         </button>
-        <div className="blog-cal-title">
+        <div
+          className="blog-cal-title"
+          tabIndex={0}
+          onMouseEnter={(e) => openForTitle(e.currentTarget)}
+          onFocus={(e) => openForTitle(e.currentTarget)}
+          onClick={() =>
+            speakRussian(formatRussianMonthYear(viewMonth, viewYear).speakText)
+          }
+        >
           <strong lang="ru">{monthLabel}</strong>
           <span>{viewYear}</span>
         </div>
@@ -219,18 +412,22 @@ export function BlogMiniCalendar({ isXhcn, selectedDate, onSelectDate }) {
             return <span className="blog-cal-empty" key={`e-${idx}`} />;
           }
           const isToday = isSameDay(cellDate, today);
-          const isSelected = isSameDay(cellDate, selectedDate);
+          const isSelected =
+            isSameDay(cellDate, selectedDate) ||
+            isSameDay(cellDate, popover?.date);
           return (
             <button
               key={cellDate.getDate()}
               type="button"
               className={`blog-cal-day${isToday ? " is-today" : ""}${isSelected ? " is-selected" : ""}`}
-              onClick={() => onSelectDate?.(cellDate)}
-              title={pick(
-                lang,
-                `Xem cách đọc ngày ${cellDate.getDate()}/${viewMonth + 1}`,
-                `Как читается ${cellDate.getDate()}.${viewMonth + 1}`,
-              )}
+              onMouseEnter={(e) => openForButton(cellDate, e.currentTarget)}
+              onFocus={(e) => openForButton(cellDate, e.currentTarget)}
+              onClick={(e) => {
+                openForButton(cellDate, e.currentTarget);
+                speakRussian(formatRussianDateDetails(cellDate).speakText);
+                onSelectDate?.(cellDate);
+              }}
+              aria-label={`${cellDate.getDate()} ${monthMeta.gen} ${viewYear}`}
             >
               {cellDate.getDate()}
             </button>
@@ -241,143 +438,87 @@ export function BlogMiniCalendar({ isXhcn, selectedDate, onSelectDate }) {
       <p className="blog-cal-hint">
         {pick(
           lang,
-          "Bấm vào ngày bất kỳ để xem cách đọc tiếng Nga",
-          "Нажмите на число, чтобы увидеть чтение",
+          "Di chuột vào ngày để xem tên & cách đọc",
+          "Наведите на число, чтобы увидеть чтение",
         )}
       </p>
-    </section>
-  );
-}
 
-/**
- * Mini modal showing the selected date, its Russian name, and pronunciation guide.
- */
-export function BlogDateModal({ date, isXhcn, onClose }) {
-  const { lang } = useTrainer();
-
-  useEffect(() => {
-    if (!date) return;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") onClose?.();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [date, onClose]);
-
-  if (!date) return null;
-  const info = formatRussianDateDetails(date);
-  const fullDisplay =
-    info.fullRu.charAt(0).toUpperCase() + info.fullRu.slice(1);
-  const weekdayDisplay =
-    info.weekday.ru.charAt(0).toUpperCase() + info.weekday.ru.slice(1);
-
-  return (
-    <div
-      className="blog-date-backdrop"
-      role="presentation"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose?.();
-      }}
-    >
-      <div
-        className={`blog-date-modal${isXhcn ? " is-xhcn" : ""}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="blog-date-modal-title"
-      >
-        <div className="blog-date-modal-head">
-          <div>
-            <span className="blog-date-modal-eyebrow">
-              {isXhcn
-                ? pick(
-                    lang,
-                    "★ КАЛЕНДАРЬ 70-Х · ĐỌC NGÀY TIẾNG NGA",
-                    "★ КАЛЕНДАРЬ 70-Х · ЧТЕНИЕ ДАТЫ",
-                  )
-                : pick(
-                    lang,
-                    "КАЛЕНДАРЬ · CÁCH ĐỌC NGÀY TIẾNG NGA",
-                    "КАЛЕНДАРЬ · ЧТЕНИЕ ДАТЫ",
-                  )}
+      {activeInfo && (
+        <div
+          className={`blog-cal-comment${isXhcn ? " is-xhcn" : ""}`}
+          style={{
+            top: `${popover.anchorY}px`,
+            right: `${popover.anchorRight}px`,
+          }}
+          role="tooltip"
+          onMouseEnter={cancelClose}
+          onMouseLeave={scheduleClose}
+        >
+          <div className="blog-cal-comment-top">
+            <span>
+              {activeInfo.weekday.vi} · {activeInfo.day}/
+              {activeInfo.monthNumber}/{activeInfo.year}
             </span>
-            <h3 id="blog-date-modal-title">
-              {info.weekday.vi}, {info.day}/{info.monthNumber}/{info.year}
-            </h3>
-          </div>
-          <button
-            type="button"
-            className="blog-date-close"
-            onClick={onClose}
-            aria-label={pick(lang, "Đóng hộp thoại", "Закрыть")}
-          >
-            ✕
-          </button>
-        </div>
-
-        <div className="blog-date-rows">
-          <div className="blog-date-row">
-            <div className="blog-date-row-copy">
-              <small>
-                {pick(lang, "Tên thứ trong tiếng Nga", "День недели")}
-              </small>
-              <strong lang="ru">{weekdayDisplay}</strong>
-              <span className="blog-date-phonetic">
-                {info.weekday.phonetic} · {info.weekday.vi}
-              </span>
-            </div>
             <button
               type="button"
-              className="blog-speak-chip"
-              onClick={() => speakRussian(info.weekday.ru)}
+              className="blog-cal-comment-speak"
+              onClick={() => speakRussian(activeInfo.speakText)}
+              title={pick(lang, "Nghe cách đọc ngày", "Озвучить дату")}
             >
-              🔊 {pick(lang, "Nghe thứ", "Звук")}
+              🔊 {pick(lang, "Nghe", "Звук")}
             </button>
           </div>
-
-          <div className="blog-date-row is-highlight">
-            <div className="blog-date-row-copy">
-              <small>
-                {pick(
-                  lang,
-                  "Đọc ngày & tháng tiếng Nga",
-                  "Число и месяц по-русски",
-                )}
-              </small>
-              <strong lang="ru">{fullDisplay}</strong>
-              <span className="blog-date-phonetic">{info.fullPhonetic}</span>
-            </div>
-            <button
-              type="button"
-              className="blog-speak-chip"
-              onClick={() => speakRussian(info.speakText)}
-            >
-              🔊 {pick(lang, "Nghe cả ngày", "Озвучить")}
-            </button>
-          </div>
-
-          <div className="blog-date-row">
-            <div className="blog-date-row-copy">
-              <small>{pick(lang, "Tên tháng gốc", "Месяц (им. п.)")}</small>
-              <strong lang="ru">{info.month.nom}</strong>
-              <span className="blog-date-phonetic">
-                {info.month.nomPh} ·{" "}
-                {pick(
-                  lang,
-                  `Tháng ${info.monthNumber} (khi ghép ngày dùng «${info.month.gen}»)`,
-                  `В датах используется форма «${info.month.gen}»`,
-                )}
-              </span>
-            </div>
-            <button
-              type="button"
-              className="blog-speak-chip"
-              onClick={() => speakRussian(info.month.nom)}
-            >
-              🔊 {pick(lang, "Nghe tháng", "Звук")}
-            </button>
+          <strong className="blog-cal-comment-ru" lang="ru">
+            {fullDisplay}
+          </strong>
+          <span className="blog-cal-comment-ph">{activeInfo.fullPhonetic}</span>
+          <div className="blog-cal-comment-week">
+            <span lang="ru">{weekdayDisplay}</span>
+            <small>{activeInfo.weekday.phonetic}</small>
           </div>
         </div>
-      </div>
-    </div>
+      )}
+
+      {monthInfo && (
+        <div
+          className={`blog-cal-comment${isXhcn ? " is-xhcn" : ""}`}
+          style={{
+            top: `${popover.anchorY}px`,
+            right: `${popover.anchorRight}px`,
+          }}
+          role="tooltip"
+          onMouseEnter={cancelClose}
+          onMouseLeave={scheduleClose}
+        >
+          <div className="blog-cal-comment-top">
+            <span>
+              {pick(lang, "Tháng", "Месяц")} {monthInfo.monthNumber} ·{" "}
+              {monthInfo.year}
+            </span>
+            <button
+              type="button"
+              className="blog-cal-comment-speak"
+              onClick={() => speakRussian(monthInfo.speakText)}
+              title={pick(lang, "Nghe tháng và năm", "Озвучить месяц и год")}
+            >
+              🔊 {pick(lang, "Nghe", "Звук")}
+            </button>
+          </div>
+          <strong className="blog-cal-comment-ru" lang="ru">
+            {monthInfo.month.nom.charAt(0).toUpperCase() +
+              monthInfo.month.nom.slice(1)}
+          </strong>
+          <span className="blog-cal-comment-ph">{monthInfo.month.nomPh}</span>
+          <div className="blog-cal-comment-week">
+            <span lang="ru">{monthInfo.prepRu}</span>
+            <small>{monthInfo.prepPh}</small>
+          </div>
+          <div className="blog-cal-comment-week">
+            <span lang="ru">{monthInfo.yearRu}</span>
+          </div>
+          <span className="blog-cal-comment-ph">{monthInfo.yearPhonetic}</span>
+        </div>
+      )}
+    </section>
   );
 }

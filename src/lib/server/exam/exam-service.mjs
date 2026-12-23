@@ -9,8 +9,18 @@ import { selectSkillsQuestions, skillsBank } from "../banks/skills-bank.mjs";
 import {
   prepareQuestionMedia,
   memoryAssetStore,
+  synthesizeRussian,
   transcribeRecording,
 } from "../media/exercise-media.mjs";
+
+const ttsCache = new Map();
+function cacheTts(key, wav) {
+  if (ttsCache.size >= 200) {
+    const oldestKey = ttsCache.keys().next().value;
+    if (oldestKey !== undefined) ttsCache.delete(oldestKey);
+  }
+  ttsCache.set(key, wav);
+}
 import { createHash } from "node:crypto";
 import { ai, examSchema } from "../ai/openai-client.mjs";
 import { seal, unseal } from "./exam-tokens.mjs";
@@ -172,8 +182,77 @@ export default {
           },
         });
       }
+      if (url.pathname === "/api/speech/tts") {
+        if (request.method !== "GET")
+          return json({ error: "Phương thức không hỗ trợ." }, 405);
+        if (!hasSameOrigin(request, env))
+          return json({ error: "Nguồn yêu cầu không hợp lệ." }, 403);
+        const rawText = (url.searchParams.get("text") || "")
+          .replace(/\u0301/g, "")
+          .trim();
+        if (!rawText || rawText.length > 300)
+          return json({ error: "Nội dung phát âm không hợp lệ." }, 400);
+        let wav = ttsCache.get(rawText);
+        if (!wav) {
+          wav = await synthesizeRussian(rawText);
+          cacheTts(rawText, wav);
+        }
+        return new Response(wav, {
+          headers: {
+            "Content-Type": "audio/wav",
+            "Cache-Control": "public, max-age=86400",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
+      }
       if (url.pathname === "/api/status")
         return json({ ai: !!env.OPENAI_API_KEY });
+      if (url.pathname === "/api/exam/draft" && request.method === "GET") {
+        if (!env.EXAM_STORE)
+          return json(
+            {
+              error: "Hãy kết nối MongoDB để khôi phục bài nháp.",
+              code: "DB_REQUIRED",
+            },
+            401,
+          );
+        const draft = await env.EXAM_STORE.getDraft();
+        if (!draft) return json({ draft: null });
+        return json({
+          draft: {
+            attemptId: draft.attemptId,
+            exam: draft.exam,
+            token: draft.token,
+            answers: draft.answers,
+            checks: draft.checks || [],
+            revealed: draft.revealed || {},
+            updatedAt: draft.updatedAt,
+          },
+        });
+      }
+      if (url.pathname === "/api/preferences" && request.method === "GET") {
+        if (!env.EXAM_STORE)
+          return json(
+            {
+              error: "Hãy kết nối MongoDB để tải cài đặt.",
+              code: "DB_REQUIRED",
+            },
+            401,
+          );
+        const preferences = await env.EXAM_STORE.getPreferences();
+        return json({ preferences });
+      }
+      if (url.pathname === "/api/stats" && request.method === "GET") {
+        if (!env.EXAM_STORE)
+          return json(
+            {
+              error: "Hãy kết nối MongoDB để xem thống kê.",
+              code: "DB_REQUIRED",
+            },
+            401,
+          );
+        return json(await env.EXAM_STORE.getStats());
+      }
       if (url.pathname.startsWith("/api/")) {
         if (request.method !== "POST")
           return json({ error: "Phương thức không hỗ trợ." }, 405);
@@ -187,6 +266,147 @@ export default {
           body = JSON.parse(raw);
         } catch {
           return json({ error: "Dữ liệu không hợp lệ." }, 400);
+        }
+        if (url.pathname === "/api/exam/draft") {
+          if (!env.EXAM_STORE)
+            return json(
+              {
+                error: "Hãy kết nối MongoDB để lưu nháp.",
+                code: "DB_REQUIRED",
+              },
+              401,
+            );
+          if (body?.action === "delete") {
+            if (
+              typeof body.attemptId !== "string" ||
+              !/^[a-zA-Z0-9-]{1,64}$/.test(body.attemptId)
+            )
+              return json({ error: "Mã lượt làm bài không hợp lệ." }, 400);
+            return json(await env.EXAM_STORE.deleteDraft(body.attemptId));
+          }
+          const exam = await readExamToken(body.token, env);
+          if (
+            !Array.isArray(body.answers) ||
+            body.answers.length !== exam.questions.length ||
+            body.answers.some((a) => typeof a !== "string" || a.length > 5000)
+          )
+            return json({ error: "Dữ liệu bài nháp không hợp lệ." }, 400);
+          const attemptId =
+            exam.attemptId ||
+            (typeof body.attemptId === "string" &&
+            /^[a-zA-Z0-9-]{1,64}$/.test(body.attemptId)
+              ? body.attemptId
+              : null);
+          if (!attemptId) return json({ error: "Thiếu mã lượt làm bài." }, 400);
+          const checks = Array.isArray(body.checks)
+            ? body.checks
+                .slice(0, exam.questions.length)
+                .map((c) =>
+                  c && typeof c === "object" && !Array.isArray(c) ? c : null,
+                )
+            : [];
+          const revealed =
+            body.revealed &&
+            typeof body.revealed === "object" &&
+            !Array.isArray(body.revealed)
+              ? body.revealed
+              : {};
+          const draftExam =
+            body.exam &&
+            typeof body.exam === "object" &&
+            !Array.isArray(body.exam) &&
+            Array.isArray(body.exam.questions)
+              ? {
+                  ...body.exam,
+                  attemptId,
+                }
+              : publicExam(
+                  {
+                    ...exam,
+                    attemptId,
+                    startedAt: Number.isFinite(body.startedAt)
+                      ? body.startedAt
+                      : exam.startedAt || Date.now(),
+                    title:
+                      typeof body.title === "string" && body.title.trim()
+                        ? body.title.trim().slice(0, 160)
+                        : exam.title || `${exam.level}`,
+                  },
+                  !!exam.hints,
+                );
+          return json(
+            await env.EXAM_STORE.saveDraft({
+              attemptId,
+              exam: draftExam,
+              token: body.token,
+              answers: body.answers,
+              checks,
+              revealed,
+            }),
+          );
+        }
+        if (url.pathname === "/api/preferences") {
+          if (!env.EXAM_STORE)
+            return json(
+              {
+                error: "Hãy kết nối MongoDB để lưu cài đặt.",
+                code: "DB_REQUIRED",
+              },
+              401,
+            );
+          if (!body || typeof body !== "object" || Array.isArray(body))
+            return json({ error: "Dữ liệu cài đặt không hợp lệ." }, 400);
+          const existing = (await env.EXAM_STORE.getPreferences()) || {};
+          const next = { ...existing };
+          delete next.updatedAt;
+          if (body.level !== undefined) {
+            if (!levels.includes(body.level))
+              return json({ error: "Trình độ không hợp lệ." }, 400);
+            next.level = body.level;
+          }
+          if (body.profile !== undefined) {
+            if (!Object.hasOwn(profiles, body.profile))
+              return json({ error: "Kỹ năng không hợp lệ." }, 400);
+            next.profile = body.profile;
+          }
+          if (body.topic !== undefined) {
+            if (!topics.includes(body.topic))
+              return json({ error: "Chủ đề không hợp lệ." }, 400);
+            next.topic = body.topic;
+          }
+          if (body.count !== undefined) {
+            if (!counts.includes(body.count))
+              return json({ error: "Số câu hỏi không hợp lệ." }, 400);
+            next.count = body.count;
+          }
+          if (body.hints !== undefined) {
+            if (typeof body.hints !== "boolean")
+              return json({ error: "Tùy chọn gợi ý không hợp lệ." }, 400);
+            next.hints = body.hints;
+          }
+          if (body.sessionMode !== undefined) {
+            if (!["practice", "exam"].includes(body.sessionMode))
+              return json({ error: "Chế độ làm bài không hợp lệ." }, 400);
+            next.sessionMode = body.sessionMode;
+          }
+          if (body.mode !== undefined) {
+            if (!["sample", "ai"].includes(body.mode))
+              return json({ error: "Nguồn đề không hợp lệ." }, 400);
+            next.mode = body.mode;
+          }
+          if (body.lang !== undefined) {
+            if (!["vi-ru", "ru"].includes(body.lang))
+              return json({ error: "Ngôn ngữ không hợp lệ." }, 400);
+            next.lang = body.lang;
+          }
+          if (body.theme !== undefined) {
+            if (!["default", "red-gold"].includes(body.theme))
+              return json({ error: "Giao diện không hợp lệ." }, 400);
+            next.theme = body.theme;
+          }
+          return json({
+            preferences: await env.EXAM_STORE.savePreferences(next),
+          });
         }
         if (
           url.pathname === "/api/speech/recording" ||
@@ -714,6 +934,7 @@ export default {
               body.answers,
               result,
             );
+            await env.EXAM_STORE.deleteDraft(exam.attemptId).catch(() => {});
             return json({
               ...saved.result,
               attemptId: exam.attemptId,

@@ -827,32 +827,28 @@
   background: #b21822;
   color: #ffd24c;
 }
-.blog-date-modal.is-xhcn {
+.blog-cal-comment.is-xhcn {
   background: #fff8e7;
   color: #2b1717;
   border: 2px solid #800d15;
-  border-radius: 18px;
-  box-shadow: 6px 6px 0 #d9a126;
+  border-radius: 14px;
+  box-shadow: 4px 4px 0 #d9a126;
 }
-.blog-date-modal.is-xhcn .blog-date-modal-eyebrow {
+.blog-cal-comment.is-xhcn::before {
+  right: -7px;
+  background: #fff8e7;
+  border-top: 2px solid #800d15;
+  border-right: 2px solid #800d15;
+}
+.blog-cal-comment.is-xhcn .blog-cal-comment-ru {
   color: #b21822;
 }
-.blog-date-modal.is-xhcn .blog-date-close {
-  background: #ffe8a3;
-  border-color: #c89b3c;
-  color: #800d15;
-}
-.blog-date-modal.is-xhcn .blog-date-row {
-  background: #fffdf6;
-  border: 1.5px solid #dfc487;
-  border-radius: 12px;
-}
-.blog-date-modal.is-xhcn .blog-date-row.is-highlight {
-  background: #ffedc2;
-  border: 1.5px solid #b21822;
-}
-.blog-date-modal.is-xhcn .blog-speak-chip {
+.blog-cal-comment.is-xhcn .blog-cal-comment-speak {
   background: #b21822;
   color: #ffd24c;
   border-color: #800d15;
+  border-radius: 8px;
+}
+.blog-cal-comment.is-xhcn .blog-cal-comment-week {
+  border-top-color: #dfc487;
 }

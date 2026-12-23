@@ -8,6 +8,8 @@ export function fakeDatabase() {
     attempts: [],
     assets: [],
     recordings: [],
+    exam_drafts: [],
+    user_preferences: [],
     accounts: [],
     account_sessions: [],
     password_reset_requests: [],

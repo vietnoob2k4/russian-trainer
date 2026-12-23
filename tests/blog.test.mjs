@@ -196,3 +196,40 @@ test("/api/blog works publicly without login while /api/admin/blog enforces admi
     await backend.close();
   }
 });
+
+test("/api/speech/tts synthesizes Russian WAV audio publicly and validates text length", async () => {
+  const { default: service } =
+    await import("../src/lib/server/exam/exam-service.mjs");
+  const backend = createBackend({
+    service,
+    requireAccounts: true,
+    databaseSettings: { username: "u", password: "p" },
+    connect: async () => ({
+      store: {},
+      accounts: {
+        configured: async () => true,
+        getUser: async () => null,
+      },
+      forUser: () => ({}),
+      close: async () => {},
+    }),
+  });
+  try {
+    const badRes = await backend.fetch(
+      new Request("http://localhost:4173/api/speech/tts?text="),
+    );
+    assert.equal(badRes.status, 400);
+
+    const okRes = await backend.fetch(
+      new Request(
+        `http://localhost:4173/api/speech/tts?text=${encodeURIComponent("у́тро")}`,
+      ),
+    );
+    assert.equal(okRes.status, 200);
+    assert.equal(okRes.headers.get("content-type"), "audio/wav");
+    const wav = Buffer.from(await okRes.arrayBuffer());
+    assert.equal(wav.subarray(0, 4).toString("ascii"), "RIFF");
+  } finally {
+    await backend.close();
+  }
+});

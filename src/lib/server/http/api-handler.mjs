@@ -360,6 +360,9 @@ export function createBackend({
           return json({ error: "Không tải được danh sách bài viết." }, 503);
         }
       }
+      if (url.pathname === "/api/speech/tts") {
+        return service.fetch(request, env);
+      }
       if (requireAccounts && !url.pathname.startsWith("/api/db/")) {
         if (!user)
           return json(
@@ -484,6 +487,19 @@ export function createBackend({
           "Set-Cookie": cookie("", request, true),
         });
       }
+      if (
+        (url.pathname === "/api/exam/draft" ||
+          url.pathname === "/api/preferences" ||
+          url.pathname === "/api/stats") &&
+        !connection
+      )
+        return json(
+          {
+            error: "Hãy kết nối MongoDB để đồng bộ dữ liệu.",
+            code: "DB_REQUIRED",
+          },
+          401,
+        );
       if (
         url.pathname === "/api/exam" ||
         url.pathname === "/api/grade" ||

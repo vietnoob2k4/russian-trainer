@@ -7,7 +7,6 @@ import { useRussoTheme } from "@/components/layout/theme-switch";
 import { getBlogData, localizeBlogPost } from "@/lib/shared/blog-posts-ru";
 import { pick } from "@/lib/shared/i18n";
 import { BlogHeader } from "./blog-header";
-import { BlogDateModal } from "./blog-calendar";
 import {
   BlogCardEmblem,
   BlogCtaArtwork,
@@ -1357,12 +1356,6 @@ export function BlogScreen({
           onSelectDate={setSelectedDate}
         />
       </div>
-
-      <BlogDateModal
-        date={selectedDate}
-        isXhcn={isXhcn}
-        onClose={() => setSelectedDate(null)}
-      />
 
       <footer className="blog-footer">
         <div className="blog-footer-inner">

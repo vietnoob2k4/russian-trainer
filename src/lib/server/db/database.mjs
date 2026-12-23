@@ -82,7 +82,10 @@ export function createExamStore(db, namespace = "default") {
   const attempts = db.collection("attempts");
   const assets = db.collection("assets");
   const recordings = db.collection("recordings");
+  const examDrafts = db.collection("exam_drafts");
+  const userPreferences = db.collection("user_preferences");
   const owner = digest(namespace);
+  const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   const contentOf = (q) => ({
     prompt: q.prompt,
     context: q.context || "",
@@ -278,6 +281,8 @@ export function createExamStore(db, namespace = "default") {
       });
       await attempts.createIndex({ owner: 1, completedAt: -1, _id: 1 });
       await recordings.createIndex({ owner: 1, attemptId: 1, questionId: 1 });
+      await examDrafts.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+      await examDrafts.createIndex({ owner: 1, updatedAt: -1 });
       return migrateLegacyExams();
     },
     async seedExams(entries) {
@@ -577,6 +582,149 @@ export function createExamStore(db, namespace = "default") {
         return await operation;
       } finally {
         inFlight.delete(lockKey);
+      }
+    },
+    async getDraft(attemptId = null) {
+      try {
+        const now = new Date();
+        if (attemptId) {
+          return await examDrafts.findOne({
+            _id: `${owner}:${attemptId}`,
+            owner,
+            expiresAt: { $gte: now },
+          });
+        }
+        const rows = await examDrafts
+          .find({ owner, expiresAt: { $gte: now } })
+          .sort({ updatedAt: -1 })
+          .limit(1)
+          .toArray();
+        return rows[0] || null;
+      } catch {
+        throw failure();
+      }
+    },
+    async saveDraft({
+      attemptId,
+      exam,
+      token,
+      answers,
+      checks = [],
+      revealed = {},
+    }) {
+      if (await attempts.findOne({ _id: attemptId, owner }))
+        throw Object.assign(new Error("Bài đã nộp, không thể lưu nháp."), {
+          status: 409,
+        });
+      try {
+        const now = new Date();
+        await examDrafts.updateOne(
+          { _id: `${owner}:${attemptId}`, owner },
+          {
+            $set: {
+              owner,
+              attemptId,
+              exam,
+              token,
+              answers,
+              checks,
+              revealed,
+              updatedAt: now,
+              expiresAt: new Date(now.getTime() + DRAFT_TTL_MS),
+            },
+          },
+          { upsert: true },
+        );
+        return { saved: true, updatedAt: now };
+      } catch {
+        throw failure();
+      }
+    },
+    async deleteDraft(attemptId) {
+      try {
+        await examDrafts.deleteOne({ _id: `${owner}:${attemptId}`, owner });
+        return { deleted: true };
+      } catch {
+        throw failure();
+      }
+    },
+    async getPreferences() {
+      try {
+        const doc = await userPreferences.findOne({ _id: owner });
+        return doc ? { ...doc.preferences, updatedAt: doc.updatedAt } : null;
+      } catch {
+        throw failure();
+      }
+    },
+    async savePreferences(preferences) {
+      try {
+        const updatedAt = new Date();
+        await userPreferences.updateOne(
+          { _id: owner },
+          { $set: { owner, preferences, updatedAt } },
+          { upsert: true },
+        );
+        return { ...preferences, updatedAt };
+      } catch {
+        throw failure();
+      }
+    },
+    async getStats() {
+      try {
+        const records = await attempts
+          .find(
+            { owner },
+            {
+              projection: {
+                "exam.level": 1,
+                "result.score": 1,
+                completedAt: 1,
+                seconds: 1,
+              },
+            },
+          )
+          .toArray();
+        const totalCount = records.length;
+        let scoreSum = 0;
+        let scoredCount = 0;
+        let totalSeconds = 0;
+        const daySet = new Set();
+        const levelMap = new Map(
+          ["A1", "A2", "B1", "B2", "C1", "C2"].map((lvl) => [
+            lvl,
+            { level: lvl, count: 0, best: 0 },
+          ]),
+        );
+        for (const r of records) {
+          const score = r.result?.score;
+          if (Number.isFinite(score)) {
+            scoreSum += score;
+            scoredCount++;
+          }
+          if (Number.isFinite(r.seconds)) totalSeconds += r.seconds;
+          if (r.completedAt) {
+            const day = new Intl.DateTimeFormat("en-CA", {
+              timeZone: "Asia/Ho_Chi_Minh",
+            }).format(new Date(r.completedAt));
+            daySet.add(day);
+          }
+          const lvl = r.exam?.level;
+          const entry = levelMap.get(lvl);
+          if (entry) {
+            entry.count++;
+            if (Number.isFinite(score) && score > entry.best)
+              entry.best = score;
+          }
+        }
+        return {
+          totalCount,
+          averageScore: scoredCount ? Math.round(scoreSum / scoredCount) : 0,
+          activeDays: daySet.size,
+          totalSeconds,
+          levelStats: [...levelMap.values()],
+        };
+      } catch {
+        throw failure();
       }
     },
     async getGrades(questions, answers, level, lang = "vi-ru") {

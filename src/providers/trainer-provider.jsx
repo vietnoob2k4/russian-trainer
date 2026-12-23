@@ -16,6 +16,7 @@ import {
   normalizeLang,
   pick,
 } from "@/lib/shared/i18n";
+import { applyRussoTheme } from "@/components/layout/theme-switch";
 
 const TrainerContext = createContext(null);
 export function useTrainer() {
@@ -40,6 +41,10 @@ export function TrainerProvider({ children }) {
   const [history, setHistory] = useState([]);
   const [toast, setToast] = useState("");
   const pending = useRef(false);
+  const hydratingPrefs = useRef(false);
+  const prefTimer = useRef(null);
+  const prefPatch = useRef({});
+  const draftTimer = useRef(null);
   const active = !!exam && !result;
   const connected = !!status?.dbConnected;
 
@@ -62,17 +67,52 @@ export function TrainerProvider({ children }) {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  const setLang = useCallback((nextLang) => {
-    const normalized = normalizeLang(nextLang);
-    setLangState(normalized);
-    document.documentElement.lang = normalized === "ru" ? "ru" : "vi";
-    document.documentElement.dataset.lang = normalized;
-    try {
-      localStorage.setItem(LANG_STORAGE_KEY, normalized);
-    } catch {
-      /* Optional preference storage. */
-    }
-  }, []);
+  const syncPreferences = useCallback(
+    (patch) => {
+      if (!connected || (status?.authRequired && !status?.user)) return;
+      if (hydratingPrefs.current) return;
+      prefPatch.current = { ...prefPatch.current, ...patch };
+      if (prefTimer.current) clearTimeout(prefTimer.current);
+      prefTimer.current = setTimeout(() => {
+        const body = prefPatch.current;
+        prefPatch.current = {};
+        fetch("/api/preferences", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }).catch(() => {});
+      }, 450);
+    },
+    [connected, status?.authRequired, status?.user],
+  );
+
+  const setLang = useCallback(
+    (nextLang, { sync = true } = {}) => {
+      const normalized = normalizeLang(nextLang);
+      setLangState(normalized);
+      document.documentElement.lang = normalized === "ru" ? "ru" : "vi";
+      document.documentElement.dataset.lang = normalized;
+      try {
+        localStorage.setItem(LANG_STORAGE_KEY, normalized);
+      } catch {
+        /* Optional preference storage. */
+      }
+      if (sync) syncPreferences({ lang: normalized });
+    },
+    [syncPreferences],
+  );
+
+  useEffect(() => {
+    const onThemeChange = (event) => {
+      const theme = event?.detail;
+      if (theme === "default" || theme === "red-gold") {
+        syncPreferences({ theme });
+      }
+    };
+    window.addEventListener("russo-theme-change", onThemeChange);
+    return () =>
+      window.removeEventListener("russo-theme-change", onThemeChange);
+  }, [syncPreferences]);
 
   const api = useCallback(async (path, body) => {
     try {
@@ -134,6 +174,96 @@ export function TrainerProvider({ children }) {
   const user = status?.user;
   const historyKey = user ? `russo.history.${user.id}` : "russo.history";
   useEffect(() => {
+    if (!connected || (status?.authRequired && !user)) return;
+    let cancelled = false;
+    fetch("/api/preferences", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.preferences) return;
+        const prefs = data.preferences;
+        hydratingPrefs.current = true;
+        try {
+          setSettings((s) => ({
+            ...s,
+            ...(prefs.level ? { level: prefs.level } : {}),
+            ...(prefs.profile ? { profile: prefs.profile } : {}),
+            ...(prefs.topic ? { topic: prefs.topic } : {}),
+            ...(prefs.count ? { count: prefs.count } : {}),
+            ...(typeof prefs.hints === "boolean" ? { hints: prefs.hints } : {}),
+            ...(prefs.sessionMode ? { sessionMode: prefs.sessionMode } : {}),
+            ...(prefs.mode ? { mode: prefs.mode } : {}),
+          }));
+          if (prefs.lang) setLang(prefs.lang, { sync: false });
+          if (prefs.theme) applyRussoTheme(prefs.theme);
+        } finally {
+          hydratingPrefs.current = false;
+        }
+      })
+      .catch(() => {});
+
+    fetch("/api/exam/draft", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.draft) return;
+        const { draft } = data;
+        if (!draft.exam || !draft.token || !Array.isArray(draft.answers))
+          return;
+        setExam((current) =>
+          current ? current : { ...draft.exam, token: draft.token },
+        );
+        setAnswers((current) => (current.length ? current : draft.answers));
+        setChecks((current) =>
+          current.length
+            ? current
+            : Array.isArray(draft.checks) &&
+                draft.checks.length === draft.exam.questions.length
+              ? draft.checks
+              : draft.exam.questions.map(() => null),
+        );
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [connected, status?.authRequired, user?.id, setLang]);
+
+  const saveDraftToDb = useCallback(
+    (nextExam, nextAnswers, nextChecks) => {
+      if (!connected || !nextExam?.attemptId || !nextExam?.token) return;
+      if (status?.authRequired && !status?.user) return;
+      if (draftTimer.current) clearTimeout(draftTimer.current);
+      draftTimer.current = setTimeout(() => {
+        const { token, ...publicPart } = nextExam;
+        fetch("/api/exam/draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            attemptId: nextExam.attemptId,
+            exam: publicPart,
+            token,
+            answers: nextAnswers,
+            checks: nextChecks,
+          }),
+        }).catch(() => {});
+      }, 600);
+    },
+    [connected, status?.authRequired, status?.user],
+  );
+
+  const deleteDraftFromDb = useCallback(
+    (attemptId) => {
+      if (!connected || !attemptId) return;
+      if (draftTimer.current) clearTimeout(draftTimer.current);
+      fetch("/api/exam/draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete", attemptId }),
+      }).catch(() => {});
+    },
+    [connected],
+  );
+  useEffect(() => {
     if (!status || (status.authRequired && !user)) {
       setHistory([]);
       return;
@@ -189,6 +319,7 @@ export function TrainerProvider({ children }) {
 
   function updateSettings(patch) {
     setSettings((s) => ({ ...s, ...patch }));
+    syncPreferences(patch);
   }
   function persistHistory(next) {
     setHistory(next);
@@ -221,6 +352,7 @@ export function TrainerProvider({ children }) {
         )
       )
         return;
+      deleteDraftFromDb(exam?.attemptId);
       setExam(null);
       setAnswers([]);
       setChecks([]);
@@ -339,17 +471,25 @@ export function TrainerProvider({ children }) {
         if (d.url) URL.revokeObjectURL(d.url);
       });
       setSpeechDrafts({});
+      const initialAnswers = next.questions.map(() => "");
+      const initialChecks = next.questions.map(() => null);
       setExam(next);
-      setAnswers(next.questions.map(() => ""));
-      setChecks(next.questions.map(() => null));
+      setAnswers(initialAnswers);
+      setChecks(initialChecks);
       setResult(null);
+      saveDraftToDb(next, initialAnswers, initialChecks);
       router.push("/exam");
     });
   }
   function changeAnswer(index, value) {
-    setAnswers((old) => old.map((answer, i) => (i === index ? value : answer)));
-    setChecks((old) => old.map((check, i) => (i === index ? null : check)));
+    const nextAnswers = answers.map((answer, i) =>
+      i === index ? value : answer,
+    );
+    const nextChecks = checks.map((check, i) => (i === index ? null : check));
+    setAnswers(nextAnswers);
+    setChecks(nextChecks);
     setError("");
+    saveDraftToDb(exam, nextAnswers, nextChecks);
   }
   async function checkAnswer(index, answer = answers[index], useAI = false) {
     if (exam.sessionMode === "exam") return;
@@ -371,9 +511,13 @@ export function TrainerProvider({ children }) {
         useAI,
         lang,
       });
-      setChecks((old) =>
-        old.map((value, i) => (i === index ? checked : value)),
-      );
+      setChecks((old) => {
+        const nextChecks = old.map((value, i) =>
+          i === index ? checked : value,
+        );
+        saveDraftToDb(exam, answers, nextChecks);
+        return nextChecks;
+      });
     });
   }
   async function submit(useAI = false) {
@@ -400,6 +544,7 @@ export function TrainerProvider({ children }) {
     )
       return;
     return run(async () => {
+      if (draftTimer.current) clearTimeout(draftTimer.current);
       const graded = await api("/api/grade", {
         token: exam.token,
         answers,
