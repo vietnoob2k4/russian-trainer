@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTrainer } from "@/providers/trainer-provider";
+import { pick } from "@/lib/shared/i18n";
 
 export function AccountSecurityDialog({ onClose }) {
-  const { user, api, run, busy, error, setError } = useTrainer();
+  const { user, api, run, busy, error, setError, lang } = useTrainer();
   const ref = useRef(null);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -22,7 +23,13 @@ export function AccountSecurityDialog({ onClose }) {
     setMessage("");
     if (newPassword !== confirm) {
       const input = e.currentTarget.elements.namedItem("sec-confirm");
-      input?.setCustomValidity("Mật khẩu nhập lại chưa khớp.");
+      input?.setCustomValidity(
+        pick(
+          lang,
+          "Mật khẩu nhập lại chưa khớp.",
+          "Повторный пароль не совпадает.",
+        ),
+      );
       input?.reportValidity();
       input?.setCustomValidity("");
       return;
@@ -37,7 +44,11 @@ export function AccountSecurityDialog({ onClose }) {
       setNewPassword("");
       setConfirm("");
       setMessage(
-        "Đã đổi mật khẩu thành công. Các phiên đăng nhập khác đã bị thu hồi.",
+        pick(
+          lang,
+          "Đã đổi mật khẩu thành công. Các phiên đăng nhập khác đã bị thu hồi.",
+          "Пароль успешно изменён. Остальные сеансы завершены.",
+        ),
       );
     });
   }
@@ -50,7 +61,11 @@ export function AccountSecurityDialog({ onClose }) {
       });
       setRecoveryCode(data.recoveryCode);
       setMessage(
-        "Hãy sao chép và cất giữ mã khôi phục bên dưới. Mã chỉ hiển thị một lần và dùng được 1 lần khi quên mật khẩu.",
+        pick(
+          lang,
+          "Hãy sao chép và cất giữ mã khôi phục bên dưới. Mã chỉ hiển thị một lần và dùng được 1 lần khi quên mật khẩu.",
+          "Скопируйте и сохраните код восстановления ниже. Он показывается один раз и сработает однократно при сбросе пароля.",
+        ),
       );
     });
   }
@@ -68,13 +83,15 @@ export function AccountSecurityDialog({ onClose }) {
     >
       <div className="admin-dialog-heading">
         <div>
-          <div className="eyebrow">BẢO MẬT TÀI KHOẢN</div>
+          <div className="eyebrow">
+            {pick(lang, "BẢO MẬT TÀI KHOẢN", "БЕЗОПАСНОСТЬ АККАУНТА")}
+          </div>
           <h2 id="security-dialog-title">{user?.username}</h2>
         </div>
         <button
           type="button"
           className="secondary"
-          aria-label="Đóng"
+          aria-label={pick(lang, "Đóng", "Закрыть")}
           onClick={onClose}
         >
           ×
@@ -93,10 +110,19 @@ export function AccountSecurityDialog({ onClose }) {
       )}
 
       <section className="security-block">
-        <h3>Mã khôi phục 1 lần (khi quên mật khẩu)</h3>
+        <h3>
+          {pick(
+            lang,
+            "Mã khôi phục 1 lần (khi quên mật khẩu)",
+            "Одноразовый код восстановления",
+          )}
+        </h3>
         <p className="tiny">
-          Tạo mã khôi phục cá nhân để tự đặt lại mật khẩu tại màn hình đăng nhập
-          mà không cần chờ quản trị viên.
+          {pick(
+            lang,
+            "Tạo mã khôi phục cá nhân để tự đặt lại mật khẩu tại màn hình đăng nhập mà không cần chờ quản trị viên.",
+            "Создайте личный код восстановления, чтобы сбросить пароль на экране входа без участия администратора.",
+          )}
         </p>
         {recoveryCode && (
           <div className="recovery-code-box">
@@ -109,15 +135,17 @@ export function AccountSecurityDialog({ onClose }) {
           disabled={busy}
           onClick={handleGenerateRecovery}
         >
-          {recoveryCode ? "Tạo mã khôi phục mới" : "Tạo mã khôi phục"}
+          {recoveryCode
+            ? pick(lang, "Tạo mã khôi phục mới", "Создать новый код")
+            : pick(lang, "Tạo mã khôi phục", "Создать код восстановления")}
         </button>
       </section>
 
       <section className="security-block">
-        <h3>Đổi mật khẩu</h3>
+        <h3>{pick(lang, "Đổi mật khẩu", "Сменить пароль")}</h3>
         <form className="security-form" onSubmit={handleChangePassword}>
           <label>
-            Mật khẩu hiện tại
+            {pick(lang, "Mật khẩu hiện tại", "Текущий пароль")}
             <input
               type="password"
               required
@@ -128,7 +156,11 @@ export function AccountSecurityDialog({ onClose }) {
             />
           </label>
           <label>
-            Mật khẩu mới (8–128 ký tự)
+            {pick(
+              lang,
+              "Mật khẩu mới (8–128 ký tự)",
+              "Новый пароль (8–128 символов)",
+            )}
             <input
               type="password"
               required
@@ -140,7 +172,7 @@ export function AccountSecurityDialog({ onClose }) {
             />
           </label>
           <label>
-            Nhập lại mật khẩu mới
+            {pick(lang, "Nhập lại mật khẩu mới", "Повторите новый пароль")}
             <input
               name="sec-confirm"
               type="password"
@@ -156,7 +188,9 @@ export function AccountSecurityDialog({ onClose }) {
             />
           </label>
           <button className="primary" disabled={busy}>
-            {busy ? "Đang lưu…" : "Cập nhật mật khẩu"}
+            {busy
+              ? pick(lang, "Đang lưu…", "Сохраняем…")
+              : pick(lang, "Cập nhật mật khẩu", "Обновить пароль")}
           </button>
         </form>
       </section>

@@ -2,9 +2,12 @@
 
 import { useEffect, useRef } from "react";
 import { formatDate } from "@/lib/client/constants";
+import { useTrainer } from "@/providers/trainer-provider";
+import { pick } from "@/lib/shared/i18n";
 import { QuestionContent } from "./admin-rows";
 
 export function DetailDialog({ detail, close }) {
+  const { lang } = useTrainer();
   const ref = useRef(null);
   useEffect(() => {
     ref.current.showModal();
@@ -22,10 +25,12 @@ export function DetailDialog({ detail, close }) {
       onClose={close}
     >
       <div className="admin-dialog-heading">
-        <h2 id="admin-detail-title">{exam?.title || "Chi tiết"}</h2>
+        <h2 id="admin-detail-title">
+          {exam?.title || pick(lang, "Chi tiết", "Детали")}
+        </h2>
         <button
           className="secondary"
-          aria-label="Đóng chi tiết"
+          aria-label={pick(lang, "Đóng chi tiết", "Закрыть")}
           onClick={close}
         >
           ×
@@ -34,7 +39,8 @@ export function DetailDialog({ detail, close }) {
       {detail.exam ? (
         <>
           <p>
-            {exam.count} câu · {exam.level}
+            {pick(lang, `${exam.count} câu`, `${exam.count} вопр.`)} ·{" "}
+            {exam.level}
           </p>
           {exam.questions.map((q, i) => (
             <QuestionContent key={`${q.id}-${i}`} question={q} index={i} />
@@ -43,8 +49,11 @@ export function DetailDialog({ detail, close }) {
       ) : (
         <>
           <p>
-            {detail.record.username} · {formatDate(detail.record.date)} · Điểm:{" "}
-            {detail.record.result.score ?? "Chờ đánh giá"}/100
+            {detail.record.username} · {formatDate(detail.record.date, lang)} ·{" "}
+            {pick(lang, "Điểm:", "Балл:")}{" "}
+            {detail.record.result.score ??
+              pick(lang, "Chờ đánh giá", "Ожидает оценки")}
+            /100
           </p>
           {exam.questions.map((q, i) => {
             const graded = detail.record.result.items?.find(
@@ -57,12 +66,17 @@ export function DetailDialog({ detail, close }) {
                 </strong>
                 {q.context && <p lang="ru">{q.context}</p>}
                 <p>
-                  Câu trả lời:{" "}
+                  {pick(lang, "Câu trả lời:", "Ответ:")}{" "}
                   <span lang="ru">
-                    {detail.record.answers[i] || "Chưa trả lời"}
+                    {detail.record.answers[i] ||
+                      pick(lang, "Chưa trả lời", "Нет ответа")}
                   </span>
                 </p>
-                <p>Điểm: {graded?.score ?? "Chờ đánh giá"}</p>
+                <p>
+                  {pick(lang, "Điểm:", "Балл:")}{" "}
+                  {graded?.score ??
+                    pick(lang, "Chờ đánh giá", "Ожидает оценки")}
+                </p>
                 <p lang="ru">{graded?.correction}</p>
                 <p>{graded?.feedback}</p>
               </article>

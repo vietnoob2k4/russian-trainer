@@ -1,4 +1,8 @@
+import { useTrainer } from "@/providers/trainer-provider";
+import { pick } from "@/lib/shared/i18n";
+
 export function Pagination({ page, hasMore, disabled, onChange }) {
+  const { lang } = useTrainer();
   return (
     <div className="result-actions pagination">
       <button
@@ -6,15 +10,15 @@ export function Pagination({ page, hasMore, disabled, onChange }) {
         disabled={disabled || page === 0}
         onClick={() => onChange(page - 1)}
       >
-        Trang trước
+        {pick(lang, "Trang trước", "Назад")}
       </button>
-      <span>Trang {page + 1}</span>
+      <span>{pick(lang, `Trang ${page + 1}`, `Стр. ${page + 1}`)}</span>
       <button
         className="secondary"
         disabled={disabled || !hasMore}
         onClick={() => onChange(page + 1)}
       >
-        Trang sau
+        {pick(lang, "Trang sau", "Вперёд")}
       </button>
     </div>
   );

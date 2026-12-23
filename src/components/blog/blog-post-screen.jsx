@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
-import { blogPosts } from "@/lib/shared/blog-posts";
+import { getBlogData, localizeBlogPost } from "@/lib/shared/blog-posts-ru";
+import { pick } from "@/lib/shared/i18n";
 import { BlogHeader } from "./blog-header";
 
 export function BlogPostScreen({ post }) {
-  const { user } = useTrainer();
+  const { user, lang } = useTrainer();
   const portalHref = user ? "/portal" : "/login";
-  const related = blogPosts.filter((p) => p.slug !== post.slug).slice(0, 2);
+  const localized = localizeBlogPost(post, lang);
+  const { posts } = getBlogData(lang);
+  const related = posts.filter((p) => p.slug !== post.slug).slice(0, 2);
 
   return (
     <div className="blog-shell">
@@ -17,20 +20,25 @@ export function BlogPostScreen({ post }) {
       <main className="blog-main blog-article-main" id="main" tabIndex={-1}>
         <article className="panel blog-article">
           <div className="blog-card-meta">
-            <span className="badge">{post.categoryLabel}</span>
+            <span className="badge">{localized.categoryLabel}</span>
             <span>
-              Trình độ {post.level} · {post.readTime} · {post.date}
+              {pick(
+                lang,
+                `Trình độ ${localized.level}`,
+                `Уровень ${localized.level}`,
+              )}{" "}
+              · {localized.readTime} · {localized.date}
             </span>
           </div>
 
-          <h1>{post.title}</h1>
-          <p className="blog-article-excerpt">{post.excerpt}</p>
+          <h1>{localized.title}</h1>
+          <p className="blog-article-excerpt">{localized.excerpt}</p>
 
           <div className="blog-article-quote" lang="ru">
-            {post.previewRu}
+            {localized.previewRu}
           </div>
 
-          {post.sections.map((section) => (
+          {localized.sections.map((section) => (
             <section className="blog-article-section" key={section.heading}>
               <h2>{section.heading}</h2>
               {section.paragraphs.map((text, idx) => (
@@ -53,20 +61,33 @@ export function BlogPostScreen({ post }) {
 
         <section className="coach-card blog-cta-banner">
           <div>
-            <div className="eyebrow">THỰC HÀNH NGAY</div>
-            <h2>Kiểm tra lại phần vừa đọc trong Cổng người học</h2>
+            <div className="eyebrow">
+              {pick(lang, "THỰC HÀNH NGAY", "К ПРАКТИКЕ")}
+            </div>
+            <h2>
+              {pick(
+                lang,
+                "Kiểm tra lại phần vừa đọc trong Cổng người học",
+                "Закрепите прочитанное на учебном портале",
+              )}
+            </h2>
             <p>
-              Đăng nhập vào Cổng người học để luyện bài 30–50 câu theo đúng
-              trình độ {post.level} và xem giải thích chi tiết bằng tiếng Việt.
+              {pick(
+                lang,
+                `Đăng nhập vào Cổng người học để luyện bài 30–50 câu theo đúng trình độ ${localized.level} và xem giải thích chi tiết bằng tiếng Việt.`,
+                `Войдите на портал, чтобы пройти тест из 30–50 заданий уровня ${localized.level} и получить разбор полностью на русском языке.`,
+              )}
             </p>
           </div>
           <Link className="primary blog-cta-btn" href={portalHref}>
-            {user ? "Vào luyện tập →" : "Đăng nhập Cổng người học →"}
+            {user
+              ? pick(lang, "Vào luyện tập →", "К упражнениям →")
+              : pick(lang, "Đăng nhập Cổng người học →", "Войти на портал →")}
           </Link>
         </section>
 
         <section className="blog-related">
-          <h2>Bài viết liên quan</h2>
+          <h2>{pick(lang, "Bài viết liên quan", "Похожие статьи")}</h2>
           <div className="blog-grid blog-grid-two">
             {related.map((item) => (
               <article className="panel blog-card" key={item.slug}>
@@ -81,7 +102,7 @@ export function BlogPostScreen({ post }) {
                 </h3>
                 <p className="blog-card-excerpt">{item.excerpt}</p>
                 <Link className="blog-read-link" href={`/blog/${item.slug}`}>
-                  Đọc chi tiết →
+                  {pick(lang, "Đọc chi tiết →", "Читать дальше →")}
                 </Link>
               </article>
             ))}
@@ -91,8 +112,12 @@ export function BlogPostScreen({ post }) {
 
       <footer className="blog-footer">
         <div className="blog-footer-inner">
-          <Link href="/">← Quay lại Blog tiếng Nga</Link>
-          <Link href={portalHref}>Cổng người học →</Link>
+          <Link href="/">
+            {pick(lang, "← Quay lại Blog tiếng Nga", "← Назад в блог")}
+          </Link>
+          <Link href={portalHref}>
+            {pick(lang, "Cổng người học →", "Учебный портал →")}
+          </Link>
         </div>
       </footer>
     </div>

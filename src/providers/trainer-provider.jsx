@@ -10,6 +10,12 @@ import {
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { defaultSettings } from "@/lib/client/constants";
+import {
+  DEFAULT_LANG,
+  LANG_STORAGE_KEY,
+  normalizeLang,
+  pick,
+} from "@/lib/shared/i18n";
 
 const TrainerContext = createContext(null);
 export function useTrainer() {
@@ -19,6 +25,7 @@ export function useTrainer() {
 export function TrainerProvider({ children }) {
   const router = useRouter();
   const pathname = usePathname();
+  const [lang, setLangState] = useState(DEFAULT_LANG);
   const [status, setStatus] = useState(null);
   const [setupSkipped, setSetupSkipped] = useState(false);
   const [settings, setSettings] = useState(defaultSettings);
@@ -35,6 +42,37 @@ export function TrainerProvider({ children }) {
   const pending = useRef(false);
   const active = !!exam && !result;
   const connected = !!status?.dbConnected;
+
+  useEffect(() => {
+    function syncLang() {
+      try {
+        const next = normalizeLang(localStorage.getItem(LANG_STORAGE_KEY));
+        setLangState(next);
+        document.documentElement.lang = next === "ru" ? "ru" : "vi";
+        document.documentElement.dataset.lang = next;
+      } catch {
+        // Optional preference storage.
+      }
+    }
+    syncLang();
+    const onStorage = (event) => {
+      if (event.key === LANG_STORAGE_KEY || event.key === null) syncLang();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const setLang = useCallback((nextLang) => {
+    const normalized = normalizeLang(nextLang);
+    setLangState(normalized);
+    document.documentElement.lang = normalized === "ru" ? "ru" : "vi";
+    document.documentElement.dataset.lang = normalized;
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, normalized);
+    } catch {
+      /* Optional preference storage. */
+    }
+  }, []);
 
   const api = useCallback(async (path, body) => {
     try {
@@ -163,13 +201,23 @@ export function TrainerProvider({ children }) {
   function navigate(path, { discard = true } = {}) {
     if (pending.current) return;
     if (recordingActive) {
-      setToast("Hãy dừng ghi âm trước khi chuyển trang.");
+      setToast(
+        pick(
+          lang,
+          "Hãy dừng ghi âm trước khi chuyển trang.",
+          "Остановите запись перед переходом на другую страницу.",
+        ),
+      );
       return;
     }
     if (active && discard) {
       if (
         !window.confirm(
-          "Bạn đang làm bài. Chuyển trang sẽ kết thúc bài chưa nộp. Tiếp tục?",
+          pick(
+            lang,
+            "Bạn đang làm bài. Chuyển trang sẽ kết thúc bài chưa nộp. Tiếp tục?",
+            "Тест ещё не сдан. Переход завершит текущую попытку. Продолжить?",
+          ),
         )
       )
         return;
@@ -200,7 +248,13 @@ export function TrainerProvider({ children }) {
       await api("/api/db/connect", {});
       const response = await fetch("/api/status", { cache: "no-store" });
       if (!response.ok)
-        throw new Error("Không kiểm tra được tài khoản. Hãy thử lại.");
+        throw new Error(
+          pick(
+            lang,
+            "Không kiểm tra được tài khoản. Hãy thử lại.",
+            "Не удалось проверить аккаунт. Попробуйте ещё раз.",
+          ),
+        );
       const nextStatus = await response.json();
       setStatus(nextStatus);
       setSetupSkipped(false);
@@ -227,12 +281,24 @@ export function TrainerProvider({ children }) {
   }
   async function logout() {
     if (recordingActive) {
-      setToast("Hãy dừng ghi âm trước khi đăng xuất.");
+      setToast(
+        pick(
+          lang,
+          "Hãy dừng ghi âm trước khi đăng xuất.",
+          "Остановите запись перед выходом.",
+        ),
+      );
       return;
     }
     if (
       active &&
-      !window.confirm("Bài đang làm chưa được nộp. Bạn vẫn muốn đăng xuất?")
+      !window.confirm(
+        pick(
+          lang,
+          "Bài đang làm chưa được nộp. Bạn vẫn muốn đăng xuất?",
+          "Тест ещё не отправлен. Всё равно выйти?",
+        ),
+      )
     )
       return;
     return run(async () => {
@@ -262,6 +328,7 @@ export function TrainerProvider({ children }) {
     return run(async () => {
       const next = await api("/api/exam", {
         ...settings,
+        lang,
         mode: random || examId ? "ai" : settings.mode,
         fresh,
         random,
@@ -287,7 +354,13 @@ export function TrainerProvider({ children }) {
   async function checkAnswer(index, answer = answers[index], useAI = false) {
     if (exam.sessionMode === "exam") return;
     if (!answer.trim()) {
-      setToast("Hãy nhập câu trả lời trước khi kiểm tra.");
+      setToast(
+        pick(
+          lang,
+          "Hãy nhập câu trả lời trước khi kiểm tra.",
+          "Введите ответ перед проверкой.",
+        ),
+      );
       return;
     }
     return run(async () => {
@@ -296,6 +369,7 @@ export function TrainerProvider({ children }) {
         questionId: index,
         answer,
         useAI,
+        lang,
       });
       setChecks((old) =>
         old.map((value, i) => (i === index ? checked : value)),
@@ -305,16 +379,33 @@ export function TrainerProvider({ children }) {
   async function submit(useAI = false) {
     const missing = answers.filter((a) => !a.trim()).length;
     if (missing && exam.sessionMode === "exam") {
-      setToast(`Còn ${missing} câu chưa trả lời.`);
+      setToast(
+        pick(
+          lang,
+          `Còn ${missing} câu chưa trả lời.`,
+          `Осталось вопросов без ответа: ${missing}.`,
+        ),
+      );
       return;
     }
     if (
       missing &&
-      !window.confirm(`Bạn còn ${missing} câu chưa trả lời. Vẫn nộp bài?`)
+      !window.confirm(
+        pick(
+          lang,
+          `Bạn còn ${missing} câu chưa trả lời. Vẫn nộp bài?`,
+          `Осталось ${missing} вопросов без ответа. Всё равно сдать тест?`,
+        ),
+      )
     )
       return;
     return run(async () => {
-      const graded = await api("/api/grade", { token: exam.token, answers });
+      const graded = await api("/api/grade", {
+        token: exam.token,
+        answers,
+        useAI,
+        lang,
+      });
       setResult(graded);
       const now = new Date();
       const entry = {
@@ -349,6 +440,9 @@ export function TrainerProvider({ children }) {
     updateSettings({ mode: "sample" });
   }
   const value = {
+    lang,
+    setLang,
+    isRu: lang === "ru",
     status,
     user,
     canCreate: user?.role === "teacher",

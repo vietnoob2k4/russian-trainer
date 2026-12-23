@@ -1,3 +1,5 @@
+import { formatDateByLang } from "@/lib/shared/i18n";
+
 export const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
 export const levelNames = [
   "Bắt đầu",
@@ -33,7 +35,5 @@ export const defaultSettings = {
   mode: "sample",
   topic: "Tổng hợp",
 };
-export const formatDate = (value) =>
-  value
-    ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })
-    : "Chưa có thông tin";
+export const formatDate = (value, lang = "vi-ru") =>
+  formatDateByLang(value, lang);

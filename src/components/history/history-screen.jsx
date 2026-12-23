@@ -4,9 +4,11 @@ import { useTrainer } from "@/providers/trainer-provider";
 import { Pagination } from "@/components/ui/pagination";
 import { usePaginatedResource } from "@/lib/client/use-paginated-resource";
 import { formatDate } from "@/lib/client/constants";
+import { pick } from "@/lib/shared/i18n";
 
 export function HistoryScreen() {
-  const { connected, history, navigate, persistHistory, busy } = useTrainer();
+  const { connected, history, navigate, persistHistory, busy, lang } =
+    useTrainer();
   const resource = usePaginatedResource("/api/history");
   const records = connected ? resource.data?.attempts || [] : history;
   const local = history.filter((entry) => !entry.cloud);
@@ -21,11 +23,20 @@ export function HistoryScreen() {
             <div>
               <h3>{entry.title}</h3>
               <p>
-                {formatDate(entry.date)} · {entry.count} câu ·{" "}
-                {entry.sessionMode === "exam" ? "Thi" : "Luyện tập"}
-                {entry.source === "random" ? " · Đề ngẫu nhiên" : ""} ·{" "}
-                {Math.floor((entry.seconds || 0) / 60)} phút{" "}
-                {(entry.seconds || 0) % 60} giây
+                {formatDate(entry.date, lang)} ·{" "}
+                {pick(lang, `${entry.count} câu`, `${entry.count} вопр.`)} ·{" "}
+                {entry.sessionMode === "exam"
+                  ? pick(lang, "Thi", "Экзамен")
+                  : pick(lang, "Luyện tập", "Тренировка")}
+                {entry.source === "random"
+                  ? pick(lang, " · Đề ngẫu nhiên", " · Случайный")
+                  : ""}{" "}
+                ·{" "}
+                {pick(
+                  lang,
+                  `${Math.floor((entry.seconds || 0) / 60)} phút ${(entry.seconds || 0) % 60} giây`,
+                  `${Math.floor((entry.seconds || 0) / 60)} мин ${(entry.seconds || 0) % 60} с`,
+                )}
               </p>
             </div>
             <div className="history-actions">
@@ -41,7 +52,7 @@ export function HistoryScreen() {
                     navigate(`/history/${encodeURIComponent(entry.id)}`)
                   }
                 >
-                  Xem lại bài
+                  {pick(lang, "Xem lại bài", "Открыть разбор")}
                 </button>
               )}
             </div>
@@ -52,14 +63,25 @@ export function HistoryScreen() {
   }
   return (
     <>
-      <div className="eyebrow">NHÌN LẠI ĐỂ TIẾN XA</div>
+      <div className="eyebrow">
+        {pick(lang, "NHÌN LẠI ĐỂ TIẾN XA", "АНАЛИЗ РЕЗУЛЬТАТОВ")}
+      </div>
       <h1>
-        Lịch sử <em>làm bài.</em>
+        {pick(lang, "Lịch sử ", "История ")}
+        <em>{pick(lang, "làm bài.", "попыток.")}</em>
       </h1>
       <p className="lead">
         {connected
-          ? "Lưu trong MongoDB theo tài khoản đang đăng nhập. Mở lại bài để xem từng câu trả lời và giải thích."
-          : "Chưa kết nối MongoDB. Các mục dưới đây là tóm tắt trên thiết bị này."}
+          ? pick(
+              lang,
+              "Lưu trong MongoDB theo tài khoản đang đăng nhập. Mở lại bài để xem từng câu trả lời và giải thích.",
+              "Сохранено в MongoDB для текущего аккаунта. Откройте попытку для подробного разбора ответов.",
+            )
+          : pick(
+              lang,
+              "Chưa kết nối MongoDB. Các mục dưới đây là tóm tắt trên thiết bị này.",
+              "MongoDB не подключена. Ниже показаны краткие записи на этом устройстве.",
+            )}
       </p>
       {connected && (
         <div className="result-actions">
@@ -68,11 +90,15 @@ export function HistoryScreen() {
             disabled={resource.loading}
             onClick={resource.refresh}
           >
-            Làm mới lịch sử
+            {pick(lang, "Làm mới lịch sử", "Обновить историю")}
           </button>
         </div>
       )}
-      {resource.loading && <p role="status">Đang tải lịch sử…</p>}
+      {resource.loading && (
+        <p role="status">
+          {pick(lang, "Đang tải lịch sử…", "Загружаем историю…")}
+        </p>
+      )}
       {resource.error && (
         <div className="error" role="alert">
           {resource.error}
@@ -83,8 +109,20 @@ export function HistoryScreen() {
         : !resource.loading &&
           !resource.error && (
             <section className="panel empty">
-              <h2>Chưa có bài làm đã hoàn thành</h2>
-              <p>Hoàn thành và nộp một bài để lưu kết quả tại đây.</p>
+              <h2>
+                {pick(
+                  lang,
+                  "Chưa có bài làm đã hoàn thành",
+                  "Завершённых попыток пока нет",
+                )}
+              </h2>
+              <p>
+                {pick(
+                  lang,
+                  "Hoàn thành và nộp một bài để lưu kết quả tại đây.",
+                  "Завершите и отправьте тест, чтобы сохранить результат здесь.",
+                )}
+              </p>
             </section>
           )}
       {connected && (
@@ -97,10 +135,20 @@ export function HistoryScreen() {
       )}
       {connected && resource.page === 0 && local.length > 0 && (
         <>
-          <h2>Tóm tắt cũ trên thiết bị</h2>
+          <h2>
+            {pick(
+              lang,
+              "Tóm tắt cũ trên thiết bị",
+              "Локальные записи на устройстве",
+            )}
+          </h2>
           {summaries(local)}
           <p className="tiny">
-            Các bài cũ chỉ có điểm tổng kết, chưa có chi tiết trên MongoDB.
+            {pick(
+              lang,
+              "Các bài cũ chỉ có điểm tổng kết, chưa có chi tiết trên MongoDB.",
+              "Для старых локальных записей сохранены только итоговые баллы без деталей в MongoDB.",
+            )}
           </p>
         </>
       )}
@@ -110,13 +158,17 @@ export function HistoryScreen() {
           onClick={() => {
             if (
               window.confirm(
-                "Xóa tóm tắt lịch sử trên thiết bị này? Lịch sử trong MongoDB vẫn được giữ.",
+                pick(
+                  lang,
+                  "Xóa tóm tắt lịch sử trên thiết bị này? Lịch sử trong MongoDB vẫn được giữ.",
+                  "Удалить локальную сводку с этого устройства? История в MongoDB сохранится.",
+                ),
               )
             )
               persistHistory([]);
           }}
         >
-          Xóa tóm tắt trên thiết bị
+          {pick(lang, "Xóa tóm tắt trên thiết bị", "Очистить локальную сводку")}
         </button>
       )}
     </>

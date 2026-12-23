@@ -252,3 +252,14 @@
 [data-theme="red-gold"] .recovery-code-box code {
   color: #85101a;
 }
+[data-theme="red-gold"] .lang-switch {
+  background: #fff3d5;
+  border-color: #c59225;
+}
+[data-theme="red-gold"] .lang-switch button {
+  color: #7e101b;
+}
+[data-theme="red-gold"] .lang-switch button.active {
+  background: var(--red);
+  color: #ffe794;
+}

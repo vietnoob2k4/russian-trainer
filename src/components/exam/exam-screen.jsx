@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { exerciseTypes, isChoice, isOpen } from "@/lib/shared/exercise-types";
+import { isChoice, isOpen } from "@/lib/shared/exercise-types";
+import { exerciseTypeLabel, pick } from "@/lib/shared/i18n";
 import { ExerciseInput } from "./exercise-input";
 import { QuestionMedia } from "./question-media";
 import { useTrainer } from "@/providers/trainer-provider";
@@ -21,6 +22,7 @@ export function ExamScreen() {
     checkAnswer,
     submit,
     navigate,
+    lang,
   } = useTrainer();
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState({});
@@ -36,13 +38,25 @@ export function ExamScreen() {
   if (!exam || result)
     return (
       <section className="panel empty">
-        <h2>{result ? "Bài này đã hoàn thành" : "Chưa có bài đang làm"}</h2>
-        <p>Bài chưa nộp chỉ được giữ trong phiên trang hiện tại.</p>
+        <h2>
+          {result
+            ? pick(lang, "Bài này đã hoàn thành", "Этот тест уже завершён")
+            : pick(lang, "Chưa có bài đang làm", "Нет активного задания")}
+        </h2>
+        <p>
+          {pick(
+            lang,
+            "Bài chưa nộp chỉ được giữ trong phiên trang hiện tại.",
+            "Неотправленные ответы сохраняются только в текущей вкладке.",
+          )}
+        </p>
         <button
           className="primary"
           onClick={() => navigate(result ? "/result" : "/portal")}
         >
-          {result ? "Xem kết quả" : "Chọn một đề"}
+          {result
+            ? pick(lang, "Xem kết quả", "Посмотреть результаты")
+            : pick(lang, "Chọn một đề", "Выбрать тест")}
         </button>
       </section>
     );
@@ -61,40 +75,61 @@ export function ExamScreen() {
       <div className="exam-top">
         <div>
           <div className="eyebrow">
-            {practice ? "HỌC QUA TỪNG CÂU TRẢ LỜI" : "TỰ KIỂM TRA KIẾN THỨC"}
+            {practice
+              ? pick(
+                  lang,
+                  "HỌC QUA TỪNG CÂU TRẢ LỜI",
+                  "ОБУЧЕНИЕ НА КАЖДОМ ОТВЕТЕ",
+                )
+              : pick(lang, "TỰ KIỂM TRA KIẾN THỨC", "ПРОВЕРКА ЗНАНИЙ")}
           </div>
           <h1>{exam.title}</h1>
           <div className="exam-meta">
-            <span className="badge">{practice ? "Luyện tập" : "Thi"}</span>
+            <span className="badge">
+              {practice
+                ? pick(lang, "Luyện tập", "Тренировка")
+                : pick(lang, "Thi", "Экзамен")}
+            </span>
             <span className="badge">
               {exam.source === "random"
-                ? "Đề ngẫu nhiên"
+                ? pick(lang, "Đề ngẫu nhiên", "Случайный тест")
                 : exam.mode === "sample"
-                  ? "Bài mẫu"
+                  ? pick(lang, "Bài mẫu", "Базовый тест")
                   : exam.source === "database"
-                    ? "Đề đã lưu"
-                    : "Đề AI mới"}
+                    ? pick(lang, "Đề đã lưu", "Из базы")
+                    : pick(lang, "Đề AI mới", "Новый тест ИИ")}
             </span>
             <span className="timer">
-              {Math.max(0, Math.floor((now - exam.startedAt) / 60000))} phút
+              {pick(
+                lang,
+                `${Math.max(0, Math.floor((now - exam.startedAt) / 60000))} phút`,
+                `${Math.max(0, Math.floor((now - exam.startedAt) / 60000))} мин`,
+              )}
             </span>
           </div>
         </div>
         <button
           className="secondary"
           disabled={locked}
-          onClick={() => navigate("/")}
+          onClick={() => navigate("/portal")}
         >
-          Kết thúc bài
+          {pick(lang, "Kết thúc bài", "Выйти из теста")}
         </button>
       </div>
       <div className="exam-layout">
         <section className="panel question-card">
           <div className="question-header">
             <span>
-              CÂU {index + 1} / {exam.questions.length}
+              {pick(
+                lang,
+                `CÂU ${index + 1} / ${exam.questions.length}`,
+                `ВОПРОС ${index + 1} / ${exam.questions.length}`,
+              )}
             </span>
-            <span>{exerciseTypes[q.type]?.label || "Điền câu trả lời"}</span>
+            <span>
+              {exerciseTypeLabel(q.type, lang) ||
+                pick(lang, "Điền câu trả lời", "Ввод ответа")}
+            </span>
           </div>
           {q.context && (
             <div className="context" lang="ru">
@@ -121,8 +156,12 @@ export function ExamScreen() {
               onClick={() => checkAnswer(index)}
             >
               {isOpen(q) && q.evaluation === "reference"
-                ? "Xem rubric & bài tham khảo"
-                : "Kiểm tra câu trả lời"}
+                ? pick(
+                    lang,
+                    "Xem rubric & bài tham khảo",
+                    "Показать критерии и образец",
+                  )
+                : pick(lang, "Kiểm tra câu trả lời", "Проверить ответ")}
             </button>
           )}
           {practice &&
@@ -140,7 +179,7 @@ export function ExamScreen() {
                 disabled={locked || !status?.ai}
                 onClick={() => checkAnswer(index, answers[index], true)}
               >
-                Chấm câu này bằng AI
+                {pick(lang, "Chấm câu này bằng AI", "Проверить с помощью ИИ")}
               </button>
             )}
           {checked && (
@@ -151,16 +190,29 @@ export function ExamScreen() {
             >
               <strong>
                 {checked.needsReview
-                  ? "Cần đối chiếu rubric · chưa có điểm"
+                  ? pick(
+                      lang,
+                      "Cần đối chiếu rubric · chưa có điểm",
+                      "Требуется сверка с критериями · без балла",
+                    )
                   : checked.score === 100
-                    ? "✓ Chính xác"
+                    ? pick(lang, "✓ Chính xác", "✓ Верно")
                     : checked.score === 0
-                      ? "Chưa chính xác"
-                      : "Đúng một phần"}
+                      ? pick(lang, "Chưa chính xác", "Неверно")
+                      : pick(lang, "Đúng một phần", "Частично верно")}
               </strong>
               {checked.score < 100 && (
                 <p>
-                  <b>{isOpen(q) ? "Bài tham khảo / gợi ý" : "Đáp án đúng"}:</b>{" "}
+                  <b>
+                    {isOpen(q)
+                      ? pick(
+                          lang,
+                          "Bài tham khảo / gợi ý",
+                          "Образец / ориентир",
+                        )
+                      : pick(lang, "Đáp án đúng", "Правильный ответ")}
+                    :
+                  </b>{" "}
                   <span lang="ru">{checked.correction}</span>
                 </p>
               )}
@@ -169,7 +221,9 @@ export function ExamScreen() {
           )}
           {busy && (
             <p role="status">
-              {practice ? "Đang xử lý câu trả lời…" : "Đang chấm bài…"}
+              {practice
+                ? pick(lang, "Đang xử lý câu trả lời…", "Проверяем ответ…")
+                : pick(lang, "Đang chấm bài…", "Оцениваем тест…")}
             </p>
           )}
           {practice && q.hint ? (
@@ -182,15 +236,25 @@ export function ExamScreen() {
                   setRevealed((old) => ({ ...old, [index]: !old[index] }))
                 }
               >
-                {revealed[index] ? "Ẩn gợi ý" : "Cho tôi một gợi ý"}
+                {revealed[index]
+                  ? pick(lang, "Ẩn gợi ý", "Скрыть подсказку")
+                  : pick(lang, "Cho tôi một gợi ý", "Показать подсказку")}
               </button>
               {revealed[index] && <div className="hint">{q.hint}</div>}
             </>
           ) : (
             <p className="tiny">
               {practice
-                ? "Bạn đang luyện không gợi ý."
-                : "Chế độ thi: đáp án và điểm chỉ hiện sau khi trả lời đủ câu và nộp bài."}
+                ? pick(
+                    lang,
+                    "Bạn đang luyện không gợi ý.",
+                    "Режим тренировки без подсказок.",
+                  )
+                : pick(
+                    lang,
+                    "Chế độ thi: đáp án và điểm chỉ hiện sau khi trả lời đủ câu và nộp bài.",
+                    "Режим экзамена: ответы и баллы появятся после отправки всех заданий.",
+                  )}
             </p>
           )}
           {error && (
@@ -204,7 +268,7 @@ export function ExamScreen() {
               disabled={locked || index === 0}
               onClick={() => setIndex((i) => i - 1)}
             >
-              Câu trước
+              {pick(lang, "Câu trước", "Предыдущий")}
             </button>
             {index < exam.questions.length - 1 ? (
               <button
@@ -212,7 +276,7 @@ export function ExamScreen() {
                 disabled={locked}
                 onClick={() => setIndex((i) => i + 1)}
               >
-                Câu tiếp theo
+                {pick(lang, "Câu tiếp theo", "Следующий")}
               </button>
             ) : (
               <button
@@ -221,8 +285,16 @@ export function ExamScreen() {
                 onClick={() => submit()}
               >
                 {practice
-                  ? "Hoàn thành và xem tổng kết"
-                  : "Nộp bài thi và xem điểm"}
+                  ? pick(
+                      lang,
+                      "Hoàn thành và xem tổng kết",
+                      "Завершить и посмотреть итоги",
+                    )
+                  : pick(
+                      lang,
+                      "Nộp bài thi và xem điểm",
+                      "Сдать экзамен и узнать балл",
+                    )}
               </button>
             )}
           </div>
@@ -237,20 +309,28 @@ export function ExamScreen() {
                 disabled={locked || (!practice && done < answers.length)}
                 onClick={() => submit(true)}
               >
-                Nộp và chấm phần tự luận bằng AI
+                {pick(
+                  lang,
+                  "Nộp và chấm phần tự luận bằng AI",
+                  "Отправить и проверить открытые задания с ИИ",
+                )}
               </button>
             )}
         </section>
         <aside>
           <section className="panel question-map">
-            <h3>Hành trình của bạn</h3>
+            <h3>{pick(lang, "Hành trình của bạn", "Ваш прогресс")}</h3>
             <div className="map-grid">
               {exam.questions.map((_, i) => (
                 <button
                   key={i}
                   className={`map-btn ${i === index ? "current" : ""} ${answers[i]?.trim() ? "answered" : ""}`}
                   disabled={locked}
-                  aria-label={`Câu ${i + 1}${answers[i]?.trim() ? ", đã trả lời" : ""}`}
+                  aria-label={pick(
+                    lang,
+                    `Câu ${i + 1}${answers[i]?.trim() ? ", đã trả lời" : ""}`,
+                    `Вопрос ${i + 1}${answers[i]?.trim() ? ", есть ответ" : ""}`,
+                  )}
                   aria-current={i === index ? "step" : undefined}
                   onClick={() => setIndex(i)}
                 >
@@ -264,18 +344,38 @@ export function ExamScreen() {
               />
             </div>
             <p className="tiny">
-              Đã trả lời {done}/{exam.questions.length} câu
+              {pick(
+                lang,
+                `Đã trả lời ${done}/${exam.questions.length} câu`,
+                `Отвечено: ${done} из ${exam.questions.length}`,
+              )}
             </p>
             <p className="tiny">
               {practice
-                ? "Câu chọn đáp án hiện kết quả ngay; câu nhập tự do có nút kiểm tra."
-                : "Trả lời tất cả câu hỏi trước khi nộp. Bạn có thể quay lại sửa đáp án."}
+                ? pick(
+                    lang,
+                    "Câu chọn đáp án hiện kết quả ngay; câu nhập tự do có nút kiểm tra.",
+                    "В тестовых заданиях ответ проверяется сразу; в открытых используйте кнопку проверки.",
+                  )
+                : pick(
+                    lang,
+                    "Trả lời tất cả câu hỏi trước khi nộp. Bạn có thể quay lại sửa đáp án.",
+                    "Ответьте на все вопросы перед отправкой. К любому вопросу можно вернуться.",
+                  )}
             </p>
           </section>
           <p className="notice">
             {exam.mode === "ai"
-              ? "Câu tự luận có thể cần AI chấm; kết quả có thể cần xem xét lại."
-              : "Câu đóng chấm theo đáp án. Viết/nói có rubric tham khảo hoặc chấm AI theo yêu cầu."}
+              ? pick(
+                  lang,
+                  "Câu tự luận có thể cần AI chấm; kết quả có thể cần xem xét lại.",
+                  "Открытые задания можно проверить с помощью ИИ; оценку стоит перепроверять.",
+                )
+              : pick(
+                  lang,
+                  "Câu đóng chấm theo đáp án. Viết/nói có rubric tham khảo hoặc chấm AI theo yêu cầu.",
+                  "Закрытые задания проверяются по ключу. Для письма и речи доступны критерии или ИИ.",
+                )}
           </p>
         </aside>
       </div>

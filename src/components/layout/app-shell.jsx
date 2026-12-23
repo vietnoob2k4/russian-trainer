@@ -9,18 +9,20 @@ import { AuthScreen } from "@/components/auth/auth-screen";
 import { CyrillicKeyboard } from "@/components/exam/cyrillic-keyboard";
 import { AccountSecurityDialog } from "./account-security-dialog";
 import { ThemeSwitch } from "./theme-switch";
+import { LanguageSwitch } from "./language-switch";
+import { pick } from "@/lib/shared/i18n";
 
-const navigation = [
-  ["/portal", "▦", "Luyện tập"],
-  ["/library", "▤", "Kho đề đã lưu"],
-  ["/history", "◷", "Lịch sử làm bài"],
-  ["/guide", "✧", "Cách học hiệu quả"],
-];
 export function AppShell({ children }) {
   const pathname = usePathname();
   const trainer = useTrainer();
   const [securityOpen, setSecurityOpen] = useState(false);
-  const { status, setupSkipped, connected, busy } = trainer;
+  const { status, setupSkipped, connected, busy, lang } = trainer;
+  const navigation = [
+    ["/portal", "▦", pick(lang, "Luyện tập", "Тренировка")],
+    ["/library", "▤", pick(lang, "Kho đề đã lưu", "Банк тестов")],
+    ["/history", "◷", pick(lang, "Lịch sử làm bài", "История")],
+    ["/guide", "✧", pick(lang, "Cách học hiệu quả", "Методика")],
+  ];
   const isPublicBlog = pathname === "/" || pathname.startsWith("/blog");
   if (isPublicBlog) {
     return children;
@@ -34,15 +36,15 @@ export function AppShell({ children }) {
     return <AuthScreen />;
   }
   const links = trainer.user?.isAdmin
-    ? [...navigation, ["/admin", "⚙", "Quản trị"]]
+    ? [...navigation, ["/admin", "⚙", pick(lang, "Quản trị", "Управление")]]
     : navigation;
   const title =
     links.find(([path]) => path === pathname)?.[2] ||
     (pathname.startsWith("/history/")
-      ? "Xem lại bài"
+      ? pick(lang, "Xem lại bài", "Разбор попытки")
       : pathname === "/exam"
-        ? "Làm bài"
-        : "Kết quả");
+        ? pick(lang, "Làm bài", "Задание")
+        : pick(lang, "Kết quả", "Результаты"));
   return (
     <>
       <aside className="sidebar">
@@ -53,12 +55,18 @@ export function AppShell({ children }) {
             e.preventDefault();
             trainer.navigate("/portal");
           }}
-          aria-label="Russo cổng người học"
+          aria-label={pick(
+            lang,
+            "Russo cổng người học",
+            "Russo — учебный портал",
+          )}
         >
           <BrandLogo />
         </Link>
-        <div className="workspace-label">KHÔNG GIAN HỌC TẬP</div>
-        <nav aria-label="Điều hướng">
+        <div className="workspace-label">
+          {pick(lang, "KHÔNG GIAN HỌC TẬP", "УЧЕБНОЕ ПРОСТРАНСТВО")}
+        </div>
+        <nav aria-label={pick(lang, "Điều hướng", "Навигация")}>
           {links.map(([path, icon, label]) => (
             <Link
               key={path}
@@ -83,7 +91,9 @@ export function AppShell({ children }) {
           onClick={trainer.databaseSettings}
           disabled={busy || connected}
         >
-          {connected ? "✓ MongoDB · Tự kết nối" : "▤ Thử kết nối MongoDB"}
+          {connected
+            ? pick(lang, "✓ MongoDB · Tự kết nối", "✓ MongoDB · Подключено")
+            : pick(lang, "▤ Thử kết nối MongoDB", "▤ Подключить MongoDB")}
         </button>
         <Link
           className="nav-item"
@@ -94,19 +104,31 @@ export function AppShell({ children }) {
           }}
         >
           <span aria-hidden="true">✎</span>
-          Blog tiếng Nga
+          {pick(lang, "Blog tiếng Nga", "Блог о русском")}
         </Link>
         <div className="sidebar-card">
-          <span className="small-label">TỪNG CHÚT MỖI NGÀY</span>
+          <span className="small-label">
+            {pick(lang, "TỪNG CHÚT MỖI NGÀY", "ШАГ ЗА ШАГОМ")}
+          </span>
           <p>
             Маленькие шаги.
             <br />
             Большие перемены.
           </p>
           <span>
-            Bước nhỏ hôm nay,
-            <br />
-            tiến bộ lớn ngày mai.
+            {pick(
+              lang,
+              <>
+                Bước nhỏ hôm nay,
+                <br />
+                tiến bộ lớn ngày mai.
+              </>,
+              <>
+                Маленький шаг сегодня —
+                <br />
+                уверенность завтра.
+              </>,
+            )}
           </span>
           <div className="mini-art" aria-hidden="true">
             а <b>б</b> в <i>я</i>
@@ -117,15 +139,20 @@ export function AppShell({ children }) {
             {trainer.user?.username?.[0]?.toUpperCase() || "Я"}
           </span>
           <div>
-            {trainer.user?.username || "Người học tiếng Nga"}
+            {trainer.user?.username ||
+              pick(lang, "Người học tiếng Nga", "Ученик Russo")}
             <small>
               {trainer.user
                 ? trainer.user.isAdmin
-                  ? "Quản trị viên"
+                  ? pick(lang, "Quản trị viên", "Администратор")
                   : trainer.canCreate
-                    ? "Tài khoản ra đề"
-                    : "Tài khoản làm bài"
-                : "Hành trình của riêng bạn"}
+                    ? pick(lang, "Tài khoản ra đề", "Составитель тестов")
+                    : pick(lang, "Tài khoản làm bài", "Ученик")
+                : pick(
+                    lang,
+                    "Hành trình của riêng bạn",
+                    "Ваш маршрут обучения",
+                  )}
             </small>
           </div>
         </div>
@@ -133,36 +160,43 @@ export function AppShell({ children }) {
       <div className="shell">
         <header>
           <div className="breadcrumb">
-            Không gian học tập <span>/</span>
+            {pick(lang, "Không gian học tập", "Учебный портал")} <span>/</span>
             <strong>{title}</strong>
           </div>
           <div className="header-tools">
+            <LanguageSwitch compact />
             <ThemeSwitch />
             {trainer.user ? (
               <div className="account-actions">
                 <span className="account-label" title={trainer.user.username}>
                   {trainer.user.username} ·{" "}
-                  {trainer.canCreate ? "Ra đề" : "Làm bài"}
+                  {trainer.canCreate
+                    ? pick(lang, "Ra đề", "Автор")
+                    : pick(lang, "Làm bài", "Ученик")}
                 </span>
                 <button
                   className="secondary"
                   disabled={busy}
                   onClick={() => setSecurityOpen(true)}
                 >
-                  Bảo mật
+                  {pick(lang, "Bảo mật", "Пароль")}
                 </button>
                 <button
                   className="secondary"
                   disabled={busy || trainer.recordingActive}
                   onClick={trainer.logout}
                 >
-                  Đăng xuất
+                  {pick(lang, "Đăng xuất", "Выйти")}
                 </button>
               </div>
             ) : (
               <span className="header-note">
-                Привет! <span aria-hidden="true">☀</span> Hôm nay học một chút
-                nhé.
+                Привет! <span aria-hidden="true">☀</span>{" "}
+                {pick(
+                  lang,
+                  "Hôm nay học một chút nhé.",
+                  "Позанимаемся немного сегодня.",
+                )}
               </span>
             )}
           </div>
@@ -171,8 +205,12 @@ export function AppShell({ children }) {
           {children}
         </main>
         <footer>
-          С любовью к русскому языку <span>·</span> Học chậm cũng được, miễn là
-          mỗi ngày.
+          С любовью к русскому языку <span>·</span>{" "}
+          {pick(
+            lang,
+            "Học chậm cũng được, miễn là mỗi ngày.",
+            "Можно не спешить, главное — заниматься каждый день.",
+          )}
         </footer>
       </div>
       {trainer.user && <CyrillicKeyboard />}

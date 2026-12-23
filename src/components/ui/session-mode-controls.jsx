@@ -1,15 +1,35 @@
 "use client";
 
 import { useTrainer } from "@/providers/trainer-provider";
+import { pick } from "@/lib/shared/i18n";
+
 export function SessionModeControls() {
-  const { settings, updateSettings, busy } = useTrainer();
+  const { settings, updateSettings, busy, lang } = useTrainer();
   return (
     <>
-      <span className="field-label">Chế độ làm bài</span>
-      <div className="mode-choices" role="group" aria-label="Chế độ làm bài">
+      <span className="field-label">
+        {pick(lang, "Chế độ làm bài", "Режим занятия")}
+      </span>
+      <div
+        className="mode-choices"
+        role="group"
+        aria-label={pick(lang, "Chế độ làm bài", "Режим занятия")}
+      >
         {[
-          ["practice", "Luyện tập", "Hiện kết quả ngay từng câu"],
-          ["exam", "Thi", "Làm đủ câu rồi nộp để chấm"],
+          [
+            "practice",
+            pick(lang, "Luyện tập", "Тренировка"),
+            pick(lang, "Hiện kết quả ngay từng câu", "Проверка каждого ответа"),
+          ],
+          [
+            "exam",
+            pick(lang, "Thi", "Экзамен"),
+            pick(
+              lang,
+              "Làm đủ câu rồi nộp để chấm",
+              "Оценка после сдачи всех заданий",
+            ),
+          ],
         ].map(([value, label, description]) => (
           <button
             key={value}

@@ -11,10 +11,11 @@ const inFlight = new Map();
 const unsaved = new Map();
 const digest = (value) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
-const gradeKey = (q, answer, level) =>
+const gradeKey = (q, answer, level, lang = "vi-ru") =>
   digest({
     version: VERSION,
     level,
+    ...(lang === "ru" ? { lang } : {}),
     prompt: q.prompt,
     context: q.context,
     type: q.type,
@@ -574,8 +575,10 @@ export function createExamStore(db, namespace = "default") {
         inFlight.delete(lockKey);
       }
     },
-    async getGrades(questions, answers, level) {
-      const keys = questions.map((q) => gradeKey(q, answers[q.id], level));
+    async getGrades(questions, answers, level, lang = "vi-ru") {
+      const keys = questions.map((q) =>
+        gradeKey(q, answers[q.id], level, lang),
+      );
       let documents;
       try {
         documents = await grades.find({ _id: { $in: keys } }).toArray();
@@ -601,14 +604,14 @@ export function createExamStore(db, namespace = "default") {
         }),
       );
     },
-    async saveGrades(questions, answers, items, level) {
+    async saveGrades(questions, answers, items, level, lang = "vi-ru") {
       try {
         await grades.bulkWrite(
           items.map((item) => {
             const q = questions.find((q) => q.id === item.id);
             return {
               updateOne: {
-                filter: { _id: gradeKey(q, answers[q.id], level) },
+                filter: { _id: gradeKey(q, answers[q.id], level, lang) },
                 update: {
                   $setOnInsert: {
                     score: item.score,

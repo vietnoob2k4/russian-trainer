@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTrainer } from "@/providers/trainer-provider";
+import { pick } from "@/lib/shared/i18n";
 
 const rows = ["йцукенгшщзхъ", "фывапролджэ", "ячсмитьбюё"];
 const editable = (element) =>
@@ -11,6 +13,7 @@ const editable = (element) =>
   !element.readOnly;
 
 export function CyrillicKeyboard() {
+  const { lang } = useTrainer();
   const [open, setOpen] = useState(false);
   const [upper, setUpper] = useState(false);
   const [hasTarget, setHasTarget] = useState(false);
@@ -114,11 +117,13 @@ export function CyrillicKeyboard() {
           ref={panel}
         >
           <div className="keyboard-heading">
-            <strong>Бб · Bàn phím tiếng Nga</strong>
+            <strong>
+              {pick(lang, "Бб · Bàn phím tiếng Nga", "Бб · Русская клавиатура")}
+            </strong>
             <button
               type="button"
               className="secondary"
-              aria-label="Đóng bàn phím"
+              aria-label={pick(lang, "Đóng bàn phím", "Закрыть клавиатуру")}
               onClick={() => setOpen(false)}
             >
               ×
@@ -126,8 +131,16 @@ export function CyrillicKeyboard() {
           </div>
           <p className="tiny" role="status">
             {hasTarget
-              ? "Nhập vào ô đang chọn · Esc để đóng"
-              : "Chọn một ô trả lời để nhập tiếng Nga."}
+              ? pick(
+                  lang,
+                  "Nhập vào ô đang chọn · Esc để đóng",
+                  "Ввод в активное поле · Esc — закрыть",
+                )
+              : pick(
+                  lang,
+                  "Chọn một ô trả lời để nhập tiếng Nga.",
+                  "Выберите поле ответа для ввода кириллицы.",
+                )}
           </p>
           <div lang="ru">
             {rows.map((row) => (
@@ -141,7 +154,7 @@ export function CyrillicKeyboard() {
               <button
                 type="button"
                 className="cyrillic-key keyboard-wide"
-                aria-label="Chữ hoa"
+                aria-label={pick(lang, "Chữ hoa", "Верхний регистр")}
                 aria-pressed={upper}
                 onPointerDown={(e) => e.preventDefault()}
                 onClick={() => setUpper((v) => !v)}
@@ -151,12 +164,16 @@ export function CyrillicKeyboard() {
               {key(",")}
               {key(".")}
               {key("?")}
-              {key("Dấu cách", " ", "keyboard-space")}
+              {key(pick(lang, "Dấu cách", "Пробел"), " ", "keyboard-space")}
               {key("↵", "\n", "keyboard-wide")}
               <button
                 type="button"
                 className="cyrillic-key keyboard-wide"
-                aria-label="Xóa ký tự trước"
+                aria-label={pick(
+                  lang,
+                  "Xóa ký tự trước",
+                  "Удалить предыдущий символ",
+                )}
                 onPointerDown={(e) => e.preventDefault()}
                 onClick={() => type("Backspace")}
               >
@@ -169,8 +186,12 @@ export function CyrillicKeyboard() {
       <button
         type="button"
         className="keyboard-toggle"
-        aria-label={open ? "Ẩn bàn phím Cyrillic" : "Mở bàn phím Cyrillic"}
-        title="Bàn phím tiếng Nga"
+        aria-label={
+          open
+            ? pick(lang, "Ẩn bàn phím Cyrillic", "Скрыть русскую клавиатуру")
+            : pick(lang, "Mở bàn phím Cyrillic", "Открыть русскую клавиатуру")
+        }
+        title={pick(lang, "Bàn phím tiếng Nga", "Русская клавиатура")}
         aria-expanded={open}
         aria-controls="cyrillic-keyboard"
         onClick={() => setOpen((value) => !value)}

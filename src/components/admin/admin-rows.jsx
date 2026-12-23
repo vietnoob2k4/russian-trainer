@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { exerciseTypes } from "@/lib/shared/exercise-types";
 import { formatDate } from "@/lib/client/constants";
+import { useTrainer } from "@/providers/trainer-provider";
+import { exerciseTypeLabel, pick } from "@/lib/shared/i18n";
 
 export const roleOf = (u) => (u.isAdmin ? "admin" : u.role);
 export const roles = {
@@ -10,13 +11,24 @@ export const roles = {
   teacher: "Người ra đề",
   student: "Người làm bài",
 };
-export const roleOptions = Object.entries(roles).map(([value, label]) => (
-  <option key={value} value={value}>
-    {label}
-  </option>
-));
+export const rolesRu = {
+  admin: "Администратор",
+  teacher: "Составитель",
+  student: "Ученик",
+};
+export function roleLabel(role, lang) {
+  return lang === "ru" ? rolesRu[role] || role : roles[role] || role;
+}
+export function getRoleOptions(lang) {
+  return Object.keys(roles).map((value) => (
+    <option key={value} value={value}>
+      {roleLabel(value, lang)}
+    </option>
+  ));
+}
 
 export function UserRow({ user, actor, mutate, busy }) {
+  const { lang } = useTrainer();
   const [role, setRole] = useState(roleOf(user));
   const [password, setPassword] = useState("");
   return (
@@ -25,25 +37,33 @@ export function UserRow({ user, actor, mutate, busy }) {
         <div>
           <h3>
             {user.username}{" "}
-            {user.id === actor.id && <span className="badge">Bạn</span>}
+            {user.id === actor.id && (
+              <span className="badge">{pick(lang, "Bạn", "Вы")}</span>
+            )}
           </h3>
           <p className="tiny">
-            {roles[roleOf(user)]} ·{" "}
-            {user.disabled ? "Đã khóa" : "Đang hoạt động"} ·{" "}
-            {formatDate(user.createdAt)}
+            {roleLabel(roleOf(user), lang)} ·{" "}
+            {user.disabled
+              ? pick(lang, "Đã khóa", "Заблокирован")
+              : pick(lang, "Đang hoạt động", "Активен")}{" "}
+            · {formatDate(user.createdAt, lang)}
           </p>
         </div>
       </div>
       <div className="admin-actions">
         <label>
-          Vai trò
+          {pick(lang, "Vai trò", "Роль")}
           <select
-            aria-label={`Vai trò ${user.username}`}
+            aria-label={pick(
+              lang,
+              `Vai trò ${user.username}`,
+              `Роль ${user.username}`,
+            )}
             value={role}
             disabled={busy || user.id === actor.id}
             onChange={(e) => setRole(e.target.value)}
           >
-            {roleOptions}
+            {getRoleOptions(lang)}
           </select>
         </label>
         <button
@@ -53,11 +73,15 @@ export function UserRow({ user, actor, mutate, busy }) {
             mutate(
               "users",
               { action: "update", id: user.id, role, disabled: user.disabled },
-              "Đã cập nhật vai trò; các phiên đăng nhập cũ đã hết hiệu lực.",
+              pick(
+                lang,
+                "Đã cập nhật vai trò; các phiên đăng nhập cũ đã hết hiệu lực.",
+                "Роль обновлена; предыдущие сеансы завершены.",
+              ),
             )
           }
         >
-          Lưu vai trò
+          {pick(lang, "Lưu vai trò", "Сохранить роль")}
         </button>
         <button
           className="secondary"
@@ -66,7 +90,11 @@ export function UserRow({ user, actor, mutate, busy }) {
             if (
               user.disabled ||
               window.confirm(
-                `Khóa tài khoản ${user.username}? Người dùng sẽ bị đăng xuất.`,
+                pick(
+                  lang,
+                  `Khóa tài khoản ${user.username}? Người dùng sẽ bị đăng xuất.`,
+                  `Заблокировать аккаунт ${user.username}? Пользователь выйдет из системы.`,
+                ),
               )
             )
               mutate(
@@ -77,36 +105,49 @@ export function UserRow({ user, actor, mutate, busy }) {
                   role: roleOf(user),
                   disabled: !user.disabled,
                 },
-                user.disabled ? "Đã mở khóa tài khoản." : "Đã khóa tài khoản.",
+                user.disabled
+                  ? pick(
+                      lang,
+                      "Đã mở khóa tài khoản.",
+                      "Аккаунт разблокирован.",
+                    )
+                  : pick(lang, "Đã khóa tài khoản.", "Аккаунт заблокирован."),
               );
           }}
         >
-          {user.disabled ? "Mở khóa" : "Khóa tài khoản"}
+          {user.disabled
+            ? pick(lang, "Mở khóa", "Разблокировать")
+            : pick(lang, "Khóa tài khoản", "Заблокировать")}
         </button>
         <button
           className="secondary"
           disabled={busy || user.disabled}
           onClick={() =>
-            mutate(
-              "users",
-              { action: "recovery", id: user.id },
-              (res) =>
+            mutate("users", { action: "recovery", id: user.id }, (res) =>
+              pick(
+                lang,
                 `Đã tạo mã khôi phục 1 lần cho ${res.username}: ${res.recoveryCode}`,
+                `Одноразовый код для ${res.username}: ${res.recoveryCode}`,
+              ),
             )
           }
         >
-          Tạo mã khôi phục
+          {pick(lang, "Tạo mã khôi phục", "Код сброса")}
         </button>
       </div>
       <details>
-        <summary>Đặt lại mật khẩu</summary>
+        <summary>{pick(lang, "Đặt lại mật khẩu", "Сбросить пароль")}</summary>
         <form
           className="admin-actions"
           onSubmit={async (e) => {
             e.preventDefault();
             if (
               !window.confirm(
-                `Đặt lại mật khẩu ${user.username}? Các phiên đăng nhập cũ sẽ hết hiệu lực.`,
+                pick(
+                  lang,
+                  `Đặt lại mật khẩu ${user.username}? Các phiên đăng nhập cũ sẽ hết hiệu lực.`,
+                  `Сбросить пароль ${user.username}? Предыдущие сеансы завершатся.`,
+                ),
               )
             )
               return;
@@ -114,16 +155,24 @@ export function UserRow({ user, actor, mutate, busy }) {
               await mutate(
                 "users",
                 { action: "password", id: user.id, password },
-                "Đã đặt lại mật khẩu và thu hồi phiên cũ.",
+                pick(
+                  lang,
+                  "Đã đặt lại mật khẩu và thu hồi phiên cũ.",
+                  "Пароль сброшен, старые сеансы отозваны.",
+                ),
               )
             )
               setPassword("");
           }}
         >
           <label>
-            Mật khẩu mới
+            {pick(lang, "Mật khẩu mới", "Новый пароль")}
             <input
-              aria-label={`Mật khẩu mới ${user.username}`}
+              aria-label={pick(
+                lang,
+                `Mật khẩu mới ${user.username}`,
+                `Новый пароль ${user.username}`,
+              )}
               type="password"
               required
               minLength={8}
@@ -134,7 +183,7 @@ export function UserRow({ user, actor, mutate, busy }) {
             />
           </label>
           <button className="secondary" disabled={busy}>
-            Lưu mật khẩu
+            {pick(lang, "Lưu mật khẩu", "Сохранить пароль")}
           </button>
         </form>
       </details>
@@ -143,6 +192,7 @@ export function UserRow({ user, actor, mutate, busy }) {
 }
 
 export function ExamRow({ exam, mutate, inspect, busy }) {
+  const { lang } = useTrainer();
   const [title, setTitle] = useState(exam.title);
   return (
     <article className="admin-item">
@@ -150,9 +200,16 @@ export function ExamRow({ exam, mutate, inspect, busy }) {
         <div>
           <h3>{exam.title}</h3>
           <p className="tiny">
-            {exam.level} · {exam.count} câu · {formatDate(exam.createdAt)} ·{" "}
-            {exam.archived ? "Đã ẩn" : "Đang hiển thị"} ·{" "}
-            {exam.origin === "sample" ? "Bộ mẫu" : "AI"}
+            {exam.level} ·{" "}
+            {pick(lang, `${exam.count} câu`, `${exam.count} вопр.`)} ·{" "}
+            {formatDate(exam.createdAt, lang)} ·{" "}
+            {exam.archived
+              ? pick(lang, "Đã ẩn", "Скрыт")
+              : pick(lang, "Đang hiển thị", "Активен")}{" "}
+            ·{" "}
+            {exam.origin === "sample"
+              ? pick(lang, "Bộ mẫu", "Шаблон")
+              : pick(lang, "AI", "ИИ")}
           </p>
         </div>
       </div>
@@ -163,14 +220,18 @@ export function ExamRow({ exam, mutate, inspect, busy }) {
           mutate(
             "exams",
             { action: "update", id: exam.id, title },
-            "Đã đổi tên đề.",
+            pick(lang, "Đã đổi tên đề.", "Название теста обновлено."),
           );
         }}
       >
         <label className="admin-grow">
-          Tên đề
+          {pick(lang, "Tên đề", "Название теста")}
           <input
-            aria-label={`Tên đề ${exam.title}`}
+            aria-label={pick(
+              lang,
+              `Tên đề ${exam.title}`,
+              `Название теста ${exam.title}`,
+            )}
             value={title}
             maxLength={160}
             required
@@ -178,7 +239,7 @@ export function ExamRow({ exam, mutate, inspect, busy }) {
           />
         </label>
         <button className="secondary" disabled={busy || title === exam.title}>
-          Lưu tên
+          {pick(lang, "Lưu tên", "Сохранить")}
         </button>
         <button
           className="secondary"
@@ -186,7 +247,7 @@ export function ExamRow({ exam, mutate, inspect, busy }) {
           disabled={busy}
           onClick={() => inspect("exams", exam.id)}
         >
-          Xem câu hỏi & đáp án
+          {pick(lang, "Xem câu hỏi & đáp án", "Вопросы и ответы")}
         </button>
         <button
           className="secondary"
@@ -197,12 +258,18 @@ export function ExamRow({ exam, mutate, inspect, busy }) {
               "exams",
               { action: "update", id: exam.id, archived: !exam.archived },
               exam.archived
-                ? "Đã khôi phục đề vào kho luyện."
-                : "Đã ẩn đề khỏi kho luyện.",
+                ? pick(
+                    lang,
+                    "Đã khôi phục đề vào kho luyện.",
+                    "Тест восстановлен в базе.",
+                  )
+                : pick(lang, "Đã ẩn đề khỏi kho luyện.", "Тест скрыт из базы."),
             )
           }
         >
-          {exam.archived ? "Khôi phục đề" : "Ẩn đề"}
+          {exam.archived
+            ? pick(lang, "Khôi phục đề", "Восстановить")
+            : pick(lang, "Ẩn đề", "Скрыть")}
         </button>
       </form>
     </article>
@@ -210,13 +277,14 @@ export function ExamRow({ exam, mutate, inspect, busy }) {
 }
 
 export function QuestionContent({ question: q, index }) {
+  const { lang } = useTrainer();
   return (
     <article className="admin-question">
       <strong>
         {index !== undefined ? `${index + 1}. ` : ""}
-        {q.prompt || "Không tìm thấy câu hỏi"}
+        {q.prompt || pick(lang, "Không tìm thấy câu hỏi", "Вопрос не найден")}
       </strong>
-      <p className="tiny">{exerciseTypes[q.type]?.label || q.type}</p>
+      <p className="tiny">{exerciseTypeLabel(q.type, lang) || q.type}</p>
       {q.context && (
         <p className="context" lang="ru">
           {q.context}
@@ -224,13 +292,20 @@ export function QuestionContent({ question: q, index }) {
       )}
       {q.options?.length > 0 && <p lang="ru">{q.options.join(" · ")}</p>}
       <p>
-        <b>Đáp án / bài mẫu: </b>
+        <b>{pick(lang, "Đáp án / bài mẫu: ", "Ответ / образец: ")}</b>
         <span lang="ru">{q.answer || "—"}</span>
       </p>
       {!!q.alternatives?.length && (
-        <p>Chấp nhận thêm: {q.alternatives.join(" · ")}</p>
+        <p>
+          {pick(lang, "Chấp nhận thêm:", "Дополнительные варианты:")}{" "}
+          {q.alternatives.join(" · ")}
+        </p>
       )}
-      {q.audioText && <p lang="ru">Kịch bản nghe: {q.audioText}</p>}
+      {q.audioText && (
+        <p lang="ru">
+          {pick(lang, "Kịch bản nghe:", "Текст аудио:")} {q.audioText}
+        </p>
+      )}
       {q.explanation && <p>{q.explanation}</p>}
       {q.rubric && <p>{q.rubric}</p>}
     </article>

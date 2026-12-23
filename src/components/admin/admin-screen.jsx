@@ -5,20 +5,26 @@ import { useTrainer } from "@/providers/trainer-provider";
 import { Pagination } from "@/components/ui/pagination";
 import { exerciseTypes } from "@/lib/shared/exercise-types";
 import { formatDate } from "@/lib/client/constants";
-import { ExamRow, QuestionContent, roleOptions, UserRow } from "./admin-rows";
+import { exerciseTypeLabel, pick } from "@/lib/shared/i18n";
+import {
+  ExamRow,
+  getRoleOptions,
+  QuestionContent,
+  UserRow,
+} from "./admin-rows";
 import { DetailDialog } from "./detail-dialog";
 
-const sections = {
-  overview: "Tổng quan",
-  users: "Tài khoản",
-  exams: "Đề thi",
-  questions: "Câu hỏi",
-  attempts: "Bài làm",
-  settings: "Hệ thống",
-};
+const sections = [
+  ["overview", "Tổng quan", "Обзор"],
+  ["users", "Tài khoản", "Аккаунты"],
+  ["exams", "Đề thi", "Тесты"],
+  ["questions", "Câu hỏi", "Вопросы"],
+  ["attempts", "Bài làm", "Попытки"],
+  ["settings", "Hệ thống", "Система"],
+];
 
 export function AdminScreen() {
-  const { user, api, run, busy, error, navigate } = useTrainer();
+  const { user, api, run, busy, error, navigate, lang } = useTrainer();
   const [section, setSection] = useState("overview");
   const [data, setData] = useState(null);
   const [users, setUsers] = useState([]);
@@ -101,39 +107,55 @@ export function AdminScreen() {
   if (!user?.isAdmin)
     return (
       <section className="panel empty">
-        <h1>Trang quản trị</h1>
-        <p>Tài khoản của bạn không có quyền quản trị.</p>
+        <h1>{pick(lang, "Trang quản trị", "Панель администратора")}</h1>
+        <p>
+          {pick(
+            lang,
+            "Tài khoản của bạn không có quyền quản trị.",
+            "У вашего аккаунта нет прав администратора.",
+          )}
+        </p>
         <button className="primary" onClick={() => navigate("/portal")}>
-          Về trang luyện tập
+          {pick(lang, "Về trang luyện tập", "К тренировке")}
         </button>
       </section>
     );
   const disabled = busy || loading;
   return (
     <>
-      <div className="eyebrow">QUẢN TRỊ RUSSO</div>
+      <div className="eyebrow">
+        {pick(lang, "QUẢN TRỊ RUSSO", "УПРАВЛЕНИЕ RUSSO")}
+      </div>
       <div className="admin-title">
         <div>
           <h1>
-            Quản lý <em>không gian học.</em>
+            {pick(lang, "Quản lý ", "Управление ")}
+            <em>{pick(lang, "không gian học.", "порталом.")}</em>
           </h1>
           <p className="lead">
-            Tài khoản, nội dung và kết quả học tập trong một nơi.
+            {pick(
+              lang,
+              "Tài khoản, nội dung và kết quả học tập trong một nơi.",
+              "Аккаунты, материалы и результаты учеников в одном разделе.",
+            )}
           </p>
         </div>
         <button className="secondary" disabled={disabled} onClick={refresh}>
-          Làm mới
+          {pick(lang, "Làm mới", "Обновить")}
         </button>
       </div>
-      <nav className="admin-tabs" aria-label="Mục quản trị">
-        {Object.entries(sections).map(([key, label]) => (
+      <nav
+        className="admin-tabs"
+        aria-label={pick(lang, "Mục quản trị", "Разделы управления")}
+      >
+        {sections.map(([key, viLabel, ruLabel]) => (
           <button
             className={section === key ? "primary" : "secondary"}
             aria-pressed={section === key}
             key={key}
             onClick={() => switchSection(key)}
           >
-            {label}
+            {pick(lang, viLabel, ruLabel)}
           </button>
         ))}
       </nav>
@@ -156,39 +178,43 @@ export function AdminScreen() {
           }}
         >
           <label className="admin-grow">
-            Tìm nội dung
+            {pick(lang, "Tìm nội dung", "Поиск")}
             <input
-              aria-label="Từ khóa tìm kiếm"
+              aria-label={pick(lang, "Từ khóa tìm kiếm", "Ключевое слово")}
               value={search}
               maxLength={120}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={
                 section === "exams"
-                  ? "Tên đề hoặc chủ đề…"
-                  : "Nội dung câu hỏi…"
+                  ? pick(lang, "Tên đề hoặc chủ đề…", "Название или тема…")
+                  : pick(lang, "Nội dung câu hỏi…", "Текст вопроса…")
               }
             />
           </label>
           {section === "exams" ? (
             <>
               <label>
-                Trạng thái
+                {pick(lang, "Trạng thái", "Статус")}
                 <select
                   value={filters.state || "all"}
                   onChange={(e) => filter({ state: e.target.value })}
                 >
-                  <option value="all">Tất cả</option>
-                  <option value="active">Đang hiển thị</option>
-                  <option value="archived">Đã ẩn</option>
+                  <option value="all">{pick(lang, "Tất cả", "Все")}</option>
+                  <option value="active">
+                    {pick(lang, "Đang hiển thị", "Активные")}
+                  </option>
+                  <option value="archived">
+                    {pick(lang, "Đã ẩn", "Скрытые")}
+                  </option>
                 </select>
               </label>
               <label>
-                Trình độ
+                {pick(lang, "Trình độ", "Уровень")}
                 <select
                   value={filters.level || ""}
                   onChange={(e) => filter({ level: e.target.value })}
                 >
-                  <option value="">Tất cả</option>
+                  <option value="">{pick(lang, "Tất cả", "Все")}</option>
                   {["A1", "A2", "B1", "B2", "C1", "C2"].map((level) => (
                     <option key={level}>{level}</option>
                   ))}
@@ -197,33 +223,35 @@ export function AdminScreen() {
             </>
           ) : (
             <label>
-              Dạng bài
+              {pick(lang, "Dạng bài", "Тип задания")}
               <select
                 value={filters.type || ""}
                 onChange={(e) => filter({ type: e.target.value })}
               >
-                <option value="">Tất cả</option>
-                {Object.entries(exerciseTypes).map(([key, item]) => (
+                <option value="">{pick(lang, "Tất cả", "Все")}</option>
+                {Object.keys(exerciseTypes).map((key) => (
                   <option key={key} value={key}>
-                    {item.label}
+                    {exerciseTypeLabel(key, lang)}
                   </option>
                 ))}
               </select>
             </label>
           )}
           <button className="primary" disabled={disabled}>
-            Tìm kiếm
+            {pick(lang, "Tìm kiếm", "Найти")}
           </button>
         </form>
       )}
       {section === "attempts" && (
         <label className="admin-user-filter">
-          Lọc theo tài khoản
+          {pick(lang, "Lọc theo tài khoản", "Фильтр по аккаунту")}
           <select
             value={filters.userId || ""}
             onChange={(e) => filter({ userId: e.target.value })}
           >
-            <option value="">Tất cả tài khoản</option>
+            <option value="">
+              {pick(lang, "Tất cả tài khoản", "Все аккаунты")}
+            </option>
             {users.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.username}
@@ -233,7 +261,13 @@ export function AdminScreen() {
         </label>
       )}
       {loading ? (
-        <p role="status">Đang tải dữ liệu quản trị…</p>
+        <p role="status">
+          {pick(
+            lang,
+            "Đang tải dữ liệu quản trị…",
+            "Загружаем данные управления…",
+          )}
+        </p>
       ) : (
         data && (
           <>
@@ -241,13 +275,37 @@ export function AdminScreen() {
               <>
                 <div className="admin-stats">
                   {[
-                    ["Tài khoản", data.userCount, "users"],
-                    ["Đề đang hiển thị", data.examCount, "exams"],
-                    ["Đề đã ẩn", data.archivedCount, "exams"],
-                    ["Câu hỏi dùng chung", data.questionCount, "questions"],
-                    ["Bài đã nộp", data.attemptCount, "attempts"],
                     [
-                      "Kết quả chấm được tái sử dụng",
+                      pick(lang, "Tài khoản", "Аккаунты"),
+                      data.userCount,
+                      "users",
+                    ],
+                    [
+                      pick(lang, "Đề đang hiển thị", "Активные тесты"),
+                      data.examCount,
+                      "exams",
+                    ],
+                    [
+                      pick(lang, "Đề đã ẩn", "Скрытые тесты"),
+                      data.archivedCount,
+                      "exams",
+                    ],
+                    [
+                      pick(lang, "Câu hỏi dùng chung", "Вопросы в банке"),
+                      data.questionCount,
+                      "questions",
+                    ],
+                    [
+                      pick(lang, "Bài đã nộp", "Сданные попытки"),
+                      data.attemptCount,
+                      "attempts",
+                    ],
+                    [
+                      pick(
+                        lang,
+                        "Kết quả chấm được tái sử dụng",
+                        "Сохранённые проверки",
+                      ),
                       data.gradeCount,
                       "settings",
                     ],
@@ -263,23 +321,30 @@ export function AdminScreen() {
                   ))}
                 </div>
                 <section className="panel admin-item">
-                  <h2>Thao tác nhanh</h2>
+                  <h2>{pick(lang, "Thao tác nhanh", "Быстрые действия")}</h2>
                   <p>
-                    Tạo đề bằng AI khi cần nội dung mới. Các đề đã lưu tiếp tục
-                    dùng chung cho mọi người học.
+                    {pick(
+                      lang,
+                      "Tạo đề bằng AI khi cần nội dung mới. Các đề đã lưu tiếp tục dùng chung cho mọi người học.",
+                      "Создавайте тесты через ИИ, когда нужны новые задания. Сохранённые варианты доступны всем ученикам.",
+                    )}
                   </p>
                   <div className="admin-actions">
                     <button
                       className="primary"
                       onClick={() => navigate("/portal")}
                     >
-                      Ra đề mới
+                      {pick(lang, "Ra đề mới", "Создать тест")}
                     </button>
                     <button
                       className="secondary"
                       onClick={() => navigate("/library")}
                     >
-                      Mở kho đề & thêm bộ mẫu
+                      {pick(
+                        lang,
+                        "Mở kho đề & thêm bộ mẫu",
+                        "Открыть банк тестов",
+                      )}
                     </button>
                   </div>
                 </section>
@@ -290,14 +355,18 @@ export function AdminScreen() {
                 {!!data.resetRequests?.length && (
                   <section className="panel admin-item">
                     <h2>
-                      Yêu cầu đặt lại mật khẩu ({data.resetRequests.length})
+                      {pick(
+                        lang,
+                        `Yêu cầu đặt lại mật khẩu (${data.resetRequests.length})`,
+                        `Заявки на сброс пароля (${data.resetRequests.length})`,
+                      )}
                     </h2>
                     {data.resetRequests.map((req) => (
                       <article className="admin-reset-row" key={req.id}>
                         <div>
                           <strong>{req.username}</strong>
                           <p className="tiny">
-                            {formatDate(req.requestedAt)}
+                            {formatDate(req.requestedAt, lang)}
                             {req.note ? ` · ${req.note}` : ""}
                           </p>
                         </div>
@@ -310,11 +379,15 @@ export function AdminScreen() {
                                 "users",
                                 { action: "recovery", id: req.userId },
                                 (res) =>
-                                  `Đã cấp mã khôi phục 1 lần cho ${res.username}: ${res.recoveryCode}`,
+                                  pick(
+                                    lang,
+                                    `Đã cấp mã khôi phục 1 lần cho ${res.username}: ${res.recoveryCode}`,
+                                    `Выдан одноразовый код для ${res.username}: ${res.recoveryCode}`,
+                                  ),
                               )
                             }
                           >
-                            Cấp mã khôi phục
+                            {pick(lang, "Cấp mã khôi phục", "Выдать код")}
                           </button>
                           <button
                             className="secondary"
@@ -323,11 +396,15 @@ export function AdminScreen() {
                               mutate(
                                 "users",
                                 { action: "dismiss-reset", id: req.userId },
-                                "Đã bỏ qua yêu cầu đặt lại mật khẩu.",
+                                pick(
+                                  lang,
+                                  "Đã bỏ qua yêu cầu đặt lại mật khẩu.",
+                                  "Заявка на сброс пароля отклонена.",
+                                ),
                               )
                             }
                           >
-                            Bỏ qua
+                            {pick(lang, "Bỏ qua", "Отклонить")}
                           </button>
                         </div>
                       </article>
@@ -335,7 +412,7 @@ export function AdminScreen() {
                   </section>
                 )}
                 <section className="panel admin-item">
-                  <h2>Thêm tài khoản</h2>
+                  <h2>{pick(lang, "Thêm tài khoản", "Добавить аккаунт")}</h2>
                   <form
                     className="admin-actions"
                     onSubmit={async (e) => {
@@ -344,7 +421,7 @@ export function AdminScreen() {
                         await mutate(
                           "users",
                           { action: "create", ...newUser },
-                          "Đã tạo tài khoản.",
+                          pick(lang, "Đã tạo tài khoản.", "Аккаунт создан."),
                         )
                       )
                         setNewUser({
@@ -355,7 +432,7 @@ export function AdminScreen() {
                     }}
                   >
                     <label>
-                      Tên đăng nhập
+                      {pick(lang, "Tên đăng nhập", "Логин")}
                       <input
                         required
                         minLength={3}
@@ -369,7 +446,7 @@ export function AdminScreen() {
                       />
                     </label>
                     <label>
-                      Mật khẩu
+                      {pick(lang, "Mật khẩu", "Пароль")}
                       <input
                         type="password"
                         required
@@ -383,27 +460,35 @@ export function AdminScreen() {
                       />
                     </label>
                     <label>
-                      Vai trò
+                      {pick(lang, "Vai trò", "Роль")}
                       <select
                         value={newUser.role}
                         onChange={(e) =>
                           setNewUser({ ...newUser, role: e.target.value })
                         }
                       >
-                        {roleOptions}
+                        {getRoleOptions(lang)}
                       </select>
                     </label>
                     <button className="primary" disabled={busy}>
-                      Tạo tài khoản
+                      {pick(lang, "Tạo tài khoản", "Создать")}
                     </button>
                   </form>
                   <p className="tiny">
-                    Khóa, đổi quyền hoặc đặt lại mật khẩu sẽ thu hồi các phiên
-                    đăng nhập cũ. Không thể tự khóa hoặc bỏ quyền quản trị của
-                    mình.
+                    {pick(
+                      lang,
+                      "Khóa, đổi quyền hoặc đặt lại mật khẩu sẽ thu hồi các phiên đăng nhập cũ. Không thể tự khóa hoặc bỏ quyền quản trị của mình.",
+                      "Блокировка, смена роли или сброс пароля завершают старые сеансы. Нельзя заблокировать или лишить прав самого себя.",
+                    )}
                   </p>
                 </section>
-                <p>{data.users.length} tài khoản</p>
+                <p>
+                  {pick(
+                    lang,
+                    `${data.users.length} tài khoản`,
+                    `Аккаунтов: ${data.users.length}`,
+                  )}
+                </p>
                 <div className="panel">
                   {data.users.map((u) => (
                     <UserRow
@@ -420,8 +505,11 @@ export function AdminScreen() {
             {section === "exams" && (
               <>
                 <p>
-                  {data.total} đề · Ẩn đề khỏi kho luyện và khôi phục bất cứ lúc
-                  nào. Bài làm đã nộp được giữ nguyên.
+                  {pick(
+                    lang,
+                    `${data.total} đề · Ẩn đề khỏi kho luyện và khôi phục bất cứ lúc nào. Bài làm đã nộp được giữ nguyên.`,
+                    `Тестов: ${data.total} · Тест можно скрыть из каталога и вернуть в любой момент; сданные попытки сохраняются.`,
+                  )}
                 </p>
                 <div className="panel">
                   {data.rows.map((exam) => (
@@ -439,8 +527,11 @@ export function AdminScreen() {
             {section === "questions" && (
               <>
                 <p>
-                  {data.total} câu hỏi · Xem nội dung và đáp án của ngân hàng
-                  câu hỏi dùng chung.
+                  {pick(
+                    lang,
+                    `${data.total} câu hỏi · Xem nội dung và đáp án của ngân hàng câu hỏi dùng chung.`,
+                    `Вопросов: ${data.total} · Просмотр заданий и ключей общего банка.`,
+                  )}
                 </p>
                 <div className="panel admin-item">
                   {data.rows.map((q) => (
@@ -452,8 +543,11 @@ export function AdminScreen() {
             {section === "attempts" && (
               <>
                 <p>
-                  {data.total} bài đã nộp · Quản trị viên có thể xem kết quả của
-                  mọi tài khoản.
+                  {pick(
+                    lang,
+                    `${data.total} bài đã nộp · Quản trị viên có thể xem kết quả của mọi tài khoản.`,
+                    `Попыток: ${data.total} · Администратор видит результаты всех аккаунтов.`,
+                  )}
                 </p>
                 <div className="panel">
                   {data.rows.map((row) => (
@@ -463,18 +557,26 @@ export function AdminScreen() {
                           {row.username} · {row.title}
                         </h3>
                         <p className="tiny">
-                          {row.level} · {row.count} câu ·{" "}
-                          {row.sessionMode === "exam" ? "Thi" : "Luyện tập"} ·{" "}
-                          {formatDate(row.date)}
+                          {row.level} ·{" "}
+                          {pick(lang, `${row.count} câu`, `${row.count} вопр.`)}{" "}
+                          ·{" "}
+                          {row.sessionMode === "exam"
+                            ? pick(lang, "Thi", "Экзамен")
+                            : pick(lang, "Luyện tập", "Тренировка")}{" "}
+                          · {formatDate(row.date, lang)}
                         </p>
-                        <strong>{row.score ?? "Chờ đánh giá"}/100</strong>
+                        <strong>
+                          {row.score ??
+                            pick(lang, "Chờ đánh giá", "Ожидает оценки")}
+                          /100
+                        </strong>
                       </div>
                       <button
                         className="secondary"
                         disabled={busy}
                         onClick={() => inspect("attempts", row.id)}
                       >
-                        Xem bài làm
+                        {pick(lang, "Xem bài làm", "Открыть")}
                       </button>
                     </article>
                   ))}
@@ -483,32 +585,56 @@ export function AdminScreen() {
             )}
             {section === "settings" && (
               <section className="panel admin-item">
-                <h2>Trạng thái hệ thống</h2>
+                <h2>
+                  {pick(lang, "Trạng thái hệ thống", "Состояние системы")}
+                </h2>
                 <dl className="admin-system">
                   <dt>MongoDB</dt>
-                  <dd>{data.dbConnected ? "Đã kết nối" : "Chưa kết nối"}</dd>
+                  <dd>
+                    {data.dbConnected
+                      ? pick(lang, "Đã kết nối", "Подключено")
+                      : pick(lang, "Chưa kết nối", "Не подключено")}
+                  </dd>
                   <dt>OpenAI API</dt>
                   <dd>
                     {data.aiConfigured
-                      ? "Đã cấu hình khóa · Chưa kiểm tra credit"
-                      : "Chưa cấu hình"}
+                      ? pick(
+                          lang,
+                          "Đã cấu hình khóa · Chưa kiểm tra credit",
+                          "Ключ задан · Баланс не проверялся",
+                        )
+                      : pick(lang, "Chưa cấu hình", "Не настроено")}
                   </dd>
-                  <dt>Model ra đề</dt>
+                  <dt>{pick(lang, "Model ra đề", "Модель ИИ")}</dt>
                   <dd>{data.model}</dd>
-                  <dt>Phiên đăng nhập</dt>
-                  <dd>{data.sessionHours} giờ</dd>
+                  <dt>{pick(lang, "Phiên đăng nhập", "Срок сеанса")}</dt>
+                  <dd>
+                    {pick(
+                      lang,
+                      `${data.sessionHours} giờ`,
+                      `${data.sessionHours} ч`,
+                    )}
+                  </dd>
                 </dl>
                 <p className="tiny">
-                  Kết nối DB được cấu hình trong appsettings.local.json. AI được
-                  cấu hình trong .env.local. Thay đổi các file này rồi khởi động
-                  lại ứng dụng để áp dụng.
+                  {pick(
+                    lang,
+                    "Kết nối DB được cấu hình trong appsettings.local.json. AI được cấu hình trong .env.local. Thay đổi các file này rồi khởi động lại ứng dụng để áp dụng.",
+                    "Подключение к БД задаётся в appsettings.local.json, настройки ИИ — в .env.local. После изменений перезапустите приложение.",
+                  )}
                 </p>
               </section>
             )}
             {["exams", "questions", "attempts"].includes(section) && (
               <>
                 {!data.rows.length && (
-                  <p className="panel empty">Chưa có dữ liệu phù hợp.</p>
+                  <p className="panel empty">
+                    {pick(
+                      lang,
+                      "Chưa có dữ liệu phù hợp.",
+                      "Подходящих записей нет.",
+                    )}
+                  </p>
                 )}
                 <Pagination
                   page={page}

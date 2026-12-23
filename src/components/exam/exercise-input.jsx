@@ -1,6 +1,8 @@
 "use client";
 
 import { isChoice, isOpen } from "@/lib/shared/exercise-types";
+import { useTrainer } from "@/providers/trainer-provider";
+import { pick } from "@/lib/shared/i18n";
 import { SpeechRecorder } from "./speech-recorder";
 
 export function ExerciseInput({
@@ -12,6 +14,7 @@ export function ExerciseInput({
   onChange,
   onChoose,
 }) {
+  const { lang } = useTrainer();
   if (isChoice(q))
     return (
       <div className="options" role="group" aria-labelledby="question-prompt">
@@ -46,7 +49,11 @@ export function ExerciseInput({
       {q.type === "ordering" && (
         <div className="word-order">
           <p className="tiny">
-            Bấm các từ theo đúng thứ tự hoặc tự sửa câu ở ô bên dưới.
+            {pick(
+              lang,
+              "Bấm các từ theo đúng thứ tự hoặc tự sửa câu ở ô bên dưới.",
+              "Нажимайте на слова в нужном порядке или отредактируйте фразу в поле ниже.",
+            )}
           </p>
           <div className="word-bank">
             {available.map(({ token, i, used }) => (
@@ -68,20 +75,26 @@ export function ExerciseInput({
             disabled={disabled || !answer}
             onClick={() => onChange(used.slice(0, -1).join(" "))}
           >
-            Bỏ từ cuối
+            {pick(lang, "Bỏ từ cuối", "Убрать последнее слово")}
           </button>
         </div>
       )}
       {q.rubric && (
         <div className="rubric">
-          <strong>Tiêu chí làm bài</strong>
+          <strong>
+            {pick(lang, "Tiêu chí làm bài", "Критерии выполнения")}
+          </strong>
           <p>{q.rubric}</p>
         </div>
       )}
       <label className="field-label" htmlFor="answer">
         {q.type === "speaking"
-          ? "Bản chép lời câu trả lời của bạn"
-          : "Câu trả lời của bạn"}
+          ? pick(
+              lang,
+              "Bản chép lời câu trả lời của bạn",
+              "Расшифровка вашего ответа",
+            )
+          : pick(lang, "Câu trả lời của bạn", "Ваш ответ")}
       </label>
       <textarea
         id="answer"
@@ -92,15 +105,22 @@ export function ExerciseInput({
         aria-describedby="question-prompt"
         placeholder={
           q.type === "speaking"
-            ? "Nói, nghe lại và nhập lời nói; hoặc dùng nút chép lời AI…"
-            : "Nhập tiếng Nga tại đây…"
+            ? pick(
+                lang,
+                "Nói, nghe lại và nhập lời nói; hoặc dùng nút chép lời AI…",
+                "Произнесите ответ, прослушайте запись и введите текст или нажмите распознавание ИИ…",
+              )
+            : pick(lang, "Nhập tiếng Nga tại đây…", "Введите ответ по-русски…")
         }
         value={answer}
         onChange={(e) => onChange(e.target.value)}
       />
       <div className="tiny">
-        {answer.trim() ? answer.trim().split(/\s+/).length : 0} từ · tối đa
-        5.000 ký tự
+        {pick(
+          lang,
+          `${answer.trim() ? answer.trim().split(/\s+/).length : 0} từ · tối đa 5.000 ký tự`,
+          `${answer.trim() ? answer.trim().split(/\s+/).length : 0} сл. · макс. 5 000 символов`,
+        )}
       </div>
     </>
   );

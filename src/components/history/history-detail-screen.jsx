@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { useTrainer } from "@/providers/trainer-provider";
 import { ResultScreen } from "@/components/exam/result-screen";
+import { pick } from "@/lib/shared/i18n";
 
 export function HistoryDetailScreen({ id }) {
-  const { api, connected, databaseSettings } = useTrainer();
+  const { api, connected, databaseSettings, lang } = useTrainer();
   const [state, setState] = useState({ record: null, error: "" });
   useEffect(() => {
     if (!connected) return;
@@ -25,9 +26,15 @@ export function HistoryDetailScreen({ id }) {
   if (!connected)
     return (
       <section className="panel empty">
-        <h2>Kết nối MongoDB để xem lại bài</h2>
+        <h2>
+          {pick(
+            lang,
+            "Kết nối MongoDB để xem lại bài",
+            "Подключите MongoDB для просмотра попытки",
+          )}
+        </h2>
         <button className="primary" onClick={databaseSettings}>
-          Kết nối MongoDB
+          {pick(lang, "Kết nối MongoDB", "Подключить MongoDB")}
         </button>
       </section>
     );
@@ -37,6 +44,15 @@ export function HistoryDetailScreen({ id }) {
         {state.error}
       </div>
     );
-  if (!state.record) return <p role="status">Đang tải bài làm đã lưu…</p>;
+  if (!state.record)
+    return (
+      <p role="status">
+        {pick(
+          lang,
+          "Đang tải bài làm đã lưu…",
+          "Загружаем сохранённую попытку…",
+        )}
+      </p>
+    );
   return <ResultScreen record={state.record} />;
 }

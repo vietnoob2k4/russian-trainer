@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTrainer } from "@/providers/trainer-provider";
+import { pick } from "@/lib/shared/i18n";
 
 const encode = (blob) =>
   new Promise((resolve, reject) => {
@@ -23,6 +24,7 @@ export function SpeechRecorder({ index }) {
     api,
     run,
     changeAnswer,
+    lang,
   } = useTrainer();
   const draft = speechDrafts[index];
   const recorder = useRef(null),
@@ -56,7 +58,11 @@ export function SpeechRecorder({ index }) {
   async function record() {
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
       setError(
-        "Trình duyệt chưa hỗ trợ ghi âm. Bạn có thể luyện nói bằng thiết bị khác và nhập bản chép lời bên dưới.",
+        pick(
+          lang,
+          "Trình duyệt chưa hỗ trợ ghi âm. Bạn có thể luyện nói bằng thiết bị khác và nhập bản chép lời bên dưới.",
+          "Браузер не поддерживает запись. Произнесите ответ на другом устройстве и введите текст ниже.",
+        ),
       );
       return;
     }
@@ -91,7 +97,11 @@ export function SpeechRecorder({ index }) {
         const blob = new Blob(chunks, { type: next.mimeType });
         if (blob.size > 900000 || blob.size < 64) {
           setError(
-            "Bản ghi không hợp lệ hoặc vượt 900 KB. Hãy ghi lại ngắn hơn.",
+            pick(
+              lang,
+              "Bản ghi không hợp lệ hoặc vượt 900 KB. Hãy ghi lại ngắn hơn.",
+              "Некорректная запись или размер больше 900 КБ. Попробуйте короче.",
+            ),
           );
           return;
         }
@@ -118,7 +128,11 @@ export function SpeechRecorder({ index }) {
       }, 500);
     } catch {
       setError(
-        "Chưa được cấp quyền micro hoặc không mở được thiết bị. Bạn vẫn có thể nhập bản chép lời bên dưới.",
+        pick(
+          lang,
+          "Chưa được cấp quyền micro hoặc không mở được thiết bị. Bạn vẫn có thể nhập bản chép lời bên dưới.",
+          "Нет доступа к микрофону или не удалось открыть устройство. Можно ввести ответ текстом ниже.",
+        ),
       );
     } finally {
       if (mounted.current) setRequesting(false);
@@ -137,16 +151,24 @@ export function SpeechRecorder({ index }) {
     });
   }
   return (
-    <section className="speaking-panel" aria-label="Luyện nói và ghi âm">
-      <strong>◎ Luyện nói thành tiếng</strong>
+    <section
+      className="speaking-panel"
+      aria-label={pick(lang, "Luyện nói và ghi âm", "Устная речь и запись")}
+    >
+      <strong>
+        {pick(lang, "◎ Luyện nói thành tiếng", "◎ Устная практика")}
+      </strong>
       <p>
-        Ghi tối đa 60 giây mỗi lượt. Khi kết nối DB, bản ghi tự lưu để nghe lại
-        trong lịch sử.
+        {pick(
+          lang,
+          "Ghi tối đa 60 giây mỗi lượt. Khi kết nối DB, bản ghi tự lưu để nghe lại trong lịch sử.",
+          "До 60 секунд на попытку. При подключённой БД запись сохраняется для истории.",
+        )}
       </p>
       <div className="result-actions">
         {recordingActive ? (
           <button className="primary" onClick={() => recorder.current?.stop()}>
-            Dừng ghi · {seconds}s
+            {pick(lang, "Dừng ghi", "Стоп")} · {seconds}s
           </button>
         ) : (
           <button
@@ -155,10 +177,10 @@ export function SpeechRecorder({ index }) {
             onClick={record}
           >
             {requesting
-              ? "Đang mở micro…"
+              ? pick(lang, "Đang mở micro…", "Открываем микрофон…")
               : draft
-                ? "Ghi lại"
-                : "Bắt đầu ghi âm"}
+                ? pick(lang, "Ghi lại", "Записать заново")
+                : pick(lang, "Bắt đầu ghi âm", "Начать запись")}
           </button>
         )}
         {draft && connected && !draft.saved && (
@@ -167,7 +189,7 @@ export function SpeechRecorder({ index }) {
             disabled={busy}
             onClick={() => save(draft)}
           >
-            Lưu bản ghi vào DB
+            {pick(lang, "Lưu bản ghi vào DB", "Сохранить в БД")}
           </button>
         )}
       </div>
@@ -176,8 +198,16 @@ export function SpeechRecorder({ index }) {
           <audio controls src={draft.url} />
           <p className="tiny">
             {draft.saved
-              ? "✓ Bản ghi đã lưu trong MongoDB."
-              : "Bản ghi đang ở thiết bị này; hãy lưu trước khi tải lại trang."}
+              ? pick(
+                  lang,
+                  "✓ Bản ghi đã lưu trong MongoDB.",
+                  "✓ Запись сохранена в MongoDB.",
+                )
+              : pick(
+                  lang,
+                  "Bản ghi đang ở thiết bị này; hãy lưu trước khi tải lại trang.",
+                  "Запись хранится локально; сохраните её до обновления страницы.",
+                )}
           </p>
           {connected && (
             <button
@@ -185,15 +215,17 @@ export function SpeechRecorder({ index }) {
               disabled={busy || recordingActive || !status?.ai}
               onClick={transcribe}
             >
-              Chép lời bằng AI
+              {pick(lang, "Chép lời bằng AI", "Распознать речь с ИИ")}
             </button>
           )}
         </>
       )}
       <p className="tiny">
-        Chỉ nút “Chép lời bằng AI” gửi âm thanh đến OpenAI. Có thể tự nhập hoặc
-        sửa bản chép lời để trả lời câu hỏi. Chấm từ bản chép lời đánh giá nội
-        dung và ngôn ngữ, không đo phát âm.
+        {pick(
+          lang,
+          "Chỉ nút “Chép lời bằng AI” gửi âm thanh đến OpenAI. Có thể tự nhập hoặc sửa bản chép lời để trả lời câu hỏi. Chấm từ bản chép lời đánh giá nội dung và ngôn ngữ, không đo phát âm.",
+          "Только кнопка «Распознать речь с ИИ» отправляет аудио в OpenAI. Текст можно ввести или поправить вручную. Оценка по тексту проверяет смысл и язык, а не произношение.",
+        )}
       </p>
       {error && (
         <div className="error" role="alert">

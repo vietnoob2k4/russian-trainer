@@ -4,11 +4,13 @@ import Link from "next/link";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { useTrainer } from "@/providers/trainer-provider";
 import { ThemeSwitch } from "@/components/layout/theme-switch";
+import { LanguageSwitch } from "@/components/layout/language-switch";
+import { pick } from "@/lib/shared/i18n";
 import { ConnectionForm } from "./connection-form";
 import { AccountForm } from "./account-form";
 
 export function AuthScreen() {
-  const { status, setupSkipped, connected, error, busy } = useTrainer();
+  const { status, setupSkipped, connected, error, busy, lang } = useTrainer();
   const isSetup = status && connected && !status.accountsConfigured;
 
   return (
@@ -21,8 +23,9 @@ export function AuthScreen() {
         </div>
         <div className="auth-topbar-actions">
           <Link className="auth-back-link" href="/">
-            ← Quay lại Blog
+            {pick(lang, "← Quay lại Blog", "← Назад в блог")}
           </Link>
+          <LanguageSwitch compact />
           <ThemeSwitch compact />
         </div>
       </div>
@@ -31,8 +34,16 @@ export function AuthScreen() {
         {!status ? (
           error ? (
             <section className="auth-card auth-card-compact">
-              <div className="eyebrow">KHỞI ĐỘNG HỆ THỐNG</div>
-              <h1>Không kết nối được máy chủ</h1>
+              <div className="eyebrow">
+                {pick(lang, "KHỞI ĐỘNG HỆ THỐNG", "ЗАПУСК СИСТЕМЫ")}
+              </div>
+              <h1>
+                {pick(
+                  lang,
+                  "Không kết nối được máy chủ",
+                  "Нет связи с сервером",
+                )}
+              </h1>
               <div className="error" role="alert">
                 {error}
               </div>
@@ -41,13 +52,19 @@ export function AuthScreen() {
                 disabled={busy}
                 onClick={() => window.location.reload()}
               >
-                Tải lại trang
+                {pick(lang, "Tải lại trang", "Обновить страницу")}
               </button>
             </section>
           ) : (
             <section className="auth-card auth-card-compact auth-loading">
               <span className="auth-spinner" aria-hidden="true" />
-              <p role="status">Đang kiểm tra kết nối hệ thống…</p>
+              <p role="status">
+                {pick(
+                  lang,
+                  "Đang kiểm tra kết nối hệ thống…",
+                  "Проверяем подключение к системе…",
+                )}
+              </p>
             </section>
           )
         ) : !connected && !setupSkipped ? (
@@ -61,7 +78,13 @@ export function AuthScreen() {
         ) : (
           <section className="auth-card auth-card-compact auth-loading">
             <span className="auth-spinner" aria-hidden="true" />
-            <p role="status">Đang chuyển vào không gian học tập…</p>
+            <p role="status">
+              {pick(
+                lang,
+                "Đang chuyển vào không gian học tập…",
+                "Переходим в учебное пространство…",
+              )}
+            </p>
           </section>
         )}
       </main>
@@ -69,7 +92,13 @@ export function AuthScreen() {
       <footer className="auth-footer">
         <div>
           <p lang="ru">С любовью к русскому языку</p>
-          <small>Học tiếng Nga, từng bước một.</small>
+          <small>
+            {pick(
+              lang,
+              "Học tiếng Nga, từng bước một.",
+              "Изучаем русский язык шаг за шагом.",
+            )}
+          </small>
         </div>
       </footer>
     </div>

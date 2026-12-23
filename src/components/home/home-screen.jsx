@@ -1,6 +1,6 @@
 "use client";
 
-import { profiles, exerciseTypes } from "@/lib/shared/exercise-types";
+import { profiles } from "@/lib/shared/exercise-types";
 import { useTrainer } from "@/providers/trainer-provider";
 import { SessionModeControls } from "@/components/ui/session-mode-controls";
 import {
@@ -9,6 +9,14 @@ import {
   levelNames,
   topics,
 } from "@/lib/client/constants";
+import {
+  exerciseTypeLabel,
+  levelDescriptionsRu,
+  levelNamesRu,
+  pick,
+  profileLabel,
+  topicLabel,
+} from "@/lib/shared/i18n";
 
 export function HomeScreen() {
   const {
@@ -21,6 +29,7 @@ export function HomeScreen() {
     error,
     start,
     canCreate,
+    lang,
   } = useTrainer();
   const scoredHistory = history.filter((x) => Number.isFinite(x.score));
   const average = scoredHistory.length
@@ -35,21 +44,46 @@ export function HomeScreen() {
       <div className="title-row">
         <div>
           <h1>
-            Một chút tiếng Nga.
-            <br />
-            Một ngày <em>tiến bộ hơn.</em>
+            {pick(
+              lang,
+              <>
+                Một chút tiếng Nga.
+                <br />
+                Một ngày <em>tiến bộ hơn.</em>
+              </>,
+              <>
+                Немного русского языка.
+                <br />
+                Каждый день <em>увереннее.</em>
+              </>,
+            )}
           </h1>
           <p className="lead">
-            Luyện nghe, nói, đọc, viết với nhiều dạng bài và hiểu rõ từng lỗi
-            sai.
+            {pick(
+              lang,
+              "Luyện nghe, nói, đọc, viết với nhiều dạng bài và hiểu rõ từng lỗi sai.",
+              "Практикуйте аудирование, речь, чтение и письмо с разбором каждой ошибки.",
+            )}
           </p>
         </div>
       </div>
       <div className="stats">
         {[
-          ["▤", history.length, "Bài đã hoàn thành"],
-          ["◎", `${average} / 100`, "Điểm trung bình"],
-          ["✧", new Set(history.map((x) => x.day)).size, "Ngày đã luyện tập"],
+          [
+            "▤",
+            history.length,
+            pick(lang, "Bài đã hoàn thành", "Пройдено тестов"),
+          ],
+          [
+            "◎",
+            `${average} / 100`,
+            pick(lang, "Điểm trung bình", "Средний балл"),
+          ],
+          [
+            "✧",
+            new Set(history.map((x) => x.day)).size,
+            pick(lang, "Ngày đã luyện tập", "Дней с практикой"),
+          ],
         ].map(([icon, value, label]) => (
           <div className="stat" key={label}>
             <span className="stat-icon">{icon}</span>
@@ -65,14 +99,26 @@ export function HomeScreen() {
           <div className="panel-header">
             <span className="panel-index">✎</span>
             <div>
-              <h2>Thiết kế buổi luyện của bạn</h2>
-              <p>30–50 câu để luyện tập và củng cố kiến thức.</p>
+              <h2>
+                {pick(lang, "Thiết kế buổi luyện của bạn", "Настройка занятия")}
+              </h2>
+              <p>
+                {pick(
+                  lang,
+                  "30–50 câu để luyện tập và củng cố kiến thức.",
+                  "30–50 заданий для практики и закрепления материала.",
+                )}
+              </p>
             </div>
           </div>
           <fieldset disabled={busy} className="form-content">
             <SessionModeControls />
             <label className="field-label" htmlFor="profile">
-              Bạn muốn rèn kỹ năng nào?
+              {pick(
+                lang,
+                "Bạn muốn rèn kỹ năng nào?",
+                "Какой навык хотите развивать?",
+              )}
             </label>
             <div className="select-wrap">
               <select
@@ -82,31 +128,39 @@ export function HomeScreen() {
                   updateSettings({ profile: event.target.value })
                 }
               >
-                {Object.entries(profiles).map(([value, item]) => (
+                {Object.keys(profiles).map((value) => (
                   <option value={value} key={value}>
-                    {item.label}
+                    {profileLabel(value, lang)}
                   </option>
                 ))}
               </select>
             </div>
             <p className="tiny">
               {profiles[settings.profile].types
-                .map((type) => exerciseTypes[type].label)
+                .map((type) => exerciseTypeLabel(type, lang))
                 .join(" · ")}
             </p>
             {settings.mode === "sample" &&
               settings.profile !== "mixed" &&
               settings.profile !== "choice" && (
                 <p className="status-note">
-                  Bộ mẫu toàn diện có đủ 30–50 câu. Với đề chuyên kỹ năng, dùng
-                  AI & kho đề để chọn hoặc tạo đề mới.
+                  {pick(
+                    lang,
+                    "Bộ mẫu toàn diện có đủ 30–50 câu. Với đề chuyên kỹ năng, dùng AI & kho đề để chọn hoặc tạo đề mới.",
+                    "В базовом шаблоне 30–50 вопросов. Для профильных навыков откройте «ИИ и база тестов».",
+                  )}
                 </p>
               )}
 
             <span className="field-label">
-              Trình độ của bạn <span>· Theo khung CEFR</span>
+              {pick(lang, "Trình độ của bạn ", "Ваш уровень ")}
+              <span>{pick(lang, "· Theo khung CEFR", "· По шкале CEFR")}</span>
             </span>
-            <div className="level-grid" role="group" aria-label="Trình độ">
+            <div
+              className="level-grid"
+              role="group"
+              aria-label={pick(lang, "Trình độ", "Уровень")}
+            >
               {levels.map((level, i) => (
                 <button
                   key={level}
@@ -115,16 +169,28 @@ export function HomeScreen() {
                   onClick={() => updateSettings({ level })}
                 >
                   <b>{level}</b>
-                  <small>{levelNames[i]}</small>
+                  <small>
+                    {lang === "ru" ? levelNamesRu[i] : levelNames[i]}
+                  </small>
                 </button>
               ))}
             </div>
-            <p className="level-description">{descriptions[settings.level]}</p>
-            <span className="field-label">Ai ra đề cho bạn?</span>
-            <div className="mode-choices" role="group" aria-label="Nguồn ra đề">
+            <p className="level-description">
+              {lang === "ru"
+                ? levelDescriptionsRu[settings.level]
+                : descriptions[settings.level]}
+            </p>
+            <span className="field-label">
+              {pick(lang, "Ai ra đề cho bạn?", "Источник заданий")}
+            </span>
+            <div
+              className="mode-choices"
+              role="group"
+              aria-label={pick(lang, "Nguồn ra đề", "Источник заданий")}
+            >
               {[
-                ["sample", "▤ Bộ bài mẫu"],
-                ["ai", "✧ AI & kho đề"],
+                ["sample", pick(lang, "▤ Bộ bài mẫu", "▤ Базовый набор")],
+                ["ai", pick(lang, "✧ AI & kho đề", "✧ ИИ и база тестов")],
               ].map(([mode, label]) => (
                 <button
                   key={mode}
@@ -144,7 +210,7 @@ export function HomeScreen() {
             <div className="fields-row">
               <div>
                 <label className="field-label" htmlFor="topic">
-                  Chủ đề luyện tập
+                  {pick(lang, "Chủ đề luyện tập", "Тема занятия")}
                 </label>
                 <div className="select-wrap">
                   <select
@@ -154,14 +220,16 @@ export function HomeScreen() {
                     onChange={(e) => updateSettings({ topic: e.target.value })}
                   >
                     {topics.map((topic) => (
-                      <option key={topic}>{topic}</option>
+                      <option key={topic} value={topic}>
+                        {topicLabel(topic, lang)}
+                      </option>
                     ))}
                   </select>
                 </div>
               </div>
               <div>
                 <label className="field-label" htmlFor="count">
-                  Số câu hỏi
+                  {pick(lang, "Số câu hỏi", "Количество заданий")}
                 </label>
                 <div className="select-wrap">
                   <select
@@ -173,7 +241,7 @@ export function HomeScreen() {
                   >
                     {[30, 40, 50].map((count) => (
                       <option key={count} value={count}>
-                        {count} câu
+                        {pick(lang, `${count} câu`, `${count} вопросов`)}
                       </option>
                     ))}
                   </select>
@@ -182,13 +250,25 @@ export function HomeScreen() {
             </div>
             <div className="hint-setting">
               <div>
-                <strong>Cho phép gợi ý</strong>
-                <p>Bấm xem gợi ý khi cần, không hiện ngay đáp án.</p>
+                <strong>
+                  {pick(lang, "Cho phép gợi ý", "Разрешить подсказки")}
+                </strong>
+                <p>
+                  {pick(
+                    lang,
+                    "Bấm xem gợi ý khi cần, không hiện ngay đáp án.",
+                    "Открывайте подсказку при необходимости, ответ не раскрывается сразу.",
+                  )}
+                </p>
               </div>
               <label className="switch">
                 <input
                   type="checkbox"
-                  aria-label="Cho phép gợi ý"
+                  aria-label={pick(
+                    lang,
+                    "Cho phép gợi ý",
+                    "Разрешить подсказки",
+                  )}
                   checked={
                     settings.hints && settings.sessionMode === "practice"
                   }
@@ -200,10 +280,22 @@ export function HomeScreen() {
             </div>
             <div className="status-note">
               {settings.mode === "sample"
-                ? "Bài mẫu được chấm theo đáp án cố định. Chọn AI & kho đề để tái sử dụng đề đã lưu."
+                ? pick(
+                    lang,
+                    "Bài mẫu được chấm theo đáp án cố định. Chọn AI & kho đề để tái sử dụng đề đã lưu.",
+                    "Шаблонный тест проверяется по готовым ответам. Для базы вариантов выберите «ИИ и база тестов».",
+                  )
                 : connected
-                  ? "Đã kết nối MongoDB · Luyện đề đã lưu không gọi AI ra đề."
-                  : "Kết nối MongoDB để lưu và tái sử dụng đề AI."}
+                  ? pick(
+                      lang,
+                      "Đã kết nối MongoDB · Luyện đề đã lưu không gọi AI ra đề.",
+                      "MongoDB подключена · Сохранённые тесты открываются без повторного вызова ИИ.",
+                    )
+                  : pick(
+                      lang,
+                      "Kết nối MongoDB để lưu và tái sử dụng đề AI.",
+                      "Подключите MongoDB, чтобы сохранять и повторно открывать тесты.",
+                    )}
             </div>
             {error && (
               <div className="error" role="alert">
@@ -218,17 +310,21 @@ export function HomeScreen() {
               onClick={() => start()}
             >
               {busy
-                ? "Đang chuẩn bị đề…"
+                ? pick(lang, "Đang chuẩn bị đề…", "Готовим задания…")
                 : settings.mode === "ai"
-                  ? "Luyện đề đã lưu"
-                  : "Bắt đầu luyện tập"}
+                  ? pick(lang, "Luyện đề đã lưu", "Открыть банк тестов")
+                  : pick(lang, "Bắt đầu luyện tập", "Начать тренировку")}
             </button>
             <button
               className="secondary full spaced"
               disabled={busy}
               onClick={() => start({ random: true })}
             >
-              Đề ngẫu nhiên · Không gọi AI ra đề
+              {pick(
+                lang,
+                "Đề ngẫu nhiên · Không gọi AI ra đề",
+                "Случайный вариант · Без вызова ИИ",
+              )}
             </button>
             {settings.mode === "ai" && canCreate && (
               <button
@@ -236,13 +332,21 @@ export function HomeScreen() {
                 disabled={busy || !status?.ai}
                 onClick={() => start({ fresh: true })}
               >
-                Tạo đề mới bằng AI
+                {pick(lang, "Tạo đề mới bằng AI", "Сгенерировать тест с ИИ")}
               </button>
             )}
             <p className="button-note">
               {canCreate
-                ? "Chỉ nút tạo mới dùng AI ra đề và tự lưu đề vào MongoDB."
-                : "Chọn đề có sẵn hoặc đề ngẫu nhiên từ kho chung. Người ra đề sẽ bổ sung đề mới."}
+                ? pick(
+                    lang,
+                    "Chỉ nút tạo mới dùng AI ra đề và tự lưu đề vào MongoDB.",
+                    "Только кнопка генерации вызывает ИИ и сохраняет новый тест в MongoDB.",
+                  )
+                : pick(
+                    lang,
+                    "Chọn đề có sẵn hoặc đề ngẫu nhiên từ kho chung. Người ra đề sẽ bổ sung đề mới.",
+                    "Выберите готовый или случайный тест из общей базы. Новые варианты добавляет составитель.",
+                  )}
             </p>
           </div>
         </section>
@@ -251,17 +355,43 @@ export function HomeScreen() {
             <div className="coach-monogram" aria-hidden="true">
               Я
             </div>
-            <span className="eyebrow">NGƯỜI BẠN ĐỒNG HÀNH</span>
+            <span className="eyebrow">
+              {pick(lang, "NGƯỜI BẠN ĐỒNG HÀNH", "НАСТАВНИК RUSSO")}
+            </span>
             <h2>
-              Hiểu vì sao.
-              <br />
-              Nhớ lâu hơn.
+              {pick(
+                lang,
+                <>
+                  Hiểu vì sao.
+                  <br />
+                  Nhớ lâu hơn.
+                </>,
+                <>
+                  Понимайте причину.
+                  <br />
+                  Запоминайте надолго.
+                </>,
+              )}
             </h2>
-            <p>Mỗi lỗi sai là một cơ hội để hiểu tiếng Nga rõ hơn một chút.</p>
+            <p>
+              {pick(
+                lang,
+                "Mỗi lỗi sai là một cơ hội để hiểu tiếng Nga rõ hơn một chút.",
+                "Каждая ошибка — шаг к более точному пониманию русского языка.",
+              )}
+            </p>
             {[
-              "Giải thích bằng tiếng Việt",
-              "Gợi ý khi bạn cần",
-              "Xem lại từng câu sau khi nộp",
+              pick(
+                lang,
+                "Giải thích bằng tiếng Việt",
+                "Разбор полностью на русском",
+              ),
+              pick(lang, "Gợi ý khi bạn cần", "Подсказки по необходимости"),
+              pick(
+                lang,
+                "Xem lại từng câu sau khi nộp",
+                "Подробный разбор каждого вопроса",
+              ),
             ].map((text) => (
               <div className="coach-check" key={text}>
                 <span>✓</span>
@@ -270,10 +400,13 @@ export function HomeScreen() {
             ))}
           </div>
           <div className="tip-card">
-            <h3>✦ Một mẹo nhỏ</h3>
+            <h3>✦ {pick(lang, "Một mẹo nhỏ", "Полезный совет")}</h3>
             <p>
-              Hãy thử tự trả lời trước khi mở gợi ý. Đọc lý do và thử đặt một
-              câu tương tự.
+              {pick(
+                lang,
+                "Hãy thử tự trả lời trước khi mở gợi ý. Đọc lý do và thử đặt một câu tương tự.",
+                "Сначала попробуйте ответить самостоятельно, а затем проверьте объяснение и составьте похожую фразу.",
+              )}
             </p>
             <a
               className="source-link"
@@ -281,10 +414,14 @@ export function HomeScreen() {
               target="_blank"
               rel="noopener noreferrer"
             >
-              ▤ Thư mục tài liệu của bạn
+              ▤ {pick(lang, "Thư mục tài liệu của bạn", "Папка с материалами")}
             </a>
             <p className="notice">
-              Đây là công cụ luyện tập, không phải bài thi chứng nhận CEFR.
+              {pick(
+                lang,
+                "Đây là công cụ luyện tập, không phải bài thi chứng nhận CEFR.",
+                "Это учебный тренажёр, не официальный сертификационный экзамен ТРКИ/CEFR.",
+              )}
             </p>
           </div>
         </aside>

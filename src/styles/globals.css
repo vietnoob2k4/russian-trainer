@@ -3168,3 +3168,55 @@ footer.blog-footer {
     grid-template-columns: 1fr;
   }
 }
+
+/* System-wide Language Switcher (Việt + Nga / Русский) */
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: white;
+  gap: 2px;
+  white-space: nowrap;
+}
+.lang-switch button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  line-height: 1.2;
+}
+.lang-switch button:hover:not(.active) {
+  color: var(--ink);
+  background: var(--bg);
+}
+.lang-switch button.active {
+  background: var(--red);
+  color: white;
+}
+.lang-switch-compact button {
+  padding: 5px 8px;
+  font-size: 11px;
+}
+.auth-page .lang-switch {
+  background: transparent;
+  border-color: var(--line);
+}
+.auth-page .lang-switch button {
+  color: var(--muted);
+}
+.auth-page .lang-switch button.active {
+  background: var(--red);
+  color: #fffaf1;
+}
+[data-theme="red-gold"] .auth-page .lang-switch button {
+  color: #e9c9ad;
+}
+[data-theme="red-gold"] .auth-page .lang-switch button.active {
+  background: #f3cf7e;
+  color: #5a0c18;
+}

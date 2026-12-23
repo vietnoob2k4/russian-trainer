@@ -342,3 +342,135 @@ test("explicit AI creation follows the exercise plan, persists media and reuses 
     globalThis.fetch = original;
   }
 });
+
+test("Russian-only mode (lang: 'ru') switches AI generation/grading prompts, feedback labels, and grade cache keys", async () => {
+  const fake = fakeDatabase(),
+    store = createExamStore(fake.db);
+  await store.initialize();
+  const env = {
+    EXAM_SECRET: "secret",
+    EXAM_STORE: store,
+    OPENAI_API_KEY: "mock-key",
+  };
+  const seenPrompts = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    seenPrompts.push(payload.instructions);
+    if (payload.instructions.includes("Составь задания")) {
+      const input = JSON.parse(payload.input);
+      const questions = input.requestedTypes.map((type, index) => {
+        const q = { ...skillsBank("A1").find((item) => item.type === type) };
+        delete q.evaluation;
+        delete q.id;
+        q.prompt += ` · RU-${input.batch}-${index}`;
+        return q;
+      });
+      return Response.json({
+        status: "completed",
+        output: [
+          {
+            content: [
+              {
+                type: "output_text",
+                text: JSON.stringify({
+                  title: "Тест ИИ на русском",
+                  questions,
+                }),
+              },
+            ],
+          },
+        ],
+      });
+    }
+    const gradedInput = JSON.parse(payload.input);
+    const items = gradedInput.questions.map((item) => ({
+      id: item.id,
+      score: 90,
+      correction: "Мой исправленный ответ.",
+      feedback: "Хорошая структура, уточните предлог.",
+    }));
+    return Response.json({
+      status: "completed",
+      output: [
+        {
+          content: [
+            {
+              type: "output_text",
+              text: JSON.stringify({ items, summary: "Проверка завершена." }),
+            },
+          ],
+        },
+      ],
+    });
+  };
+  try {
+    const examRes = await call(
+      "/api/exam",
+      { ...config, mode: "ai", fresh: true, lang: "ru" },
+      env,
+    );
+    assert.equal(examRes.status, 200);
+    const exam = await examRes.json();
+    assert.ok(seenPrompts.some((p) => p.includes("Составь задания")));
+
+    const openIndex = exam.questions.findIndex((q) => q.type === "writing");
+    assert.ok(openIndex >= 0);
+
+    const checkRu = await call(
+      "/api/check",
+      {
+        token: exam.token,
+        questionId: openIndex,
+        answer: "Я изучаю русский язык.",
+        useAI: true,
+        lang: "ru",
+      },
+      env,
+    );
+    assert.equal(checkRu.status, 200);
+    const checkedRu = await checkRu.json();
+    assert.equal(checkedRu.feedback, "Хорошая структура, уточните предлог.");
+    assert.ok(
+      seenPrompts.some((p) => p.includes("полностью на русском языке")),
+    );
+
+    const checkVi = await call(
+      "/api/check",
+      {
+        token: exam.token,
+        questionId: openIndex,
+        answer: "Я изучаю русский язык.",
+        useAI: true,
+        lang: "vi-ru",
+      },
+      env,
+    );
+    assert.equal(checkVi.status, 200);
+    assert.ok(seenPrompts.some((p) => p.includes("bằng tiếng Việt")));
+    assert.equal(fake.rows.grades.length, 2);
+    assert.notEqual(fake.rows.grades[0]._id, fake.rows.grades[1]._id);
+
+    const closedIndex = exam.questions.findIndex((q) => isChoice(q));
+    assert.ok(closedIndex >= 0);
+    const gradeRes = await call(
+      "/api/grade",
+      {
+        token: exam.token,
+        answers: exam.questions.map((_q, i) =>
+          i === openIndex ? "Я изучаю русский язык." : "",
+        ),
+        useAI: false,
+        lang: "ru",
+      },
+      env,
+    );
+    assert.equal(gradeRes.status, 200);
+    const graded = await gradeRes.json();
+    assert.equal(graded.gradedBy, "ИИ + автопроверка тестов");
+    assert.match(graded.summary, /Использован сохранённый результат проверки/);
+    assert.equal(graded.cachedGrades, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

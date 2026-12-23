@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useTrainer } from "@/providers/trainer-provider";
+import { pick } from "@/lib/shared/i18n";
 
 const skillPills = [
   [
     "Đọc hiểu",
+    "Чтение",
     <svg
       key="read"
       viewBox="0 0 24 24"
@@ -19,6 +21,7 @@ const skillPills = [
   ],
   [
     "Nghe hiểu",
+    "Аудирование",
     <svg
       key="listen"
       viewBox="0 0 24 24"
@@ -31,6 +34,7 @@ const skillPills = [
   ],
   [
     "Luyện nói",
+    "Говорение",
     <svg
       key="speak"
       viewBox="0 0 24 24"
@@ -44,6 +48,7 @@ const skillPills = [
   ],
   [
     "Viết câu",
+    "Письмо",
     <svg
       key="write"
       viewBox="0 0 24 24"
@@ -57,9 +62,9 @@ const skillPills = [
 ];
 
 const recoveryModes = [
-  ["request", "Gửi yêu cầu"],
-  ["reset-with-code", "Mã khôi phục"],
-  ["reset-with-master", "Khóa hệ thống"],
+  ["request", "Gửi yêu cầu", "Заявка"],
+  ["reset-with-code", "Mã khôi phục", "Код сброса"],
+  ["reset-with-master", "Khóa hệ thống", "Мастер-ключ"],
 ];
 
 function PasswordInput({
@@ -73,6 +78,7 @@ function PasswordInput({
   onBlur,
   placeholder,
 }) {
+  const { lang } = useTrainer();
   const [visible, setVisible] = useState(false);
   return (
     <div className="auth-password-wrap">
@@ -92,7 +98,11 @@ function PasswordInput({
       <button
         type="button"
         className="auth-eye-btn"
-        aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+        aria-label={
+          visible
+            ? pick(lang, "Ẩn mật khẩu", "Скрыть пароль")
+            : pick(lang, "Hiện mật khẩu", "Показать пароль")
+        }
         aria-pressed={visible}
         onClick={() => setVisible((v) => !v)}
       >
@@ -128,7 +138,7 @@ function PasswordInput({
 }
 
 function ForgotPasswordForm({ onBack }) {
-  const { api, run, busy, error, setError } = useTrainer();
+  const { api, run, busy, error, setError, lang } = useTrainer();
   const [mode, setMode] = useState("request");
   const [username, setUsername] = useState("");
   const [note, setNote] = useState("");
@@ -149,7 +159,13 @@ function ForgotPasswordForm({ onBack }) {
     setDoneMessage("");
     if (mode !== "request" && password !== confirm) {
       const input = e.currentTarget.elements.namedItem("forgot-confirm");
-      input?.setCustomValidity("Mật khẩu nhập lại chưa khớp.");
+      input?.setCustomValidity(
+        pick(
+          lang,
+          "Mật khẩu nhập lại chưa khớp.",
+          "Повторный пароль не совпадает.",
+        ),
+      );
       input?.reportValidity();
       input?.setCustomValidity("");
       return;
@@ -162,7 +178,11 @@ function ForgotPasswordForm({ onBack }) {
           note,
         });
         setDoneMessage(
-          "Nếu tài khoản tồn tại và đang hoạt động, yêu cầu đặt lại mật khẩu đã được gửi tới quản trị viên.",
+          pick(
+            lang,
+            "Nếu tài khoản tồn tại và đang hoạt động, yêu cầu đặt lại mật khẩu đã được gửi tới quản trị viên.",
+            "Если аккаунт существует и активен, запрос на сброс пароля отправлен администратору.",
+          ),
         );
         setNote("");
         return;
@@ -174,7 +194,11 @@ function ForgotPasswordForm({ onBack }) {
         password,
       });
       setDoneMessage(
-        "Đã đặt lại mật khẩu thành công. Bạn có thể quay lại đăng nhập bằng mật khẩu mới.",
+        pick(
+          lang,
+          "Đã đặt lại mật khẩu thành công. Bạn có thể quay lại đăng nhập bằng mật khẩu mới.",
+          "Пароль успешно обновлён. Можете вернуться ко входу с новым паролем.",
+        ),
       );
       setRecoveryCode("");
       setMasterKey("");
@@ -194,22 +218,29 @@ function ForgotPasswordForm({ onBack }) {
             onBack();
           }}
         >
-          ← Quay lại đăng nhập
+          {pick(lang, "← Quay lại đăng nhập", "← Назад ко входу")}
         </button>
-        <div className="eyebrow">KHÔI PHỤC TÀI KHOẢN</div>
-        <h1 id="login-heading">Quên mật khẩu</h1>
+        <div className="eyebrow">
+          {pick(lang, "KHÔI PHỤC TÀI KHOẢN", "ВОССТАНОВЛЕНИЕ ДОСТУПА")}
+        </div>
+        <h1 id="login-heading">
+          {pick(lang, "Quên mật khẩu", "Забыли пароль?")}
+        </h1>
         <p>
-          Chọn cách gửi yêu cầu tới quản trị viên, dùng mã khôi phục 1 lần hoặc
-          khóa hệ thống.
+          {pick(
+            lang,
+            "Chọn cách gửi yêu cầu tới quản trị viên, dùng mã khôi phục 1 lần hoặc khóa hệ thống.",
+            "Отправьте заявку администратору, используйте одноразовый код или мастер-ключ системы.",
+          )}
         </p>
       </div>
 
       <div
         className="auth-recovery-tabs"
         role="tablist"
-        aria-label="Cách khôi phục"
+        aria-label={pick(lang, "Cách khôi phục", "Способ восстановления")}
       >
-        {recoveryModes.map(([key, label]) => (
+        {recoveryModes.map(([key, viLabel, ruLabel]) => (
           <button
             key={key}
             type="button"
@@ -218,7 +249,7 @@ function ForgotPasswordForm({ onBack }) {
             className={mode === key ? "primary" : "secondary"}
             onClick={() => switchMode(key)}
           >
-            {label}
+            {pick(lang, viLabel, ruLabel)}
           </button>
         ))}
       </div>
@@ -226,13 +257,17 @@ function ForgotPasswordForm({ onBack }) {
       <form className="auth-login-form" onSubmit={handleSubmit}>
         <fieldset className="account-fields" disabled={busy}>
           <label className="field-label" htmlFor="forgot-username">
-            Tên đăng nhập
+            {pick(lang, "Tên đăng nhập", "Логин")}
           </label>
           <input
             id="forgot-username"
             name="forgot-username"
             autoComplete="username"
-            placeholder="Nhập tên đăng nhập cần khôi phục"
+            placeholder={pick(
+              lang,
+              "Nhập tên đăng nhập cần khôi phục",
+              "Введите логин для восстановления",
+            )}
             required
             minLength={3}
             maxLength={40}
@@ -244,13 +279,21 @@ function ForgotPasswordForm({ onBack }) {
           {mode === "request" && (
             <>
               <label className="field-label" htmlFor="forgot-note">
-                Ghi chú cho quản trị viên (không bắt buộc)
+                {pick(
+                  lang,
+                  "Ghi chú cho quản trị viên (không bắt buộc)",
+                  "Комментарий администратору (необязательно)",
+                )}
               </label>
               <input
                 id="forgot-note"
                 name="forgot-note"
                 maxLength={160}
-                placeholder="vd: Mình quên mật khẩu tài khoản học"
+                placeholder={pick(
+                  lang,
+                  "vd: Mình quên mật khẩu tài khoản học",
+                  "Напр.: забыл пароль от учебного аккаунта",
+                )}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
@@ -260,13 +303,17 @@ function ForgotPasswordForm({ onBack }) {
           {mode === "reset-with-code" && (
             <>
               <label className="field-label" htmlFor="forgot-code">
-                Mã khôi phục
+                {pick(lang, "Mã khôi phục", "Код восстановления")}
               </label>
               <input
                 id="forgot-code"
                 name="forgot-code"
                 autoComplete="off"
-                placeholder="vd: RUSSO-XXXX-XXXX-XXXX"
+                placeholder={pick(
+                  lang,
+                  "vd: RUSSO-XXXX-XXXX-XXXX",
+                  "Напр.: RUSSO-XXXX-XXXX-XXXX",
+                )}
                 required
                 maxLength={64}
                 value={recoveryCode}
@@ -278,13 +325,21 @@ function ForgotPasswordForm({ onBack }) {
           {mode === "reset-with-master" && (
             <>
               <label className="field-label" htmlFor="forgot-master">
-                Mật khẩu kết nối MongoDB / Khóa khôi phục
+                {pick(
+                  lang,
+                  "Mật khẩu kết nối MongoDB / Khóa khôi phục",
+                  "Пароль MongoDB / Ключ восстановления",
+                )}
               </label>
               <PasswordInput
                 id="forgot-master"
                 name="forgot-master"
                 autoComplete="off"
-                placeholder="Nhập mật khẩu DB trong appsettings.local.json"
+                placeholder={pick(
+                  lang,
+                  "Nhập mật khẩu DB trong appsettings.local.json",
+                  "Введите пароль БД из appsettings.local.json",
+                )}
                 minLength={1}
                 maxLength={1024}
                 value={masterKey}
@@ -296,26 +351,34 @@ function ForgotPasswordForm({ onBack }) {
           {mode !== "request" && (
             <>
               <label className="field-label" htmlFor="forgot-password">
-                Mật khẩu mới
+                {pick(lang, "Mật khẩu mới", "Новый пароль")}
               </label>
               <PasswordInput
                 id="forgot-password"
                 name="forgot-password"
                 autoComplete="new-password"
-                placeholder="Ít nhất 8 ký tự"
+                placeholder={pick(
+                  lang,
+                  "Ít nhất 8 ký tự",
+                  "Минимум 8 символов",
+                )}
                 minLength={8}
                 maxLength={128}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
               <label className="field-label" htmlFor="forgot-confirm">
-                Nhập lại mật khẩu mới
+                {pick(lang, "Nhập lại mật khẩu mới", "Повторите новый пароль")}
               </label>
               <PasswordInput
                 id="forgot-confirm"
                 name="forgot-confirm"
                 autoComplete="new-password"
-                placeholder="Nhập lại mật khẩu mới"
+                placeholder={pick(
+                  lang,
+                  "Nhập lại mật khẩu mới",
+                  "Повторите новый пароль",
+                )}
                 minLength={8}
                 maxLength={128}
                 value={confirm}
@@ -327,7 +390,11 @@ function ForgotPasswordForm({ onBack }) {
                   e.target.setCustomValidity(
                     e.target.value === password
                       ? ""
-                      : "Mật khẩu nhập lại chưa khớp.",
+                      : pick(
+                          lang,
+                          "Mật khẩu nhập lại chưa khớp.",
+                          "Повторный пароль не совпадает.",
+                        ),
                   )
                 }
               />
@@ -348,10 +415,10 @@ function ForgotPasswordForm({ onBack }) {
 
         <button className="primary full auth-submit-btn" disabled={busy}>
           {busy
-            ? "Đang xử lý…"
+            ? pick(lang, "Đang xử lý…", "Обработка…")
             : mode === "request"
-              ? "Gửi yêu cầu đặt lại mật khẩu"
-              : "Đặt lại mật khẩu mới"}
+              ? pick(lang, "Gửi yêu cầu đặt lại mật khẩu", "Отправить заявку")
+              : pick(lang, "Đặt lại mật khẩu mới", "Сохранить новый пароль")}
         </button>
       </form>
     </div>
@@ -359,7 +426,7 @@ function ForgotPasswordForm({ onBack }) {
 }
 
 export function AccountForm() {
-  const { status, authenticate, busy, error, setError } = useTrainer();
+  const { status, authenticate, busy, error, setError, lang } = useTrainer();
   const setup = !status.accountsConfigured;
   const [fields, setFields] = useState({});
   const [forgot, setForgot] = useState(false);
@@ -370,13 +437,17 @@ export function AccountForm() {
         {label && <legend>{label}</legend>}
         {hint && <p className="auth-fieldset-hint">{hint}</p>}
         <label className="field-label" htmlFor={`${prefix}-username`}>
-          Tên đăng nhập
+          {pick(lang, "Tên đăng nhập", "Логин")}
         </label>
         <input
           id={`${prefix}-username`}
           name={`${prefix}-username`}
           autoComplete={setup ? "off" : "username"}
-          placeholder={setup ? "vd: teacher_ru" : "Nhập tên đăng nhập"}
+          placeholder={
+            setup
+              ? pick(lang, "vd: teacher_ru", "Напр.: teacher_ru")
+              : pick(lang, "Nhập tên đăng nhập", "Введите логин")
+          }
           required
           minLength={3}
           maxLength={40}
@@ -388,7 +459,7 @@ export function AccountForm() {
         />
         <div className="auth-label-row">
           <label className="field-label" htmlFor={`${prefix}-password`}>
-            Mật khẩu
+            {pick(lang, "Mật khẩu", "Пароль")}
           </label>
           {!setup && (
             <button
@@ -399,7 +470,7 @@ export function AccountForm() {
                 setForgot(true);
               }}
             >
-              Quên mật khẩu?
+              {pick(lang, "Quên mật khẩu?", "Забыли пароль?")}
             </button>
           )}
         </div>
@@ -407,7 +478,11 @@ export function AccountForm() {
           id={`${prefix}-password`}
           name={`${prefix}-password`}
           autoComplete={setup ? "new-password" : "current-password"}
-          placeholder={setup ? "Ít nhất 8 ký tự" : "Nhập mật khẩu"}
+          placeholder={
+            setup
+              ? pick(lang, "Ít nhất 8 ký tự", "Минимум 8 символов")
+              : pick(lang, "Nhập mật khẩu", "Введите пароль")
+          }
           minLength={setup ? 8 : 1}
           maxLength={128}
           value={fields[`${prefix}Password`] || ""}
@@ -418,13 +493,13 @@ export function AccountForm() {
         {setup && (
           <>
             <label className="field-label" htmlFor={`${prefix}-confirm`}>
-              Nhập lại mật khẩu
+              {pick(lang, "Nhập lại mật khẩu", "Повторите пароль")}
             </label>
             <PasswordInput
               id={`${prefix}-confirm`}
               name={`${prefix}-confirm`}
               autoComplete="new-password"
-              placeholder="Nhập lại mật khẩu"
+              placeholder={pick(lang, "Nhập lại mật khẩu", "Повторите пароль")}
               minLength={8}
               maxLength={128}
               value={fields[`${prefix}Confirm`] || ""}
@@ -436,7 +511,11 @@ export function AccountForm() {
                 e.target.setCustomValidity(
                   e.target.value === fields[`${prefix}Password`]
                     ? ""
-                    : "Mật khẩu nhập lại chưa khớp.",
+                    : pick(
+                        lang,
+                        "Mật khẩu nhập lại chưa khớp.",
+                        "Повторный пароль не совпадает.",
+                      ),
                 )
               }
             />
@@ -454,7 +533,13 @@ export function AccountForm() {
           const input = e.currentTarget.elements.namedItem(
             `${prefix}-password`,
           );
-          input.setCustomValidity("Mật khẩu nhập lại chưa khớp.");
+          input.setCustomValidity(
+            pick(
+              lang,
+              "Mật khẩu nhập lại chưa khớp.",
+              "Повторный пароль не совпадает.",
+            ),
+          );
           input.reportValidity();
           input.setCustomValidity("");
           return;
@@ -484,29 +569,51 @@ export function AccountForm() {
     return (
       <section className="auth-card auth-setup-card">
         <div className="auth-setup-head">
-          <div className="eyebrow">KHỞI TẠO KHÔNG GIAN RUSSO</div>
-          <h1>Thiết lập hai tài khoản ban đầu</h1>
+          <div className="eyebrow">
+            {pick(lang, "KHỞI TẠO KHÔNG GIAN RUSSO", "НАСТРОЙКА RUSSO")}
+          </div>
+          <h1>
+            {pick(
+              lang,
+              "Thiết lập hai tài khoản ban đầu",
+              "Создание начальных аккаунтов",
+            )}
+          </h1>
           <p>
-            Tạo tài khoản ra đề (quản lý kho chung) và tài khoản làm bài (luyện
-            tập, lưu lịch sử riêng). Chỉ cần thiết lập một lần.
+            {pick(
+              lang,
+              "Tạo tài khoản ra đề (quản lý kho chung) và tài khoản làm bài (luyện tập, lưu lịch sử riêng). Chỉ cần thiết lập một lần.",
+              "Создайте аккаунт составителя (управление базой тестов) и аккаунт ученика (практика и личная история). Настройка выполняется один раз.",
+            )}
           </p>
         </div>
         <form onSubmit={handleSubmit}>
           <div className="account-grid">
             {credentials(
               "teacher",
-              "✎ Tài khoản ra đề",
-              "Tạo đề AI, thêm bộ đề mẫu và quản trị hệ thống.",
+              pick(lang, "✎ Tài khoản ra đề", "✎ Составитель тестов"),
+              pick(
+                lang,
+                "Tạo đề AI, thêm bộ đề mẫu và quản trị hệ thống.",
+                "Генерация тестов ИИ, шаблоны и администрирование.",
+              ),
             )}
             {credentials(
               "student",
-              "▤ Tài khoản làm bài",
-              "Làm đề đã lưu, thi thử và theo dõi tiến độ riêng.",
+              pick(lang, "▤ Tài khoản làm bài", "▤ Ученик"),
+              pick(
+                lang,
+                "Làm đề đã lưu, thi thử và theo dõi tiến độ riêng.",
+                "Прохождение тестов, экзамен и личная статистика.",
+              ),
             )}
           </div>
           <p className="tiny auth-setup-note">
-            Tên đăng nhập gồm 3–40 ký tự a–z, số, _, . hoặc -. Mật khẩu tối
-            thiểu 8 ký tự.
+            {pick(
+              lang,
+              "Tên đăng nhập gồm 3–40 ký tự a–z, số, _, . hoặc -. Mật khẩu tối thiểu 8 ký tự.",
+              "Логин: 3–40 латинских букв, цифр, _, . или -. Пароль: не менее 8 символов.",
+            )}
           </p>
           {error && (
             <div className="error" role="alert">
@@ -515,8 +622,12 @@ export function AccountForm() {
           )}
           <button className="primary full spaced" disabled={busy}>
             {busy
-              ? "Đang khởi tạo tài khoản…"
-              : "Lưu hai tài khoản & đăng nhập người ra đề"}
+              ? pick(lang, "Đang khởi tạo tài khoản…", "Создаём аккаунты…")
+              : pick(
+                  lang,
+                  "Lưu hai tài khoản & đăng nhập người ra đề",
+                  "Сохранить и войти как составитель",
+                )}
           </button>
         </form>
       </section>
@@ -528,40 +639,77 @@ export function AccountForm() {
       <div className="auth-showcase">
         <div className="auth-showcase-copy">
           <h2 className="auth-default">
-            Học chậm cũng được,
-            <br />
-            <em>miễn là mỗi ngày.</em>
+            {pick(
+              lang,
+              <>
+                Học chậm cũng được,
+                <br />
+                <em>miễn là mỗi ngày.</em>
+              </>,
+              <>
+                Можно не спешить,
+                <br />
+                <em>главное — каждый день.</em>
+              </>,
+            )}
           </h2>
           <h2 className="auth-social">
-            Học tập hôm nay,
-            <br />
-            <em>vững bước ngày mai.</em>
+            {pick(
+              lang,
+              <>
+                Học tập hôm nay,
+                <br />
+                <em>vững bước ngày mai.</em>
+              </>,
+              <>
+                Учёба сегодня —
+                <br />
+                <em>уверенность завтра.</em>
+              </>,
+            )}
           </h2>
-          <p>Một chút tiếng Nga mỗi ngày cùng với những bài tập nhẹ nhàng.</p>
+          <p>
+            {pick(
+              lang,
+              "Một chút tiếng Nga mỗi ngày cùng với những bài tập nhẹ nhàng.",
+              "Немного русского языка каждый день с понятными упражнениями.",
+            )}
+          </p>
         </div>
 
         <div className="auth-art">
           <img
             className="auth-illustration auth-default"
             src="/images/login-study-cutout.webp"
-            alt="Minh họa học tiếng Nga Russo"
+            alt={pick(
+              lang,
+              "Minh họa học tiếng Nga Russo",
+              "Иллюстрация учебного пространства Russo",
+            )}
             width={1536}
             height={1024}
           />
           <img
             className="auth-illustration auth-social"
             src="/images/login-poster-cutout.png"
-            alt="Tranh cổ động hai người học tiếng Nga với sách và biểu tượng Moscow"
+            alt={pick(
+              lang,
+              "Tranh cổ động hai người học tiếng Nga với sách và biểu tượng Moscow",
+              "Плакат с двумя учениками, книгами и видами Москвы",
+            )}
             width={1536}
             height={1024}
           />
         </div>
 
-        <ul className="auth-skills" aria-label="4 kỹ năng luyện tập">
-          {skillPills.map(([label, icon]) => (
-            <li key={label}>
+        <ul
+          className="auth-skills"
+          aria-label={pick(lang, "4 kỹ năng luyện tập", "4 навыка практики")}
+        >
+          {skillPills.map(([viLabel, ruLabel, icon]) => (
+            <li key={viLabel}>
               {icon}
-              <span>{label}</span>
+              <span>{pick(lang, viLabel, ruLabel)}</span>
             </li>
           ))}
         </ul>
@@ -572,10 +720,18 @@ export function AccountForm() {
       ) : (
         <div className="auth-form-pane">
           <div className="auth-form-head">
-            <div className="eyebrow">CỔNG ĐĂNG NHẬP</div>
-            <h1 id="login-heading">Chào mừng trở lại</h1>
+            <div className="eyebrow">
+              {pick(lang, "CỔNG ĐĂNG NHẬP", "ВХОД В СИСТЕМУ")}
+            </div>
+            <h1 id="login-heading">
+              {pick(lang, "Chào mừng trở lại", "С возвращением")}
+            </h1>
             <p>
-              Đăng nhập để tiếp tục luyện tiếng Nga hoặc quản lý kho đề của bạn.
+              {pick(
+                lang,
+                "Đăng nhập để tiếp tục luyện tiếng Nga hoặc quản lý kho đề của bạn.",
+                "Войдите, чтобы продолжить практику или управлять базой заданий.",
+              )}
             </p>
           </div>
 
@@ -587,13 +743,24 @@ export function AccountForm() {
               </div>
             )}
             <button className="primary full auth-submit-btn" disabled={busy}>
-              {busy ? "Đang đăng nhập…" : "Đăng nhập vào không gian học"}
+              {busy
+                ? pick(lang, "Đang đăng nhập…", "Входим…")
+                : pick(lang, "Đăng nhập vào không gian học", "Войти на портал")}
             </button>
           </form>
 
           <p className="tiny auth-form-note">
-            Phiên làm việc được bảo mật trong 12 giờ. Cần hỗ trợ tài khoản? Dùng
-            mục <strong>Quên mật khẩu?</strong> ở trên.
+            {pick(
+              lang,
+              <>
+                Phiên làm việc được bảo mật trong 12 giờ. Cần hỗ trợ tài khoản?
+                Dùng mục <strong>Quên mật khẩu?</strong> ở trên.
+              </>,
+              <>
+                Сеанс защищён на 12 часов. Нужна помощь с доступом? Нажмите{" "}
+                <strong>Забыли пароль?</strong> выше.
+              </>,
+            )}
           </p>
         </div>
       )}
