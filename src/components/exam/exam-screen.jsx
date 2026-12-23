@@ -46,8 +46,8 @@ export function ExamScreen() {
         <p>
           {pick(
             lang,
-            "Bài chưa nộp chỉ được giữ trong phiên trang hiện tại.",
-            "Неотправленные ответы сохраняются только в текущей вкладке.",
+            "Bài chưa nộp được lưu nháp theo tài khoản khi có kết nối MongoDB và tự khôi phục trong vài giờ sau đó.",
+            "Неотправленный тест сохраняется как черновик аккаунта при подключённой MongoDB и восстанавливается в течение нескольких часов.",
           )}
         </p>
         <button

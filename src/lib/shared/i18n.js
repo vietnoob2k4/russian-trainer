@@ -1,3 +1,5 @@
+import { exerciseTypes, profiles, skillLabels } from "./exercise-types.js";
+
 export const LANG_STORAGE_KEY = "russo.lang";
 export const DEFAULT_LANG = "vi-ru";
 
@@ -74,19 +76,23 @@ export const levelDescriptionsRu = {
   C2: "В совершенстве · Анализ нюансов, подтекста и стилистики языка.",
 };
 
+// Vietnamese labels live next to the type definitions in exercise-types.js;
+// `fallback` is only used for keys neither language knows.
 export function exerciseTypeLabel(type, lang, fallback = "") {
-  if (lang === "ru") return exerciseTypeLabelsRu[type] || fallback || type;
-  return fallback || type;
+  const label =
+    lang === "ru" ? exerciseTypeLabelsRu[type] : exerciseTypes[type]?.label;
+  return label || fallback || type;
 }
 
 export function profileLabel(profile, lang, fallback = "") {
-  if (lang === "ru") return profileLabelsRu[profile] || fallback || profile;
-  return fallback || profile;
+  const label =
+    lang === "ru" ? profileLabelsRu[profile] : profiles[profile]?.label;
+  return label || fallback || profile;
 }
 
 export function skillLabel(skill, lang, fallback = "") {
-  if (lang === "ru") return skillLabelsRu[skill] || fallback || skill;
-  return fallback || skill;
+  const label = lang === "ru" ? skillLabelsRu[skill] : skillLabels[skill];
+  return label || fallback || skill;
 }
 
 export function topicLabel(topic, lang) {

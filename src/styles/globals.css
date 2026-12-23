@@ -4113,6 +4113,23 @@ footer.blog-footer {
   gap: 22px;
   min-width: 0;
 }
+.dash-side-col {
+  position: sticky;
+  top: 24px;
+  z-index: 15;
+}
+.dash-cal-card {
+  padding: 18px 16px;
+  --blog-bg: var(--bg);
+  --blog-surface: var(--card);
+  --blog-surface-soft: var(--bg);
+  --blog-ink: var(--ink);
+  --blog-muted: var(--muted);
+  --blog-line: var(--line);
+  --blog-red: var(--accent);
+  --blog-red-dark: var(--accent);
+  --blog-soft-red: var(--accent-soft);
+}
 .dash-card {
   padding: 22px 24px;
 }
@@ -4609,6 +4626,9 @@ footer.blog-footer {
   .dash-hero,
   .dash-grid {
     grid-template-columns: 1fr;
+  }
+  .dash-side-col {
+    position: static;
   }
   .dash-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));

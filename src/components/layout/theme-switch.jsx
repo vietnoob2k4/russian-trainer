@@ -1,86 +1,28 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-
-const storageKey = "russo.theme";
-const themeEventName = "russo-theme-change";
+import { applyRussoTheme, useRussoTheme } from "@/lib/client/theme";
+import { pick } from "@/lib/shared/i18n";
+import { useTrainer } from "@/providers/trainer-provider";
 
 const THEME_OPTIONS = [
   {
     id: "default",
     label: "Thường",
+    labelRu: "Обычная",
     description: "Sáng ấm",
+    descriptionRu: "тёплая светлая",
     symbol: null,
   },
   {
     id: "red-gold",
     label: "XHCN",
+    labelRu: "СССР",
     description: "Liên Xô 70s",
+    descriptionRu: "советские 70-е",
     symbol: "☭",
   },
 ];
-
-function normalizeTheme(value) {
-  return value === "red-gold" ? "red-gold" : "default";
-}
-
-function readStoredTheme() {
-  try {
-    return normalizeTheme(localStorage.getItem(storageKey));
-  } catch {
-    return "default";
-  }
-}
-
-export function applyRussoTheme(nextTheme) {
-  const normalized = normalizeTheme(nextTheme);
-  if (typeof document !== "undefined") {
-    document.documentElement.dataset.theme = normalized;
-  }
-  try {
-    localStorage.setItem(storageKey, normalized);
-  } catch {
-    /* Optional preference storage. */
-  }
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(
-      new CustomEvent(themeEventName, { detail: normalized }),
-    );
-  }
-}
-
-/**
- * Subscribes to the active Russo theme (`"default"` or `"red-gold"`).
- * Initializes to `"default"` on SSR and syncs from localStorage on mount.
- */
-export function useRussoTheme() {
-  const [theme, setTheme] = useState("default");
-
-  useEffect(() => {
-    const sync = () => {
-      const stored = readStoredTheme();
-      document.documentElement.dataset.theme = stored;
-      setTheme(stored);
-    };
-    sync();
-
-    const onStorage = (event) => {
-      if (event.key === storageKey || event.key === null) sync();
-    };
-    const onThemeEvent = (event) => {
-      setTheme(normalizeTheme(event.detail));
-    };
-
-    window.addEventListener("storage", onStorage);
-    window.addEventListener(themeEventName, onThemeEvent);
-    return () => {
-      window.removeEventListener("storage", onStorage);
-      window.removeEventListener(themeEventName, onThemeEvent);
-    };
-  }, []);
-
-  return theme;
-}
 
 /**
  * Theme selector dropdown switching between Normal (`Thường`) and 1970s Soviet (`XHCN`) themes.
@@ -108,6 +50,8 @@ export function ThemeSwitch({ compact = false }) {
     };
   }, [open]);
 
+  const lang = useTrainer()?.lang;
+  const labelOf = (opt) => pick(lang, opt.label, opt.labelRu);
   const current =
     THEME_OPTIONS.find((opt) => opt.id === theme) || THEME_OPTIONS[0];
 
@@ -121,7 +65,11 @@ export function ThemeSwitch({ compact = false }) {
         className="theme-dropdown-trigger"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`Chọn chủ đề giao diện (đang chọn: ${current.label})`}
+        aria-label={pick(
+          lang,
+          `Chọn chủ đề giao diện (đang chọn: ${current.label})`,
+          `Выбрать тему оформления (сейчас: ${current.labelRu})`,
+        )}
         onClick={() => setOpen((prev) => !prev)}
       >
         {current.symbol ? (
@@ -133,10 +81,11 @@ export function ThemeSwitch({ compact = false }) {
         )}
         <span className="theme-dropdown-text">
           {compact ? (
-            <strong>{current.label}</strong>
+            <strong>{labelOf(current)}</strong>
           ) : (
             <>
-              Chủ đề: <strong>{current.label}</strong>
+              {pick(lang, "Chủ đề:", "Тема:")}{" "}
+              <strong>{labelOf(current)}</strong>
             </>
           )}
         </span>
@@ -149,7 +98,7 @@ export function ThemeSwitch({ compact = false }) {
         <div
           className="theme-dropdown-menu"
           role="listbox"
-          aria-label="Chủ đề giao diện"
+          aria-label={pick(lang, "Chủ đề giao diện", "Тема оформления")}
         >
           {THEME_OPTIONS.map((opt) => {
             const active = opt.id === theme;
@@ -176,9 +125,9 @@ export function ThemeSwitch({ compact = false }) {
                     </span>
                   )}
                   <span>
-                    {opt.label}{" "}
+                    {labelOf(opt)}{" "}
                     <small className="theme-option-desc">
-                      ({opt.description})
+                      ({pick(lang, opt.description, opt.descriptionRu)})
                     </small>
                   </span>
                 </span>

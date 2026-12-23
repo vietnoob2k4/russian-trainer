@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
+import { speakRussian } from "@/lib/client/speech";
 import { pick } from "@/lib/shared/i18n";
 import { BlogMiniCalendar } from "./blog-calendar";
 
@@ -18,64 +19,6 @@ const CATEGORY_GLYPHS = {
   conversation: "Д",
   roadmap: "Л",
 };
-
-let activeTtsAudio = null;
-
-function speakWithBrowserSynthesis(cleanText) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(cleanText);
-    utterance.lang = "ru-RU";
-    utterance.rate = 0.92;
-    const voices = window.speechSynthesis.getVoices?.() || [];
-    const ruVoice = voices.find((v) =>
-      String(v.lang || "")
-        .toLowerCase()
-        .startsWith("ru"),
-    );
-    if (ruVoice) utterance.voice = ruVoice;
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    /* Speech synthesis is an optional progressive enhancement. */
-  }
-}
-
-/**
- * Pronounces a Russian phrase using the server eSpeak NG TTS endpoint,
- * falling back to the browser's Web Speech API if unavailable.
- */
-export function speakRussian(text) {
-  if (typeof window === "undefined") return;
-  const cleanText = String(text || "")
-    .replace(/\u0301/g, "")
-    .trim();
-  if (!cleanText) return;
-
-  if (activeTtsAudio) {
-    try {
-      activeTtsAudio.pause();
-      activeTtsAudio.currentTime = 0;
-    } catch {
-      /* Ignore cleanup error on previous audio element. */
-    }
-    activeTtsAudio = null;
-  }
-
-  try {
-    const audio = new Audio(
-      `/api/speech/tts?text=${encodeURIComponent(cleanText.slice(0, 300))}`,
-    );
-    activeTtsAudio = audio;
-    audio.onerror = () => speakWithBrowserSynthesis(cleanText);
-    const playResult = audio.play();
-    if (playResult && typeof playResult.catch === "function") {
-      playResult.catch(() => speakWithBrowserSynthesis(cleanText));
-    }
-  } catch {
-    speakWithBrowserSynthesis(cleanText);
-  }
-}
 
 export function categoryAccentColor(category) {
   return CATEGORY_COLORS[category] || "#c44638";

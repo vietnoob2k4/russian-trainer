@@ -11,6 +11,19 @@ import { connectDatabase, CLUSTER, DATABASE } from "../db/database.mjs";
 
 const SESSION_MS = 4 * 60 * 60 * 1000;
 const MAX_BODY = 1500000;
+const MAX_FORM_BODY = 4096;
+const RATE_WINDOW_MS = 60000;
+// Per-client limits; the shared ceilings bound clients that rotate addresses.
+const AUTH_LIMIT = 10;
+const AUTH_GLOBAL_LIMIT = 200;
+const CONNECT_LIMIT = 6;
+const AUTH_PATHS = [
+  "/api/auth/setup",
+  "/api/auth/login",
+  "/api/auth/logout",
+  "/api/auth/forgot-password",
+  "/api/auth/security",
+];
 const json = (value, status = 200, headers = {}) =>
   new Response(JSON.stringify(value), {
     status,
@@ -20,6 +33,24 @@ const json = (value, status = 200, headers = {}) =>
       ...headers,
     },
   });
+const methodNotAllowed = () =>
+  json({ error: "Phương thức không hỗ trợ." }, 405);
+const invalidBody = () => json({ error: "Dữ liệu không hợp lệ." }, 400);
+const authRequired = () =>
+  json({ error: "Hãy đăng nhập để tiếp tục.", code: "AUTH_REQUIRED" }, 401);
+const failure = (error, fallback) =>
+  json({ error: error.status ? error.message : fallback }, error.status || 503);
+/** Parses a small JSON form body; resolves to `{ response }` when it is unusable. */
+async function readForm(request, tooLong = "Dữ liệu quá dài.") {
+  const text = await request.text();
+  if (text.length > MAX_FORM_BODY)
+    return { response: json({ error: tooLong }, 400) };
+  try {
+    return { body: JSON.parse(text) };
+  } catch {
+    return { response: invalidBody() };
+  }
+}
 const sessionId = (request) =>
   request.headers
     .get("cookie")
@@ -68,7 +99,25 @@ export function createBackend({
   }
   const sessions = new Map();
   const attempts = new Map();
-  const secret = randomBytes(32).toString("base64url");
+  // Exam tokens are stored with drafts, so the sealing key has to survive a
+  // restart whenever stable key material is configured.
+  const secretSource = env.EXAM_SECRET || databaseSettings?.password;
+  const secret = secretSource
+    ? createHmac("sha256", secretSource)
+        .update("russo.exam-token.v1")
+        .digest("base64url")
+    : randomBytes(32).toString("base64url");
+  /** Counts one attempt against `key`; true once the window's limit is spent. */
+  const rateLimited = (key, limit) => {
+    const attempt = attempts.get(key) || {
+      count: 0,
+      reset: now() + RATE_WINDOW_MS,
+    };
+    if (attempt.count >= limit) return true;
+    attempt.count++;
+    attempts.set(key, attempt);
+    return false;
+  };
   const cookie = (id, request, expire = false) => {
     const isHttps =
       new URL(request.url).protocol === "https:" ||
@@ -86,6 +135,142 @@ export function createBackend({
     for (const [key, value] of attempts)
       if (value.reset <= now()) attempts.delete(key);
   };
+  async function handleAuth(
+    request,
+    path,
+    { accounts, user, accountsConfigured, remoteAddress },
+  ) {
+    if (request.method !== "POST") return methodNotAllowed();
+    if (!AUTH_PATHS.includes(path))
+      return json({ error: "Không tìm thấy chức năng." }, 404);
+    const sessionCookie = (token) => ({
+      "Set-Cookie": accountCookie(token, request, !token, env),
+    });
+    if (path === "/api/auth/logout") {
+      try {
+        await accounts.logout(accountToken(request));
+        return json({ user: null }, 200, sessionCookie(""));
+      } catch {
+        return json({ error: "Không đăng xuất được. Hãy thử lại." }, 503);
+      }
+    }
+    const tooManyAttempts = () =>
+      json({ error: "Đã thử quá nhiều lần. Hãy chờ một phút." }, 429);
+    if (path === "/api/auth/security") {
+      if (!user) return authRequired();
+      // The current password is checked here, so a stolen session must not be
+      // able to guess it without bound.
+      if (rateLimited(`security:${user.id}`, AUTH_LIMIT))
+        return tooManyAttempts();
+      try {
+        const { body, response } = await readForm(request);
+        if (response) return response;
+        if (body?.action === "generate-recovery")
+          return json(await accounts.generateRecoveryCode(user.id));
+        if (body?.action === "change-password") {
+          const result = await accounts.changePassword(user.id, body);
+          const token = await accounts.createSession(result.user);
+          return json({ changed: true }, 200, sessionCookie(token));
+        }
+        return json({ error: "Thao tác bảo mật không hợp lệ." }, 400);
+      } catch (error) {
+        return failure(
+          error,
+          "Không cập nhật được bảo mật tài khoản. Hãy thử lại.",
+        );
+      }
+    }
+    if (path === "/api/auth/setup" && accountsConfigured)
+      return json(
+        { error: "Tài khoản đã được thiết lập. Hãy đăng nhập." },
+        409,
+      );
+    if (path === "/api/auth/forgot-password" && !accountsConfigured)
+      return json({ error: "Chưa thiết lập tài khoản." }, 409);
+    if (
+      rateLimited(`auth:${remoteAddress}`, AUTH_LIMIT) ||
+      rateLimited("auth:*", AUTH_GLOBAL_LIMIT)
+    )
+      return tooManyAttempts();
+    try {
+      const { body, response } = await readForm(
+        request,
+        "Dữ liệu đăng nhập quá dài.",
+      );
+      if (response) return response;
+      if (path === "/api/auth/forgot-password")
+        return await resetPassword(accounts, body);
+      const authenticated = path.endsWith("/setup")
+        ? await accounts.setup(body)
+        : await accounts.login(body);
+      const token = await accounts.createSession(authenticated);
+      return json({ user: authenticated }, 200, sessionCookie(token));
+    } catch (error) {
+      return failure(error, "Không lưu hoặc đọc được tài khoản. Hãy thử lại.");
+    }
+  }
+  async function resetPassword(accounts, body) {
+    if (body?.action === "request")
+      return json(await accounts.requestPasswordReset(body));
+    if (body?.action === "reset-with-code")
+      return json(await accounts.resetPasswordWithCode(body));
+    if (body?.action !== "reset-with-master")
+      return json({ error: "Thao tác khôi phục mật khẩu không hợp lệ." }, 400);
+    const expectedMaster = env.RECOVERY_KEY || databaseSettings?.password || "";
+    if (!expectedMaster)
+      return json({ error: "Chưa cấu hình khóa khôi phục hệ thống." }, 403);
+    const provided = typeof body.masterKey === "string" ? body.masterKey : "";
+    const valid =
+      provided.length > 0 &&
+      provided.length <= 1024 &&
+      timingSafeEqual(
+        createHash("sha256").update(provided).digest(),
+        createHash("sha256").update(expectedMaster).digest(),
+      );
+    if (!valid)
+      return json({ error: "Khóa khôi phục hệ thống không đúng." }, 401);
+    return json(await accounts.resetPasswordWithMaster(body));
+  }
+  async function handleBlog(request, url, blog) {
+    let query;
+    if (request.method === "GET") {
+      query = Object.fromEntries(url.searchParams.entries());
+    } else {
+      try {
+        query = await request.json();
+      } catch {
+        return invalidBody();
+      }
+    }
+    if (!blog)
+      return json({
+        posts: [],
+        total: 0,
+        categoryCounts: { all: 0 },
+        hasMore: false,
+        fromDb: false,
+      });
+    try {
+      if (query?.slug) {
+        const post = await blog.getBySlug(String(query.slug).slice(0, 200));
+        return post
+          ? json({ post, fromDb: true })
+          : json({ error: "Không tìm thấy bài viết." }, 404);
+      }
+      // Anyone can call this route: keep paging and search within sane bounds.
+      const offset = Math.trunc(Number(query?.offset));
+      const data = await blog.listPublic({
+        category: query?.category || "all",
+        level: String(query?.level || "").slice(0, 20),
+        search: String(query?.search || "").slice(0, 120),
+        limit: query?.limit || 12,
+        offset: offset > 0 && offset <= 100000 ? offset : 0,
+      });
+      return json({ ...data, fromDb: true });
+    } catch {
+      return json({ error: "Không tải được danh sách bài viết." }, 503);
+    }
+  }
   const cleanup = setInterval(() => {
     void expireSessions();
   }, 60000);
@@ -131,7 +316,7 @@ export function createBackend({
       const session = managed ? null : sessions.get(id);
       if (url.pathname.startsWith("/api/")) {
         if (!["GET", "POST"].includes(request.method))
-          return json({ error: "Phương thức không hỗ trợ." }, 405);
+          return methodNotAllowed();
         if (!hasSameOrigin(request, env))
           return json({ error: "Nguồn yêu cầu không hợp lệ." }, 403);
       }
@@ -164,211 +349,40 @@ export function createBackend({
           accountsConfigured,
           user,
           ...(managed && !connection ? { dbError: databaseError } : {}),
-          cluster: CLUSTER,
-          database: DATABASE,
+          // Connection details help whoever operates the app; visitors of the
+          // public blog have no use for the cluster host.
+          ...(!requireAccounts || user?.isAdmin
+            ? { cluster: CLUSTER, database: DATABASE }
+            : {}),
         });
       if (url.pathname.startsWith("/api/auth/")) {
         if (!requireAccounts || !connection)
           return json({ error: "Cần kết nối MongoDB để dùng tài khoản." }, 503);
-        if (request.method !== "POST")
-          return json({ error: "Phương thức không hỗ trợ." }, 405);
-        const path = url.pathname;
-        if (
-          ![
-            "/api/auth/setup",
-            "/api/auth/login",
-            "/api/auth/logout",
-            "/api/auth/forgot-password",
-            "/api/auth/security",
-          ].includes(path)
-        )
-          return json({ error: "Không tìm thấy chức năng." }, 404);
-        if (path === "/api/auth/logout") {
-          try {
-            await connection.accounts.logout(accountToken(request));
-            return json({ user: null }, 200, {
-              "Set-Cookie": accountCookie("", request, true, env),
-            });
-          } catch {
-            return json({ error: "Không đăng xuất được. Hãy thử lại." }, 503);
-          }
-        }
-        if (path === "/api/auth/security") {
-          if (!user)
-            return json(
-              { error: "Hãy đăng nhập để tiếp tục.", code: "AUTH_REQUIRED" },
-              401,
-            );
-          try {
-            const text = await request.text();
-            if (text.length > 4096)
-              return json({ error: "Dữ liệu quá dài." }, 400);
-            let body;
-            try {
-              body = JSON.parse(text);
-            } catch {
-              return json({ error: "Dữ liệu không hợp lệ." }, 400);
-            }
-            if (body?.action === "generate-recovery") {
-              return json(
-                await connection.accounts.generateRecoveryCode(user.id),
-              );
-            }
-            if (body?.action === "change-password") {
-              const result = await connection.accounts.changePassword(
-                user.id,
-                body,
-              );
-              const token = await connection.accounts.createSession(
-                result.user,
-              );
-              return json({ changed: true }, 200, {
-                "Set-Cookie": accountCookie(token, request, false, env),
-              });
-            }
-            return json({ error: "Thao tác bảo mật không hợp lệ." }, 400);
-          } catch (error) {
-            return json(
-              {
-                error: error.status
-                  ? error.message
-                  : "Không cập nhật được bảo mật tài khoản. Hãy thử lại.",
-              },
-              error.status || 503,
-            );
-          }
-        }
-        if (path === "/api/auth/setup" && accountsConfigured)
-          return json(
-            { error: "Tài khoản đã được thiết lập. Hãy đăng nhập." },
-            409,
-          );
-        if (path === "/api/auth/forgot-password" && !accountsConfigured)
-          return json({ error: "Chưa thiết lập tài khoản." }, 409);
-        const key = `auth:${remoteAddress}`;
-        const attempt = attempts.get(key) || { count: 0, reset: now() + 60000 };
-        if (attempt.count >= 10)
-          return json(
-            { error: "Đã thử quá nhiều lần. Hãy chờ một phút." },
-            429,
-          );
-        attempt.count++;
-        attempts.set(key, attempt);
-        try {
-          const text = await request.text();
-          if (text.length > 4096)
-            return json({ error: "Dữ liệu đăng nhập quá dài." }, 400);
-          let body;
-          try {
-            body = JSON.parse(text);
-          } catch {
-            return json({ error: "Dữ liệu không hợp lệ." }, 400);
-          }
-          if (path === "/api/auth/forgot-password") {
-            if (body?.action === "request")
-              return json(await connection.accounts.requestPasswordReset(body));
-            if (body?.action === "reset-with-code")
-              return json(
-                await connection.accounts.resetPasswordWithCode(body),
-              );
-            if (body?.action === "reset-with-master") {
-              const expectedMaster =
-                env.RECOVERY_KEY || databaseSettings?.password || "";
-              if (!expectedMaster)
-                return json(
-                  { error: "Chưa cấu hình khóa khôi phục hệ thống." },
-                  403,
-                );
-              const provided =
-                typeof body?.masterKey === "string" ? body.masterKey : "";
-              const valid =
-                provided.length > 0 &&
-                provided.length <= 1024 &&
-                timingSafeEqual(
-                  createHash("sha256").update(provided).digest(),
-                  createHash("sha256").update(expectedMaster).digest(),
-                );
-              if (!valid)
-                return json(
-                  { error: "Khóa khôi phục hệ thống không đúng." },
-                  401,
-                );
-              return json(
-                await connection.accounts.resetPasswordWithMaster(body),
-              );
-            }
-            return json(
-              { error: "Thao tác khôi phục mật khẩu không hợp lệ." },
-              400,
-            );
-          }
-          const authenticated = path.endsWith("/setup")
-            ? await connection.accounts.setup(body)
-            : await connection.accounts.login(body);
-          const token = await connection.accounts.createSession(authenticated);
-          return json({ user: authenticated }, 200, {
-            "Set-Cookie": accountCookie(token, request, false, env),
-          });
-        } catch (error) {
-          return json(
-            {
-              error: error.status
-                ? error.message
-                : "Không lưu hoặc đọc được tài khoản. Hãy thử lại.",
-            },
-            error.status || 503,
-          );
-        }
+        return handleAuth(request, url.pathname, {
+          accounts: connection.accounts,
+          user,
+          accountsConfigured,
+          remoteAddress,
+        });
       }
-      if (url.pathname === "/api/blog") {
-        if (!["GET", "POST"].includes(request.method))
-          return json({ error: "Phương thức không hỗ trợ." }, 405);
-        let query = {};
-        if (request.method === "GET") {
-          query = Object.fromEntries(url.searchParams.entries());
-        } else {
-          try {
-            query = await request.json();
-          } catch {
-            return json({ error: "Dữ liệu không hợp lệ." }, 400);
-          }
-        }
-        if (!connection?.blog)
-          return json({
-            posts: [],
-            total: 0,
-            categoryCounts: { all: 0 },
-            hasMore: false,
-            fromDb: false,
-          });
-        try {
-          if (query?.slug) {
-            const post = await connection.blog.getBySlug(String(query.slug));
-            return post
-              ? json({ post, fromDb: true })
-              : json({ error: "Không tìm thấy bài viết." }, 404);
-          }
-          const data = await connection.blog.listPublic({
-            category: query?.category || "all",
-            level: query?.level || "",
-            search: query?.search || "",
-            limit: query?.limit || 12,
-            offset: query?.offset || 0,
-          });
-          return json({ ...data, fromDb: true });
-        } catch {
-          return json({ error: "Không tải được danh sách bài viết." }, 503);
-        }
-      }
+      if (url.pathname === "/api/blog")
+        return handleBlog(request, url, connection?.blog);
       if (url.pathname === "/api/speech/tts") {
         return service.fetch(request, env);
       }
       if (requireAccounts && !url.pathname.startsWith("/api/db/")) {
         if (!user)
-          return json(
-            { error: "Hãy đăng nhập để tiếp tục.", code: "AUTH_REQUIRED" },
-            401,
-          );
+          return connection
+            ? authRequired()
+            : json(
+                {
+                  error:
+                    databaseError ||
+                    "Chưa kết nối được MongoDB. Hãy thử lại sau.",
+                  code: "DB_REQUIRED",
+                },
+                401,
+              );
         if (
           url.pathname.startsWith("/api/exams/seed") ||
           url.pathname === "/api/exam"
@@ -377,7 +391,7 @@ export function createBackend({
           try {
             body = await request.clone().json();
           } catch {
-            return json({ error: "Dữ liệu không hợp lệ." }, 400);
+            return invalidBody();
           }
           if (
             user.role !== "teacher" &&
@@ -394,8 +408,7 @@ export function createBackend({
       if (url.pathname.startsWith("/api/admin/"))
         return handleAdmin(request, connection, user, env);
       if (url.pathname === "/api/db/connect") {
-        if (request.method !== "POST")
-          return json({ error: "Phương thức không hỗ trợ." }, 405);
+        if (request.method !== "POST") return methodNotAllowed();
         if (managed)
           return connection
             ? json({ connected: true, database: DATABASE })
@@ -408,26 +421,16 @@ export function createBackend({
                 },
                 503,
               );
-        const attempt = attempts.get(remoteAddress) || {
-          count: 0,
-          reset: now() + 60000,
-        };
-        if (attempt.count >= 6)
+        if (rateLimited(remoteAddress, CONNECT_LIMIT))
           return json(
             { error: "Đã thử kết nối nhiều lần. Hãy chờ một phút." },
             429,
           );
-        attempt.count++;
-        attempts.set(remoteAddress, attempt);
-        let body;
-        try {
-          const text = await request.text();
-          if (text.length > 4096)
-            return json({ error: "Thông tin kết nối quá dài." }, 400);
-          body = JSON.parse(text);
-        } catch {
-          return json({ error: "Dữ liệu không hợp lệ." }, 400);
-        }
+        const { body, response } = await readForm(
+          request,
+          "Thông tin kết nối quá dài.",
+        );
+        if (response) return response;
         if (
           !body ||
           typeof body.username !== "string" ||
@@ -472,8 +475,7 @@ export function createBackend({
         });
       }
       if (url.pathname === "/api/db/disconnect") {
-        if (request.method !== "POST")
-          return json({ error: "Phương thức không hỗ trợ." }, 405);
+        if (request.method !== "POST") return methodNotAllowed();
         if (managed)
           return json(
             { error: "Kết nối MongoDB được quản lý trong cấu hình dự án." },
@@ -512,7 +514,7 @@ export function createBackend({
         try {
           body = await request.clone().json();
         } catch {
-          return json({ error: "Dữ liệu không hợp lệ." }, 400);
+          return invalidBody();
         }
         const needsDatabase =
           url.pathname.startsWith("/api/history") ||
@@ -551,7 +553,7 @@ export function createBackend({
       if (configuredConnection) await configuredConnection.close();
       configuredConnection = null;
       await Promise.all(
-        [...sessions.values()].map((s) => s.connection.close()),
+        [...sessions.values()].map((s) => s.connection.close().catch(() => {})),
       );
       sessions.clear();
     },

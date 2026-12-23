@@ -18,7 +18,9 @@ const slugify = (input) =>
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "")
-    .slice(0, 96);
+    // The slug is the document id; admin routes accept ids up to 90 chars.
+    .slice(0, 90)
+    .replace(/-+$/, "");
 
 function normalizeSections(sections) {
   if (!Array.isArray(sections) || !sections.length)

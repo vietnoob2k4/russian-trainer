@@ -81,7 +81,11 @@ export function HomeScreen() {
           ],
           [
             "✧",
-            new Set(history.map((x) => x.day)).size,
+            new Set(
+              history
+                .map((x) => x.day || String(x.date || "").slice(0, 10))
+                .filter(Boolean),
+            ).size,
             pick(lang, "Ngày đã luyện tập", "Дней с практикой"),
           ],
         ].map(([icon, value, label]) => (

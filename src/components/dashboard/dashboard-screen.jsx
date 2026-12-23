@@ -6,6 +6,8 @@ import { useTrainer } from "@/providers/trainer-provider";
 import { usePaginatedResource } from "@/lib/client/use-paginated-resource";
 import { formatDate, levels, levelNames } from "@/lib/client/constants";
 import { levelNamesRu, pick, profileLabel } from "@/lib/shared/i18n";
+import { BlogMiniCalendar } from "@/components/blog/blog-calendar";
+import { useRussoTheme } from "@/lib/client/theme";
 
 const QUICK_PROFILES = [
   {
@@ -92,6 +94,8 @@ export function DashboardScreen() {
     : new Set(records.map(extractDay).filter(Boolean)).size;
   const savedExams = (examsResource.data?.exams || []).slice(0, 3);
   const hasActiveExam = !!exam && !result;
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const isXhcn = useRussoTheme() === "red-gold";
 
   const levelStats = levels.map((lvl, idx) => {
     const dbItem = dbStats?.levelStats?.find((item) => item.level === lvl);
@@ -225,8 +229,8 @@ export function DashboardScreen() {
             <p className="tiny">
               {pick(
                 lang,
-                "Bài làm hiện tại của bạn vẫn đang được giữ nguyên trên trình duyệt.",
-                "Ваши ответы сохранены в текущей сессии.",
+                "Bài làm hiện tại của bạn vẫn đang được giữ nguyên.",
+                "Ваши текущие ответы сохранены.",
               )}
             </p>
           </div>
@@ -438,6 +442,15 @@ export function DashboardScreen() {
         </div>
 
         <aside className="dash-side-col">
+          {/* Interactive Russian Mini Calendar */}
+          <section className="panel dash-card dash-cal-card">
+            <BlogMiniCalendar
+              isXhcn={isXhcn}
+              selectedDate={selectedDate}
+              onSelectDate={setSelectedDate}
+            />
+          </section>
+
           {/* Quick Skill Launchers */}
           <section className="panel dash-card">
             <div className="dash-card-head">

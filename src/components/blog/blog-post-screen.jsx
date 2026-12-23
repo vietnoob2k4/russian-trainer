@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
-import { useRussoTheme } from "@/components/layout/theme-switch";
+import { useRussoTheme } from "@/lib/client/theme";
 import { getBlogData, localizeBlogPost } from "@/lib/shared/blog-posts-ru";
 import { pick } from "@/lib/shared/i18n";
 import { BlogHeader } from "./blog-header";
-import { BlogCtaArtwork, speakRussian } from "./blog-artwork";
+import { speakRussian } from "@/lib/client/speech";
+import { BlogCtaArtwork } from "./blog-artwork";
 
 export function BlogPostScreen({ post, related: initialRelated = [] }) {
   const { user, lang } = useTrainer();
@@ -34,6 +35,8 @@ export function BlogPostScreen({ post, related: initialRelated = [] }) {
       });
       setActiveSection(current);
     };
+    // Deep links (#section-N) arrive already scrolled.
+    onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, [localized.sections]);

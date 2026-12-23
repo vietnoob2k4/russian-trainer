@@ -38,6 +38,9 @@ export async function unseal(token, env) {
     if (exam.expires < Date.now()) throw 0;
     return exam;
   } catch {
-    throw new Error("Bài tập đã hết hạn hoặc không hợp lệ. Hãy tạo bài mới.");
+    throw Object.assign(
+      new Error("Bài tập đã hết hạn hoặc không hợp lệ. Hãy tạo bài mới."),
+      { status: 400, code: "EXAM_EXPIRED" },
+    );
   }
 }

@@ -101,6 +101,8 @@ async function main() {
     ["dev", "--webpack", "--hostname", host, "--port", String(port)],
     {
       stdio: "inherit",
+      // Node refuses to spawn .cmd shims directly on Windows.
+      shell: process.platform === "win32",
       env: {
         ...process.env,
         WATCHPACK_POLLING: process.env.WATCHPACK_POLLING || "500",

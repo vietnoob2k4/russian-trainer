@@ -16,7 +16,7 @@ import {
   normalizeLang,
   pick,
 } from "@/lib/shared/i18n";
-import { applyRussoTheme } from "@/components/layout/theme-switch";
+import { applyRussoTheme } from "@/lib/client/theme";
 
 const TrainerContext = createContext(null);
 export function useTrainer() {
@@ -45,8 +45,22 @@ export function TrainerProvider({ children }) {
   const prefTimer = useRef(null);
   const prefPatch = useRef({});
   const draftTimer = useRef(null);
+  const answersRef = useRef(answers);
+  const checksRef = useRef(checks);
   const active = !!exam && !result;
   const connected = !!status?.dbConnected;
+
+  useEffect(() => {
+    answersRef.current = answers;
+    checksRef.current = checks;
+  }, [answers, checks]);
+
+  const resetExamState = useCallback(() => {
+    setExam(null);
+    setAnswers([]);
+    setChecks([]);
+    setResult(null);
+  }, []);
 
   useEffect(() => {
     function syncLang() {
@@ -114,41 +128,52 @@ export function TrainerProvider({ children }) {
       window.removeEventListener("russo-theme-change", onThemeChange);
   }, [syncPreferences]);
 
-  const api = useCallback(async (path, body) => {
-    try {
-      const response = await fetch(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(115000),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        if (path === "/api/auth/setup" && response.status === 409)
-          setStatus((s) => ({ ...s, accountsConfigured: true }));
-        if (data.code === "AUTH_REQUIRED") {
-          setStatus((s) => ({ ...s, user: null }));
-          setExam(null);
-          setAnswers([]);
-          setChecks([]);
-          setResult(null);
-          setHistory([]);
+  const api = useCallback(
+    async (path, body) => {
+      try {
+        const response = await fetch(path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(115000),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          if (path === "/api/auth/setup" && response.status === 409)
+            setStatus((s) => ({ ...s, accountsConfigured: true }));
+          if (data.code === "AUTH_REQUIRED") {
+            setStatus((s) => ({ ...s, user: null }));
+            resetExamState();
+            setHistory([]);
+          }
+          if (data.code === "DB_REQUIRED") {
+            setStatus((s) => ({ ...s, dbConnected: false }));
+            setSetupSkipped(false);
+          }
+          throw new Error(
+            data.error ||
+              pick(
+                normalizeLang(document.documentElement.dataset.lang),
+                "Không thể thực hiện. Hãy thử lại.",
+                "Не удалось выполнить действие. Попробуйте ещё раз.",
+              ),
+          );
         }
-        if (data.code === "DB_REQUIRED") {
-          setStatus((s) => ({ ...s, dbConnected: false }));
-          setSetupSkipped(false);
-        }
-        throw new Error(data.error || "Không thể thực hiện. Hãy thử lại.");
+        return data;
+      } catch (error) {
+        if (["TimeoutError", "AbortError"].includes(error.name))
+          throw new Error(
+            pick(
+              normalizeLang(document.documentElement.dataset.lang),
+              "Yêu cầu mất quá lâu. Hãy thử lại; câu trả lời của bạn vẫn được giữ.",
+              "Запрос выполняется слишком долго. Попробуйте ещё раз; ваши ответы сохранены.",
+            ),
+          );
+        throw error;
       }
-      return data;
-    } catch (error) {
-      if (["TimeoutError", "AbortError"].includes(error.name))
-        throw new Error(
-          "Yêu cầu mất quá lâu. Hãy thử lại; câu trả lời của bạn vẫn được giữ.",
-        );
-      throw error;
-    }
-  }, []);
+    },
+    [resetExamState],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -326,7 +351,13 @@ export function TrainerProvider({ children }) {
     try {
       localStorage.setItem(historyKey, JSON.stringify(next));
     } catch {
-      setToast("Trình duyệt không lưu được tóm tắt lịch sử.");
+      setToast(
+        pick(
+          lang,
+          "Trình duyệt không lưu được tóm tắt lịch sử.",
+          "Браузеру не удалось сохранить сводку истории.",
+        ),
+      );
     }
   }
   function navigate(path, { discard = true } = {}) {
@@ -353,13 +384,16 @@ export function TrainerProvider({ children }) {
       )
         return;
       deleteDraftFromDb(exam?.attemptId);
-      setExam(null);
-      setAnswers([]);
-      setChecks([]);
-      setResult(null);
+      resetExamState();
     }
     setError("");
     router.push(path);
+  }
+  function clearSpeechDrafts() {
+    Object.values(speechDrafts).forEach((d) => {
+      if (d.url) URL.revokeObjectURL(d.url);
+    });
+    setSpeechDrafts({});
   }
   async function run(task) {
     if (pending.current) return;
@@ -436,15 +470,9 @@ export function TrainerProvider({ children }) {
     return run(async () => {
       await api("/api/auth/logout", {});
       setStatus((s) => ({ ...s, user: null }));
-      setExam(null);
-      setAnswers([]);
-      setChecks([]);
-      setResult(null);
+      resetExamState();
       setHistory([]);
-      Object.values(speechDrafts).forEach((d) => {
-        if (d.url) URL.revokeObjectURL(d.url);
-      });
-      setSpeechDrafts({});
+      clearSpeechDrafts();
       router.push("/login");
     });
   }
@@ -467,10 +495,7 @@ export function TrainerProvider({ children }) {
         hints: settings.sessionMode === "practice" && settings.hints,
         ...(examId ? { examId } : {}),
       });
-      Object.values(speechDrafts).forEach((d) => {
-        if (d.url) URL.revokeObjectURL(d.url);
-      });
-      setSpeechDrafts({});
+      clearSpeechDrafts();
       const initialAnswers = next.questions.map(() => "");
       const initialChecks = next.questions.map(() => null);
       setExam(next);
@@ -511,13 +536,14 @@ export function TrainerProvider({ children }) {
         useAI,
         lang,
       });
-      setChecks((old) => {
-        const nextChecks = old.map((value, i) =>
-          i === index ? checked : value,
-        );
-        saveDraftToDb(exam, answers, nextChecks);
-        return nextChecks;
-      });
+      // The answer may have been set in the same event that started this
+      // check (choice questions), so read the latest answers, not the closure.
+      const nextChecks = checksRef.current.map((value, i) =>
+        i === index ? checked : value,
+      );
+      checksRef.current = nextChecks;
+      setChecks(nextChecks);
+      saveDraftToDb(exam, answersRef.current, nextChecks);
     });
   }
   async function submit(useAI = false) {

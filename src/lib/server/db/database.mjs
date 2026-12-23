@@ -290,7 +290,7 @@ export function createExamStore(db, namespace = "default") {
         for (const entry of entries) {
           const _id = entry.seedId || `sample-v${VERSION}-${entry.level}`;
           if (await exams.findOne({ _id })) continue;
-          const { questions: items, seedId, ...metadata } = entry;
+          const { questions: items, seedId: _seedId, ...metadata } = entry;
           const questionIds = await saveQuestions(items);
           await exams.updateOne(
             { _id },
@@ -423,11 +423,13 @@ export function createExamStore(db, namespace = "default") {
           { $setOnInsert: record },
           { upsert: true },
         );
-      } catch {
-        throw failure();
+      } catch (error) {
+        // Two submissions of one attempt can race on the upsert; the loser
+        // falls through to compare itself with the record that won.
+        if (error?.code !== 11000) throw failure();
       }
       const saved = await attempts.findOne({ _id: exam.attemptId, owner });
-      if (saved.submissionHash !== record.submissionHash) {
+      if (!saved || saved.submissionHash !== record.submissionHash) {
         const error = new Error("Bài này đã được nộp với câu trả lời khác.");
         error.status = 409;
         throw error;

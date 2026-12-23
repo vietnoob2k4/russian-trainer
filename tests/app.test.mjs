@@ -135,7 +135,8 @@ test("AI generated exam is sealed, free-text grading accepts alternatives and re
             env,
           )
         ).status,
-        500,
+        // A tampered token is the client's fault, not a server failure.
+        400,
       );
       const result = await (
         await call(

@@ -15,7 +15,7 @@ export function AccountSecurityDialog({ onClose }) {
 
   useEffect(() => {
     setError("");
-    ref.current?.showModal();
+    if (ref.current && !ref.current.open) ref.current.showModal();
   }, [setError]);
 
   async function handleChangePassword(e) {

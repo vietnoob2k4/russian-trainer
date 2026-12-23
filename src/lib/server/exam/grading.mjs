@@ -1,8 +1,4 @@
-import {
-  isChoice,
-  isOpen,
-  exerciseTypes,
-} from "../../shared/exercise-types.js";
+import { isOpen, exerciseTypes } from "../../shared/exercise-types.js";
 import { ai, gradeSchema } from "../ai/openai-client.mjs";
 const norm = (s) =>
   s

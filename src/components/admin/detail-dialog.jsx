@@ -10,7 +10,8 @@ export function DetailDialog({ detail, close }) {
   const { lang } = useTrainer();
   const ref = useRef(null);
   useEffect(() => {
-    ref.current.showModal();
+    // Effects run twice in development; showModal() throws on an open dialog.
+    if (!ref.current.open) ref.current.showModal();
   }, []);
   const exam = detail.exam || detail.record?.exam;
   return (

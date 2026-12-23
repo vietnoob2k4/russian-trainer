@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { useTrainer } from "@/providers/trainer-provider";
-import { ThemeSwitch, useRussoTheme } from "@/components/layout/theme-switch";
+import { ThemeSwitch } from "@/components/layout/theme-switch";
+import { useRussoTheme } from "@/lib/client/theme";
 import { LanguageSwitch } from "@/components/layout/language-switch";
 import { pick } from "@/lib/shared/i18n";
 

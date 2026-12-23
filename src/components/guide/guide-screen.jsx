@@ -144,8 +144,8 @@ export function GuideScreen() {
         <p>
           {pick(
             lang,
-            "Khi kết nối MongoDB, lịch sử lưu điểm, thời gian, chế độ làm bài, toàn bộ câu trả lời và kết quả từng câu theo tài khoản DB để bạn xem lại. Trình duyệt lưu thêm tóm tắt 50 bài gần nhất. Bài đang làm nằm trong bộ nhớ trang; tải lại trang sẽ mất bài chưa nộp.",
-            "При подключении MongoDB баллы, время, режим и все ответы сохраняются в истории аккаунта. В браузере также хранится сводка последних 50 попыток. Неотправленный тест держится только в памяти текущей вкладки.",
+            "Khi kết nối MongoDB, lịch sử lưu điểm, thời gian, chế độ làm bài, toàn bộ câu trả lời và kết quả từng câu theo tài khoản DB để bạn xem lại. Trình duyệt lưu thêm tóm tắt 50 bài gần nhất. Bài đang làm được lưu nháp theo tài khoản và tự khôi phục khi mở lại trong vài giờ; không có MongoDB thì tải lại trang sẽ mất bài chưa nộp.",
+            "При подключении MongoDB баллы, время, режим и все ответы сохраняются в истории аккаунта. В браузере также хранится сводка последних 50 попыток. Неотправленный тест сохраняется как черновик аккаунта и восстанавливается в течение нескольких часов; без MongoDB он теряется при перезагрузке страницы.",
           )}
         </p>
         <p>

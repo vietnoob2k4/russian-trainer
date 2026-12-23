@@ -369,7 +369,6 @@ export function BlogPostRow({ post, mutate, busy }) {
           <input
             value={titleRu}
             maxLength={200}
-            required
             lang="ru"
             onChange={(e) => setTitleRu(e.target.value)}
           />
@@ -377,7 +376,8 @@ export function BlogPostRow({ post, mutate, busy }) {
         <button
           className="secondary"
           disabled={
-            busy || (titleVi === post.titleVi && titleRu === post.titleRu)
+            busy ||
+            (titleVi === post.titleVi && titleRu === (post.titleRu || ""))
           }
         >
           {pick(lang, "Lưu tiêu đề", "Сохранить")}

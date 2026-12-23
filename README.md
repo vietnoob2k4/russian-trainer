@@ -114,7 +114,7 @@ Chọn chế độ trước khi bắt đầu, ở màn hình thiết kế buổi
 - Chọn A1–C2; 30, 40 hoặc 50 câu, mặc định 30.
 - Bật/tắt gợi ý, xem lại đáp án, giải thích và lọc câu cần ôn.
 - Ngân hàng bài mẫu có ít nhất 50 câu riêng biệt mỗi trình độ, không dùng AI hoặc DB.
-- Lịch sử đầy đủ lưu trong MongoDB; trình duyệt giữ thêm tóm tắt 50 buổi gần nhất. Tải lại trang làm mất bài chưa nộp.
+- Lịch sử đầy đủ lưu trong MongoDB; trình duyệt giữ thêm tóm tắt 50 buổi gần nhất. Bài đang làm được lưu nháp theo tài khoản trong MongoDB và tự khôi phục khi mở lại, cho đến khi đề hết hạn (4 giờ từ lúc bắt đầu).
 - MongoDB lưu đề, kết quả chấm và lịch sử. `attempts` lưu nguyên văn câu trả lời để xem lại; `grades` dùng mã băm câu trả lời để tra cache. Không nhập thông tin riêng tư vào bài tập.
 - Điểm luyện tập không phải chứng nhận trình độ CEFR. AI có thể tạo/chấm chưa chính xác.
 

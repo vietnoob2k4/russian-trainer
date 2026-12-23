@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTrainer } from "@/providers/trainer-provider";
 import { pick } from "@/lib/shared/i18n";
-import { speakRussian } from "./blog-artwork";
+import { speakRussian } from "@/lib/client/speech";
 
 const WEEKDAYS_SHORT = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
@@ -239,6 +239,45 @@ export function formatRussianMonthYear(monthIdx, year) {
   };
 }
 
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Speech-bubble shell shared by the day and month popovers. */
+function CalendarPopover({
+  isXhcn,
+  lang,
+  top,
+  right,
+  onMouseEnter,
+  onMouseLeave,
+  label,
+  speakTitle,
+  speakText,
+  children,
+}) {
+  return (
+    <div
+      className={`blog-cal-comment${isXhcn ? " is-xhcn" : ""}`}
+      style={{ top: `${top}px`, right: `${right}px` }}
+      role="tooltip"
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+    >
+      <div className="blog-cal-comment-top">
+        <span>{label}</span>
+        <button
+          type="button"
+          className="blog-cal-comment-speak"
+          onClick={() => speakRussian(speakText)}
+          title={speakTitle}
+        >
+          🔊 {pick(lang, "Nghe", "Звук")}
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function isSameDay(a, b) {
   return (
     a &&
@@ -258,17 +297,28 @@ export function BlogMiniCalendar({ isXhcn, selectedDate, onSelectDate }) {
   const { lang } = useTrainer();
   const calRef = useRef(null);
   const closeTimerRef = useRef(null);
-  const [viewYear, setViewYear] = useState(2026);
-  const [viewMonth, setViewMonth] = useState(11);
+  // The visible month depends on the visitor's clock, so it is only known
+  // after mount; until then an empty grid of the same shape is rendered.
+  const [view, setView] = useState(null);
   const [today, setToday] = useState(null);
   const [popover, setPopover] = useState(null);
 
   useEffect(() => {
     const now = new Date();
     setToday(now);
-    setViewYear(now.getFullYear());
-    setViewMonth(now.getMonth());
+    setView({ year: now.getFullYear(), month: now.getMonth() });
   }, []);
+
+  // Hover closes the popover on mouse leave; touch and keyboard users need a
+  // tap or focus move outside the calendar to do the same.
+  useEffect(() => {
+    if (!popover) return undefined;
+    const onPointerDown = (event) => {
+      if (!calRef.current?.contains(event.target)) setPopover(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [popover]);
 
   useEffect(() => {
     return () => {
@@ -326,23 +376,32 @@ export function BlogMiniCalendar({ isXhcn, selectedDate, onSelectDate }) {
     setPopover({ kind: "month", ...computeAnchor(titleEl, "outside") });
   };
 
-  const firstWeekdayMon = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7;
-  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const viewYear = view?.year;
+  const viewMonth = view?.month;
   const cells = [];
-  for (let i = 0; i < firstWeekdayMon; i += 1) cells.push(null);
-  for (let d = 1; d <= daysInMonth; d += 1) {
-    cells.push(new Date(viewYear, viewMonth, d));
+  if (view) {
+    const firstWeekdayMon = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7;
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    for (let i = 0; i < firstWeekdayMon; i += 1) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d += 1) {
+      cells.push(new Date(viewYear, viewMonth, d));
+    }
+  } else {
+    for (let i = 0; i < 35; i += 1) cells.push(null);
   }
 
-  const monthMeta = MONTHS_INFO[viewMonth];
-  const monthLabel =
-    monthMeta.nom.charAt(0).toUpperCase() + monthMeta.nom.slice(1);
+  const monthMeta = view ? MONTHS_INFO[viewMonth] : null;
+  const monthLabel = monthMeta ? capitalize(monthMeta.nom) : "\u00a0";
 
   const shiftMonth = (delta) => {
+    if (!view) return;
     const next = new Date(viewYear, viewMonth + delta, 1);
-    setViewYear(next.getFullYear());
-    setViewMonth(next.getMonth());
+    setView({ year: next.getFullYear(), month: next.getMonth() });
     setPopover(null);
+  };
+  const speakMonth = () => {
+    if (view)
+      speakRussian(formatRussianMonthYear(viewMonth, viewYear).speakText);
   };
 
   const activeInfo =
@@ -351,13 +410,14 @@ export function BlogMiniCalendar({ isXhcn, selectedDate, onSelectDate }) {
     popover?.kind === "month"
       ? formatRussianMonthYear(viewMonth, viewYear)
       : null;
-  const fullDisplay = activeInfo
-    ? activeInfo.fullRu.charAt(0).toUpperCase() + activeInfo.fullRu.slice(1)
-    : "";
-  const weekdayDisplay = activeInfo
-    ? activeInfo.weekday.ru.charAt(0).toUpperCase() +
-      activeInfo.weekday.ru.slice(1)
-    : "";
+  const popoverProps = popover && {
+    isXhcn,
+    lang,
+    top: popover.anchorY,
+    right: popover.anchorRight,
+    onMouseEnter: cancelClose,
+    onMouseLeave: scheduleClose,
+  };
 
   return (
     <section
@@ -365,6 +425,9 @@ export function BlogMiniCalendar({ isXhcn, selectedDate, onSelectDate }) {
       className={`blog-mini-cal${isXhcn ? " is-xhcn" : ""}`}
       aria-label={pick(lang, "Lịch tiếng Nga", "Русский календарь")}
       onMouseLeave={scheduleClose}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) scheduleClose();
+      }}
       onKeyDown={(e) => {
         if (e.key === "Escape") setPopover(null);
       }}
@@ -380,12 +443,22 @@ export function BlogMiniCalendar({ isXhcn, selectedDate, onSelectDate }) {
         </button>
         <div
           className="blog-cal-title"
+          role="button"
           tabIndex={0}
-          onMouseEnter={(e) => openForTitle(e.currentTarget)}
-          onFocus={(e) => openForTitle(e.currentTarget)}
-          onClick={() =>
-            speakRussian(formatRussianMonthYear(viewMonth, viewYear).speakText)
-          }
+          aria-label={pick(
+            lang,
+            "Nghe tháng và năm bằng tiếng Nga",
+            "Озвучить месяц и год",
+          )}
+          onMouseEnter={(e) => view && openForTitle(e.currentTarget)}
+          onFocus={(e) => view && openForTitle(e.currentTarget)}
+          onClick={speakMonth}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              speakMonth();
+            }
+          }}
         >
           <strong lang="ru">{monthLabel}</strong>
           <span>{viewYear}</span>
@@ -427,6 +500,7 @@ export function BlogMiniCalendar({ isXhcn, selectedDate, onSelectDate }) {
                 speakRussian(formatRussianDateDetails(cellDate).speakText);
                 onSelectDate?.(cellDate);
               }}
+              lang="ru"
               aria-label={`${cellDate.getDate()} ${monthMeta.gen} ${viewYear}`}
             >
               {cellDate.getDate()}
@@ -444,69 +518,32 @@ export function BlogMiniCalendar({ isXhcn, selectedDate, onSelectDate }) {
       </p>
 
       {activeInfo && (
-        <div
-          className={`blog-cal-comment${isXhcn ? " is-xhcn" : ""}`}
-          style={{
-            top: `${popover.anchorY}px`,
-            right: `${popover.anchorRight}px`,
-          }}
-          role="tooltip"
-          onMouseEnter={cancelClose}
-          onMouseLeave={scheduleClose}
+        <CalendarPopover
+          {...popoverProps}
+          label={`${pick(lang, `${activeInfo.weekday.vi} · `, "")}${activeInfo.day}/${activeInfo.monthNumber}/${activeInfo.year}`}
+          speakTitle={pick(lang, "Nghe cách đọc ngày", "Озвучить дату")}
+          speakText={activeInfo.speakText}
         >
-          <div className="blog-cal-comment-top">
-            <span>
-              {activeInfo.weekday.vi} · {activeInfo.day}/
-              {activeInfo.monthNumber}/{activeInfo.year}
-            </span>
-            <button
-              type="button"
-              className="blog-cal-comment-speak"
-              onClick={() => speakRussian(activeInfo.speakText)}
-              title={pick(lang, "Nghe cách đọc ngày", "Озвучить дату")}
-            >
-              🔊 {pick(lang, "Nghe", "Звук")}
-            </button>
-          </div>
           <strong className="blog-cal-comment-ru" lang="ru">
-            {fullDisplay}
+            {capitalize(activeInfo.fullRu)}
           </strong>
           <span className="blog-cal-comment-ph">{activeInfo.fullPhonetic}</span>
           <div className="blog-cal-comment-week">
-            <span lang="ru">{weekdayDisplay}</span>
+            <span lang="ru">{capitalize(activeInfo.weekday.ru)}</span>
             <small>{activeInfo.weekday.phonetic}</small>
           </div>
-        </div>
+        </CalendarPopover>
       )}
 
       {monthInfo && (
-        <div
-          className={`blog-cal-comment${isXhcn ? " is-xhcn" : ""}`}
-          style={{
-            top: `${popover.anchorY}px`,
-            right: `${popover.anchorRight}px`,
-          }}
-          role="tooltip"
-          onMouseEnter={cancelClose}
-          onMouseLeave={scheduleClose}
+        <CalendarPopover
+          {...popoverProps}
+          label={`${pick(lang, "Tháng", "Месяц")} ${monthInfo.monthNumber} · ${monthInfo.year}`}
+          speakTitle={pick(lang, "Nghe tháng và năm", "Озвучить месяц и год")}
+          speakText={monthInfo.speakText}
         >
-          <div className="blog-cal-comment-top">
-            <span>
-              {pick(lang, "Tháng", "Месяц")} {monthInfo.monthNumber} ·{" "}
-              {monthInfo.year}
-            </span>
-            <button
-              type="button"
-              className="blog-cal-comment-speak"
-              onClick={() => speakRussian(monthInfo.speakText)}
-              title={pick(lang, "Nghe tháng và năm", "Озвучить месяц и год")}
-            >
-              🔊 {pick(lang, "Nghe", "Звук")}
-            </button>
-          </div>
           <strong className="blog-cal-comment-ru" lang="ru">
-            {monthInfo.month.nom.charAt(0).toUpperCase() +
-              monthInfo.month.nom.slice(1)}
+            {capitalize(monthInfo.month.nom)}
           </strong>
           <span className="blog-cal-comment-ph">{monthInfo.month.nomPh}</span>
           <div className="blog-cal-comment-week">
@@ -517,7 +554,7 @@ export function BlogMiniCalendar({ isXhcn, selectedDate, onSelectDate }) {
             <span lang="ru">{monthInfo.yearRu}</span>
           </div>
           <span className="blog-cal-comment-ph">{monthInfo.yearPhonetic}</span>
-        </div>
+        </CalendarPopover>
       )}
     </section>
   );

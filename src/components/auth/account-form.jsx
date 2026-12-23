@@ -386,17 +386,6 @@ function ForgotPasswordForm({ onBack }) {
                   e.target.setCustomValidity("");
                   setConfirm(e.target.value);
                 }}
-                onBlur={(e) =>
-                  e.target.setCustomValidity(
-                    e.target.value === password
-                      ? ""
-                      : pick(
-                          lang,
-                          "Mật khẩu nhập lại chưa khớp.",
-                          "Повторный пароль не совпадает.",
-                        ),
-                  )
-                }
               />
             </>
           )}
@@ -507,17 +496,6 @@ export function AccountForm() {
                 e.target.setCustomValidity("");
                 setFields({ ...fields, [`${prefix}Confirm`]: e.target.value });
               }}
-              onBlur={(e) =>
-                e.target.setCustomValidity(
-                  e.target.value === fields[`${prefix}Password`]
-                    ? ""
-                    : pick(
-                        lang,
-                        "Mật khẩu nhập lại chưa khớp.",
-                        "Повторный пароль не совпадает.",
-                      ),
-                )
-              }
             />
           </>
         )}
