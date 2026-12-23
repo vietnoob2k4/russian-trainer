@@ -2,8 +2,8 @@
 // codes, users hold roles. Codes are checked by the server, so they live in
 // code; which role holds which code is data and is edited at /admin.
 //
-// `view` is the operation that opens a module's section of the admin page.
-// Every other operation of that module implies it.
+// `view` is a module's basic operation, implied by all its others. It opens the
+// module's `section` of the admin page, where there is one.
 export const modules = [
   {
     code: "LIBRARY",
@@ -11,6 +11,23 @@ export const modules = [
     operations: [
       ["EXAM_GENERATE", "Tạo đề mới bằng AI", "Создавать тесты с ИИ"],
       ["EXAM_SEED", "Thêm bộ đề mẫu vào kho", "Добавлять шаблонные тесты"],
+    ],
+  },
+  {
+    code: "CHAT",
+    view: "CHAT_USE",
+    name: ["Nhắn tin", "Сообщения"],
+    operations: [
+      [
+        "CHAT_USE",
+        "Nhắn tin với giáo viên và người quản lý",
+        "Писать преподавателям и администраторам",
+      ],
+      [
+        "CHAT_ANYONE",
+        "Nhắn cho bất kỳ ai và nhận câu hỏi của học viên",
+        "Писать всем и получать вопросы учеников",
+      ],
     ],
   },
   {
@@ -115,9 +132,9 @@ export const builtInRoles = {
   admin: { name: ["Quản trị viên", "Администратор"] },
   teacher: {
     name: ["Người ra đề", "Составитель"],
-    permissions: ["EXAM_GENERATE", "EXAM_SEED"],
+    permissions: ["EXAM_GENERATE", "EXAM_SEED", "CHAT_USE", "CHAT_ANYONE"],
   },
-  student: { name: ["Người làm bài", "Ученик"], permissions: [] },
+  student: { name: ["Người làm bài", "Ученик"], permissions: ["CHAT_USE"] },
 };
 
 /** Known codes only, in catalogue order, with each module's `view` implied. */
@@ -137,7 +154,22 @@ export const covers = (actor, { isAdmin, permissions }) =>
 
 /** The admin menu of one user: the modules whose section they may open. */
 export const adminSections = (user) =>
-  modules.filter(({ view }) => view && hasPermissions(user, [view]));
+  modules.filter(
+    ({ section, view }) => section && hasPermissions(user, [view]),
+  );
+
+/**
+ * Whether `from` may write to `to`. One of the two has to hold CHAT_ANYONE, so
+ * by default learners reach staff and staff reach learners, but learners do
+ * not reach each other.
+ */
+export const canMessage = (from, to) =>
+  from.id !== to.id &&
+  !to.disabled &&
+  hasPermissions(from, ["CHAT_USE"]) &&
+  hasPermissions(to, ["CHAT_USE"]) &&
+  (hasPermissions(from, ["CHAT_ANYONE"]) ||
+    hasPermissions(to, ["CHAT_ANYONE"]));
 
 export function roleName(role, lang) {
   const builtIn = Object.hasOwn(builtInRoles, role.code)

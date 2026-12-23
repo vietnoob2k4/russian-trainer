@@ -5,11 +5,13 @@ import { isOpen } from "@/lib/shared/exercise-types";
 import { exerciseTypeLabel, pick, skillLabel } from "@/lib/shared/i18n";
 import { QuestionMedia } from "./question-media";
 import { useTrainer } from "@/providers/trainer-provider";
+import { useChat } from "@/providers/chat-provider";
 import { formatDate } from "@/lib/client/constants";
 
 export function ResultScreen({ record }) {
   const trainer = useTrainer();
   const { lang } = trainer;
+  const chat = useChat();
   const [wrongOnly, setWrongOnly] = useState(false);
   const { exam, answers, result } = record || trainer;
   if (!exam || !result)
@@ -26,6 +28,8 @@ export function ResultScreen({ record }) {
     );
   const correct = result.items.filter((x) => x.score === 100).length;
   const saved = !!record || result.historySaved;
+  // Questions can be sent to a teacher once the attempt is stored.
+  const attemptId = record?.id || (result.historySaved && exam.attemptId);
   return (
     <>
       <div className="eyebrow">
@@ -229,6 +233,20 @@ export function ResultScreen({ record }) {
             )}
             {q.rubric && <p className="rubric">{q.rubric}</p>}
             <p className="explanation">{item.feedback}</p>
+            {chat.enabled && attemptId && (
+              <button
+                className="secondary"
+                onClick={() =>
+                  chat.askAbout({ attemptId, index: i, prompt: q.prompt })
+                }
+              >
+                {pick(
+                  lang,
+                  "Hỏi giáo viên về câu này",
+                  "Спросить преподавателя",
+                )}
+              </button>
+            )}
           </article>
         );
       })}

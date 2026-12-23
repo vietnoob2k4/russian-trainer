@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { MongoClient } from "mongodb";
 import { profiles } from "../../shared/exercise-types.js";
 import { createAccountStore } from "../auth/accounts.mjs";
+import { createChatStore } from "../chat/chat-store.mjs";
 import { createAdminStore } from "../admin/admin.mjs";
 import { createBlogStore } from "../blog/blog-store.mjs";
 
@@ -57,10 +58,13 @@ export async function connectDatabase(username, password) {
     await accounts.initialize();
     const blog = createBlogStore(db);
     await blog.initialize();
+    const chat = createChatStore(db);
+    await chat.initialize();
     return {
       store,
       accounts,
       blog,
+      chat,
       admin: createAdminStore(db),
       forUser: (id) => createExamStore(db, `app-user:${id}`),
       close: () => client.close(),

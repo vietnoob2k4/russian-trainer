@@ -221,6 +221,7 @@ test("nobody can reach rights beyond their own", async (t) => {
     "USER_UPDATE",
     "USER_PASSWORD",
     "ROLE_MANAGE",
+    "CHAT_USE",
   ]);
   const admin = await f.idOf("admin");
   const learner = await f.idOf("learner");
@@ -352,7 +353,7 @@ test("accounts saved before roles existed keep their rights", async (t) => {
   );
   assert.deepEqual(rights, {
     admin: allPermissions,
-    learner: [],
-    author: ["EXAM_GENERATE", "EXAM_SEED"],
+    learner: ["CHAT_USE"],
+    author: ["EXAM_GENERATE", "EXAM_SEED", "CHAT_USE", "CHAT_ANYONE"],
   });
 });

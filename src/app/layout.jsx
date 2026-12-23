@@ -1,7 +1,9 @@
 import "@/styles/globals.css";
 import "@/styles/themes.css";
 import "@/styles/responsive.css";
+import "@/styles/chat.css";
 import { TrainerProvider } from "@/providers/trainer-provider";
+import { ChatProvider } from "@/providers/chat-provider";
 import { AppShell } from "@/components/layout/app-shell";
 
 export const metadata = {
@@ -14,7 +16,9 @@ export default function RootLayout({ children }) {
     <html lang="vi">
       <body>
         <TrainerProvider>
-          <AppShell>{children}</AppShell>
+          <ChatProvider>
+            <AppShell>{children}</AppShell>
+          </ChatProvider>
         </TrainerProvider>
       </body>
     </html>

@@ -6,6 +6,7 @@ import { BrandLogo } from "@/components/layout/brand-logo";
 import { usePathname } from "next/navigation";
 import { useTrainer } from "@/providers/trainer-provider";
 import { adminSections, roleName } from "@/lib/shared/permissions";
+import { useChat } from "@/providers/chat-provider";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { CyrillicKeyboard } from "@/components/exam/cyrillic-keyboard";
 import { AccountSecurityDialog } from "./account-security-dialog";
@@ -16,9 +17,10 @@ import { pick } from "@/lib/shared/i18n";
 export function AppShell({ children }) {
   const pathname = usePathname();
   const trainer = useTrainer();
+  const chat = useChat();
   const [securityOpen, setSecurityOpen] = useState(false);
   const { status, setupSkipped, connected, busy, lang } = trainer;
-  const navigation = [
+  const learning = [
     // path, icon, label, short label for the phone navigation bar
     [
       "/portal",
@@ -51,6 +53,17 @@ export function AppShell({ children }) {
       pick(lang, "Cách học", "Советы"),
     ],
   ];
+  const navigation = chat.enabled
+    ? [
+        ...learning,
+        [
+          "/messages",
+          "✉",
+          pick(lang, "Tin nhắn", "Сообщения"),
+          pick(lang, "Nhắn tin", "Чат"),
+        ],
+      ]
+    : learning;
   const isPublicBlog = pathname === "/" || pathname.startsWith("/blog");
   if (isPublicBlog) {
     return children;
@@ -111,7 +124,15 @@ export function AppShell({ children }) {
               key={path}
               href={path}
               title={label}
-              aria-label={label}
+              aria-label={
+                path === "/messages" && chat.unread
+                  ? pick(
+                      lang,
+                      `${label}, ${chat.unread} tin chưa đọc`,
+                      `${label}, непрочитанных: ${chat.unread}`,
+                    )
+                  : label
+              }
               aria-current={pathname === path ? "page" : undefined}
               className={`nav-item ${pathname === path ? "active" : ""}`}
               onClick={(e) => {
@@ -124,6 +145,11 @@ export function AppShell({ children }) {
                 <span className="label-full">{label}</span>
                 <span className="label-short">{shortLabel}</span>
               </span>
+              {path === "/messages" && chat.unread > 0 && (
+                <b className="nav-badge" aria-hidden="true">
+                  {chat.unread > 99 ? "99+" : chat.unread}
+                </b>
+              )}
             </Link>
           ))}
         </nav>

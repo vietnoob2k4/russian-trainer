@@ -7,6 +7,8 @@ import {
 } from "node:crypto";
 import { accountCookie, accountToken } from "../auth/accounts.mjs";
 import { handleAdmin } from "../admin/admin.mjs";
+import { handleChat } from "../chat/chat.mjs";
+import { createChatHub } from "../chat/chat-hub.mjs";
 import { hasPermissions } from "../../shared/permissions.js";
 import { connectDatabase, CLUSTER, DATABASE } from "../db/database.mjs";
 
@@ -18,6 +20,7 @@ const RATE_WINDOW_MS = 60000;
 const AUTH_LIMIT = 10;
 const AUTH_GLOBAL_LIMIT = 200;
 const CONNECT_LIMIT = 6;
+const CHAT_LIMIT = 30;
 const AUTH_PATHS = [
   "/api/auth/setup",
   "/api/auth/login",
@@ -100,6 +103,7 @@ export function createBackend({
   }
   const sessions = new Map();
   const attempts = new Map();
+  const chatHub = createChatHub();
   // Exam tokens are stored with drafts, so the sealing key has to survive a
   // restart whenever stable key material is configured.
   const secretSource = env.EXAM_SECRET || databaseSettings?.password;
@@ -412,6 +416,17 @@ export function createBackend({
       }
       if (url.pathname.startsWith("/api/admin/"))
         return handleAdmin(request, connection, user, env);
+      if (url.pathname.startsWith("/api/chat/")) {
+        if (!user) return authRequired();
+        const token = accountToken(request);
+        return handleChat(request, {
+          connection,
+          user,
+          hub: chatHub,
+          reloadUser: () => connection.accounts.getUser(token),
+          rateLimited: () => rateLimited(`chat:${user.id}`, CHAT_LIMIT),
+        });
+      }
       if (url.pathname === "/api/db/connect") {
         if (request.method !== "POST") return methodNotAllowed();
         if (managed)
@@ -554,6 +569,7 @@ export function createBackend({
     },
     async close() {
       clearInterval(cleanup);
+      chatHub.close();
       if (connecting) await connecting;
       if (configuredConnection) await configuredConnection.close();
       configuredConnection = null;

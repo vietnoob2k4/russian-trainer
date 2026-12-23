@@ -48,12 +48,21 @@ Kho đề/câu hỏi và cache chấm được dùng chung. Lịch sử, bản g
 
 Mỗi tài khoản giữ một hoặc nhiều **vai trò**; mỗi vai trò được cấp một số **quyền**, quyền của các vai trò được cộng dồn. Danh mục quyền nằm ở `src/lib/shared/permissions.js`, chia theo module (ví dụ `EXAM_GENERATE`, `USER_UPDATE`, `BLOG_DELETE`). Vai trò nào có quyền gì là dữ liệu, sửa ở **Quản trị → Vai trò & quyền** và lưu trong tài liệu `accounts`.
 
-- Ba vai trò có sẵn: `admin` (luôn có toàn quyền, không sửa được), `teacher` (tạo đề AI, thêm bộ mẫu) và `student` (không có quyền thêm). Tài khoản tạo từ phiên bản trước tự được quy về ba vai trò này.
+- Ba vai trò có sẵn: `admin` (luôn có toàn quyền, không sửa được), `teacher` (tạo đề AI, thêm bộ mẫu, nhắn tin) và `student` (chỉ có quyền nhắn tin). Tài khoản tạo từ phiên bản trước tự được quy về ba vai trò này.
 - Server tính quyền lại ở mỗi yêu cầu nên thay đổi có hiệu lực ngay, không cần đăng nhập lại. Menu quản trị chỉ hiện các mục được phép; API vẫn tự kiểm tra và trả 403 khi thiếu quyền.
 - Không ai cấp được quyền mà mình không có, hoặc sửa tài khoản/vai trò mạnh hơn mình.
 - Nhập sai mật khẩu 5 lần liên tiếp thì tài khoản tạm khóa 15 phút (HTTP 423). Admin gỡ được bằng **Gỡ tạm khóa**; đặt lại mật khẩu cũng gỡ khóa. Phiên đang mở không bị ảnh hưởng.
 
 Thêm quyền mới: khai báo mã trong `permissions.js`, gắn vào thao tác trong bảng `ROUTES` của `admin.mjs` (hoặc gọi `hasPermissions`), rồi dùng `can("MÃ_QUYỀN")` ở giao diện để ẩn/hiện nút.
+
+## Tin nhắn
+
+Trang `/messages` cho hai tài khoản nhắn tin riêng với nhau. Trong kết quả hoặc lịch sử bài làm, nút **Hỏi giáo viên về câu này** gửi kèm câu hỏi, câu trả lời và đáp án; server tự lấy nội dung từ bài đã nộp của người gửi.
+
+- `CHAT_USE` cho phép nhắn tin; `CHAT_ANYONE` cho phép nhắn bất kỳ ai và được học viên nhắn tới. Một trong hai người phải có `CHAT_ANYONE`, nên mặc định học viên nhắn được với giáo viên và người quản lý nhưng không nhắn được cho nhau. Muốn mở cho học viên, cấp `CHAT_ANYONE` cho vai trò của họ.
+- Chỉ hai người trong cuộc đọc được tin nhắn qua app, admin cũng không xem được. API nhận ID người kia chứ không nhận ID hội thoại. Tin nhắn không được mã hóa trong MongoDB: ai có quyền truy cập DB vẫn đọc được.
+- Tin mới, trạng thái online và số tin chưa đọc đến qua Server-Sent Events (`/api/chat/events`). Tab đang ẩn ngắt kết nối và tải lại khi mở ra. Danh sách kết nối nằm trong bộ nhớ của một tiến trình; nếu chạy nhiều tiến trình thì cần kênh chung như Redis hoặc MongoDB change streams.
+- Mỗi tin tối đa 2000 ký tự, mỗi tài khoản gửi tối đa 30 tin/phút. Dữ liệu nằm ở `chat_conversations` và `chat_messages`.
 
 ## Bàn phím Cyrillic
 
@@ -172,6 +181,7 @@ src/
     history/page.jsx           # Lịch sử
     history/[id]/page.jsx      # Xem lại bài từ MongoDB
     guide/page.jsx             # Hướng dẫn học
+    messages/page.jsx          # Tin nhắn
     admin/page.jsx             # Trang quản trị
     api/**/route.js            # Next.js Route Handlers
   styles/
@@ -180,6 +190,7 @@ src/
     responsive.css             # Bố cục điện thoại / máy tính bảng cho toàn site
   providers/
     trainer-provider.jsx       # React context & trạng thái phiên học
+    chat-provider.jsx          # Kết nối tin nhắn trực tiếp & số chưa đọc
   components/
     layout/                    # Khung ứng dụng và nút đổi giao diện
     ui/                        # Thành phần dùng chung (phân trang, chế độ)
@@ -204,6 +215,7 @@ src/
       auth/accounts.mjs        # Tài khoản, băm mật khẩu, phiên & tạm khóa
       auth/roles.mjs           # Vai trò và quyền của tài khoản
       admin/admin.mjs          # Nghiệp vụ và API quản trị
+      chat/                    # Tin nhắn: lưu trữ, API và luồng SSE
       ai/openai-client.mjs     # OpenAI Responses và schema
       exam/
         exam-service.mjs       # Các thao tác đề và lịch sử

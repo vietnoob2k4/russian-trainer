@@ -14,6 +14,8 @@ export function fakeDatabase() {
     account_sessions: [],
     password_reset_requests: [],
     blog_posts: [],
+    chat_conversations: [],
+    chat_messages: [],
   };
   const state = { readError: false, writeError: false, failWritesTo: null };
   const get = (doc, key) =>
@@ -38,7 +40,9 @@ export function fakeDatabase() {
                   : "$lt" in value
                     ? get(doc, key) < value.$lt
                     : value.$in.includes(get(doc, key))
-          : get(doc, key) === value,
+          : Array.isArray(get(doc, key))
+            ? get(doc, key).includes(value)
+            : get(doc, key) === value,
     );
   const db = {
     collection(name) {
@@ -94,7 +98,16 @@ export function fakeDatabase() {
             rows[name].push(row);
           }
           if (row) {
-            Object.assign(row, structuredClone(update.$set || {}));
+            const put = (path, change) => {
+              const parts = path.split(".");
+              const key = parts.pop();
+              const parent = parts.reduce((o, part) => (o[part] ??= {}), row);
+              parent[key] = change(parent[key]);
+            };
+            for (const [path, value] of Object.entries(update.$set || {}))
+              put(path, () => structuredClone(value));
+            for (const [path, value] of Object.entries(update.$inc || {}))
+              put(path, (old = 0) => old + value);
             for (const key of Object.keys(update.$unset || {})) delete row[key];
           }
           return { matchedCount: row ? 1 : 0 };
