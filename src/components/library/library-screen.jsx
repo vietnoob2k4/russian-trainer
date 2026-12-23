@@ -20,7 +20,7 @@ export function LibraryScreen() {
     error,
     run,
     databaseSettings,
-    canCreate,
+    can,
     lang,
   } = useTrainer();
   const resource = usePaginatedResource("/api/exams");
@@ -116,7 +116,7 @@ export function LibraryScreen() {
                 `Случайный тест · ${settings.level} · ${settings.count} вопр.`,
               )}
             </button>
-            {canCreate && (
+            {can("EXAM_SEED") && (
               <>
                 <button
                   className="primary"
@@ -202,7 +202,7 @@ export function LibraryScreen() {
                   )}
                 </h2>
                 <p>
-                  {canCreate
+                  {can("EXAM_SEED")
                     ? pick(
                         lang,
                         "Nhấn “Thêm 6 đề mẫu vào kho” để luyện ngay, hoặc quay lại và chọn “Tạo đề mới bằng AI”.",

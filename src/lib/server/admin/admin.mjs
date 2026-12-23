@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { exerciseTypes } from "../../shared/exercise-types.js";
+import { hasPermissions } from "../../shared/permissions.js";
 import { createBlogStore } from "../blog/blog-store.mjs";
 
 const fail = (message, status = 400) =>
@@ -264,14 +265,51 @@ export function createAdminStore(db) {
   };
 }
 
+// Operation codes needed by each action; an action that is not listed does not
+// exist. Account and role actions are checked again inside the account store,
+// against the rights the acting user holds at the moment of saving.
+const ROUTES = {
+  overview: { list: ["OVERVIEW_VIEW"] },
+  users: {
+    list: ["USER_VIEW"],
+    create: ["USER_CREATE"],
+    update: ["USER_UPDATE"],
+    unlock: ["USER_UPDATE"],
+    password: ["USER_PASSWORD"],
+    recovery: ["USER_PASSWORD"],
+    "dismiss-reset": ["USER_PASSWORD"],
+  },
+  roles: {
+    list: ["ROLE_VIEW"],
+    create: ["ROLE_MANAGE"],
+    update: ["ROLE_MANAGE"],
+    delete: ["ROLE_MANAGE"],
+  },
+  exams: {
+    list: ["EXAM_VIEW"],
+    detail: ["EXAM_VIEW"],
+    update: ["EXAM_MANAGE"],
+  },
+  questions: { list: ["QUESTION_VIEW"] },
+  attempts: { list: ["ATTEMPT_VIEW"], detail: ["ATTEMPT_VIEW"] },
+  blog: {
+    list: ["BLOG_VIEW"],
+    detail: ["BLOG_VIEW"],
+    create: ["BLOG_CREATE"],
+    generate: ["BLOG_CREATE"],
+    seed: ["BLOG_CREATE"],
+    update: ["BLOG_UPDATE"],
+    delete: ["BLOG_DELETE"],
+  },
+  settings: { list: ["SETTINGS_VIEW"] },
+};
+
 export async function handleAdmin(request, connection, user, env) {
   if (!user)
     return json(
       { error: "Hãy đăng nhập để tiếp tục.", code: "AUTH_REQUIRED" },
       401,
     );
-  if (!user.isAdmin)
-    return json({ error: "Chỉ quản trị viên được mở chức năng này." }, 403);
   if (request.method !== "POST")
     return json({ error: "Phương thức không hỗ trợ." }, 405);
   try {
@@ -284,7 +322,21 @@ export async function handleAdmin(request, connection, user, env) {
     if (!body || typeof body !== "object" || Array.isArray(body))
       throw fail("Dữ liệu không hợp lệ.");
     const section = new URL(request.url).pathname.slice("/api/admin/".length);
-    const users = await connection.accounts.listUsers();
+    if (!Object.hasOwn(ROUTES, section))
+      throw fail("Không tìm thấy chức năng quản trị.", 404);
+    const action = body.action || "list";
+    if (typeof action !== "string" || !Object.hasOwn(ROUTES[section], action))
+      throw fail("Thao tác quản trị không hợp lệ.");
+    if (!hasPermissions(user, ROUTES[section][action]))
+      return json(
+        {
+          error: "Tài khoản của bạn chưa được cấp quyền này.",
+          code: "FORBIDDEN",
+        },
+        403,
+      );
+    const { accounts } = connection;
+    const users = await accounts.listUsers();
     switch (section) {
       case "overview":
         return json({
@@ -294,22 +346,34 @@ export async function handleAdmin(request, connection, user, env) {
         });
       case "users":
         return json(
-          body.action && body.action !== "list"
-            ? await connection.accounts.manageUser(body, user)
-            : {
+          action === "list"
+            ? {
                 users,
-                resetRequests:
-                  typeof connection.accounts.listResetRequests === "function"
-                    ? await connection.accounts.listResetRequests()
-                    : [],
-              },
+                roles: await accounts.listRoles(),
+                resetRequests: hasPermissions(user, ["USER_PASSWORD"])
+                  ? await accounts.listResetRequests()
+                  : [],
+              }
+            : await accounts.manageUser(body, user),
+        );
+      case "roles":
+        return json(
+          action === "list"
+            ? { roles: await accounts.listRoles() }
+            : await accounts.manageRole(body, user),
         );
       case "exams":
         return json(await connection.admin.exams(body));
       case "questions":
         return json(await connection.admin.questions(body));
       case "attempts":
-        return json(await connection.admin.attempts(body, users));
+        return json({
+          ...(await connection.admin.attempts(body, users)),
+          // Names for the filter: this section does not require USER_VIEW.
+          ...(action === "list"
+            ? { users: users.map(({ id, username }) => ({ id, username })) }
+            : {}),
+        });
       case "blog":
         return json(await connection.admin.blog(body, env));
       case "settings":
@@ -319,8 +383,6 @@ export async function handleAdmin(request, connection, user, env) {
           model: env.OPENAI_MODEL || "gpt-4.1-mini",
           sessionHours: 12,
         });
-      default:
-        throw fail("Không tìm thấy chức năng quản trị.", 404);
     }
   } catch (error) {
     return json(

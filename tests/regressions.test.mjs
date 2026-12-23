@@ -204,7 +204,7 @@ test("login attempts are limited per client address", async (t) => {
   for (let i = 0; i < 10; i++)
     assert.equal(
       (await app.fetch(request("/api/auth/login", wrong), "10.0.0.1")).status,
-      401,
+      i < 4 ? 401 : 423,
     );
   assert.equal(
     (await app.fetch(request("/api/auth/login", wrong), "10.0.0.1")).status,
@@ -214,7 +214,7 @@ test("login attempts are limited per client address", async (t) => {
   assert.equal(
     (
       await app.fetch(
-        request("/api/auth/login", credentials.teacher),
+        request("/api/auth/login", credentials.student),
         "10.0.0.2",
       )
     ).status,

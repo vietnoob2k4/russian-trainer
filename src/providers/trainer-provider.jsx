@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { hasPermissions } from "@/lib/shared/permissions";
 import { defaultSettings } from "@/lib/client/constants";
 import {
   DEFAULT_LANG,
@@ -146,6 +147,13 @@ export function TrainerProvider({ children }) {
             resetExamState();
             setHistory([]);
           }
+          // The server resolves permissions on every request; ours are stale
+          // when it refuses, so reload them to bring the menu up to date.
+          if (data.code === "FORBIDDEN")
+            void fetch("/api/status", { cache: "no-store" })
+              .then((r) => (r.ok ? r.json() : null))
+              .then((next) => next && setStatus(next))
+              .catch(() => {});
           if (data.code === "DB_REQUIRED") {
             setStatus((s) => ({ ...s, dbConnected: false }));
             setSetupSkipped(false);
@@ -616,7 +624,7 @@ export function TrainerProvider({ children }) {
     isRu: lang === "ru",
     status,
     user,
-    canCreate: user?.role === "teacher",
+    can: (...codes) => hasPermissions(user, codes),
     authenticate,
     logout,
     speechDrafts,

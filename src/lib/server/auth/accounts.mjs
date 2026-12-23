@@ -6,25 +6,49 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { promisify } from "node:util";
+import { covers, hasPermissions } from "../../shared/permissions.js";
+import {
+  accessOf,
+  applyRoleChange,
+  parseRoleCodes,
+  roleCodesOf,
+  roleFields,
+  rolesOf,
+} from "./roles.mjs";
 
 const derive = promisify(scrypt);
 const SESSION_MS = 12 * 60 * 60 * 1000;
 const RESET_REQUEST_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_FAILED_LOGINS = 5;
+const LOCKOUT_MS = 15 * 60 * 1000;
+const USER_ACTIONS = {
+  create: "USER_CREATE",
+  update: "USER_UPDATE",
+  unlock: "USER_UPDATE",
+  password: "USER_PASSWORD",
+  recovery: "USER_PASSWORD",
+  "dismiss-reset": "USER_PASSWORD",
+};
 const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const authenticatedVersion = Symbol("authenticatedVersion");
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 const fail = (message, status) => Object.assign(new Error(message), { status });
-const adminOf = (user) => user.admin ?? user.role === "teacher";
-const publicUser = (user) => ({
-  id: user.id,
-  username: user.username,
-  role: user.role,
-  isAdmin: adminOf(user),
-});
-const authenticatedUser = (user) =>
-  Object.defineProperty(publicUser(user), authenticatedVersion, {
+const publicUser = (user, installation) => {
+  const access = accessOf(installation, roleCodesOf(user));
+  return {
+    id: user.id,
+    username: user.username,
+    role: roleFields(roleCodesOf(user)).role,
+    ...access,
+  };
+};
+const authenticatedUser = (user, installation) =>
+  Object.defineProperty(publicUser(user, installation), authenticatedVersion, {
     value: user.sessionVersion || 0,
   });
+const lockEnd = (entry) => new Date(entry?.lockedUntil || 0).getTime();
+const forbidden = () =>
+  fail("Tài khoản của bạn chưa được cấp quyền thực hiện thao tác này.", 403);
 const usernameOf = (value) =>
   typeof value === "string" ? value.trim().toLowerCase() : "";
 const normalizeRecoveryCode = (value) =>
@@ -67,6 +91,36 @@ async function createPasswordFields(password) {
   };
 }
 
+async function matches(secret, salt, expectedHash) {
+  // Hash even when there is nothing to compare with, so that the response time
+  // does not tell whether the account exists.
+  const actual = await hashPassword(secret, salt || "0".repeat(32));
+  return (
+    !!expectedHash &&
+    timingSafeEqual(
+      Buffer.from(actual, "hex"),
+      Buffer.from(expectedHash, "hex"),
+    )
+  );
+}
+
+/** Installs a new password: signs out old sessions and lifts any lockout. */
+function applyPassword(user, passwordFields) {
+  Object.assign(user, passwordFields, { sessionVersion: randomUUID() });
+  clearLockout(user);
+}
+
+function clearLockout(user) {
+  delete user.failedLogins;
+  delete user.lockedUntil;
+}
+
+function clearRecovery(user) {
+  delete user.recoverySalt;
+  delete user.recoveryHash;
+  delete user.recoveryCreatedAt;
+}
+
 // The initial two accounts are installed atomically. Subsequent account edits
 // use a revision check so concurrent admins cannot overwrite one another.
 export function createAccountStore(db, now = Date.now) {
@@ -76,6 +130,87 @@ export function createAccountStore(db, now = Date.now) {
 
   async function clearPendingReset(userId) {
     await resetRequests.deleteMany({ userId }).catch(() => {});
+  }
+
+  // Failed logins for names that cannot log in. They get the same answers as
+  // real accounts, so a lockout does not reveal which names exist.
+  const unknownLogins = new Map();
+
+  /**
+   * Runs `change` on a copy of the installation and saves it, starting over
+   * when someone else saved in between. Throwing from `change` saves nothing.
+   */
+  async function mutate(change) {
+    for (let retry = 0; retry < 5; retry++) {
+      const installation = await accounts.findOne({ _id: "installation" });
+      if (!installation) throw fail("Chưa thiết lập tài khoản.", 409);
+      const draft = {
+        users: installation.users.map((u) => ({ ...u })),
+        roles: installation.roles,
+      };
+      const value = await change(draft);
+      const result = await accounts.updateOne(
+        {
+          _id: "installation",
+          revision: installation.revision ?? { $exists: false },
+        },
+        {
+          $set: {
+            users: draft.users,
+            ...(draft.roles ? { roles: draft.roles } : {}),
+            revision: (installation.revision || 0) + 1,
+          },
+        },
+      );
+      if (result.matchedCount) return value;
+    }
+    throw fail("Tài khoản vừa được cập nhật ở nơi khác. Hãy thử lại.", 409);
+  }
+
+  /** The acting user as currently stored; the request may hold an old copy. */
+  function currentActor(installation, actor, permission) {
+    const stored = installation.users.find((u) => u.id === actor?.id);
+    const current =
+      stored && !stored.disabled ? publicUser(stored, installation) : null;
+    if (!hasPermissions(current, [permission])) throw forbidden();
+    return current;
+  }
+
+  function assertNotLocked(entry) {
+    const left = lockEnd(entry) - now();
+    if (left > 0)
+      throw fail(
+        `Tài khoản tạm khóa do nhập sai nhiều lần. Hãy thử lại sau ${Math.ceil(left / 60000)} phút.`,
+        423,
+      );
+  }
+
+  function countFailure(entry) {
+    entry.failedLogins = (entry.failedLogins || 0) + 1;
+    if (entry.failedLogins < MAX_FAILED_LOGINS) return;
+    entry.failedLogins = 0;
+    entry.lockedUntil = new Date(now() + LOCKOUT_MS);
+  }
+
+  /** Counts a wrong password and always throws the answer for the client. */
+  async function rejectLogin(username, userId) {
+    let entry;
+    if (userId) {
+      entry = await mutate(({ users }) => {
+        const user = users.find((u) => u.id === userId);
+        if (user && lockEnd(user) <= now()) countFailure(user);
+        return user;
+      });
+    } else {
+      entry = unknownLogins.get(username) || {};
+      if (lockEnd(entry) <= now()) countFailure(entry);
+      unknownLogins.delete(username);
+      unknownLogins.set(username, entry);
+      if (unknownLogins.size > 1000)
+        unknownLogins.delete(unknownLogins.keys().next().value);
+    }
+    assertNotLocked(entry);
+    throw fail("Tên đăng nhập hoặc mật khẩu không đúng.", 401);
   }
 
   return {
@@ -108,8 +243,7 @@ export function createAccountStore(db, now = Date.now) {
         users.push({
           id: randomUUID(),
           username,
-          role,
-          admin: role === "teacher",
+          ...roleFields([role === "teacher" ? "admin" : role]),
           createdAt: new Date(now()),
           salt,
           passwordHash: await hashPassword(password, salt),
@@ -129,7 +263,7 @@ export function createAccountStore(db, now = Date.now) {
           throw fail("Tài khoản đã được thiết lập. Hãy đăng nhập.", 409);
         throw error;
       }
-      return authenticatedUser(users[0]);
+      return authenticatedUser(users[0], { users });
     },
     async login(body) {
       const username = usernameOf(body?.username);
@@ -138,17 +272,17 @@ export function createAccountStore(db, now = Date.now) {
         throw fail("Tên đăng nhập hoặc mật khẩu không đúng.", 401);
       const installation = await accounts.findOne({ _id: "installation" });
       const user = installation?.users.find((u) => u.username === username);
-      const actual = await hashPassword(password, user?.salt || "0".repeat(32));
-      if (
-        !user ||
-        user.disabled ||
-        !timingSafeEqual(
-          Buffer.from(actual, "hex"),
-          Buffer.from(user.passwordHash, "hex"),
-        )
-      )
-        throw fail("Tên đăng nhập hoặc mật khẩu không đúng.", 401);
-      return authenticatedUser(user);
+      const usable = user && !user.disabled;
+      const valid = await matches(password, user?.salt, user?.passwordHash);
+      assertNotLocked(usable ? user : unknownLogins.get(username));
+      if (!usable || !valid)
+        await rejectLogin(username, usable ? user.id : undefined);
+      if (user.failedLogins || user.lockedUntil)
+        await mutate(({ users }) => {
+          const current = users.find((u) => u.id === user.id);
+          if (current) clearLockout(current);
+        });
+      return authenticatedUser(user, installation);
     },
     async createSession(user) {
       const installation = await accounts.findOne({ _id: "installation" });
@@ -176,16 +310,26 @@ export function createAccountStore(db, now = Date.now) {
       return user &&
         !user.disabled &&
         (user.sessionVersion || 0) === (session.version || 0)
-        ? publicUser(user)
+        ? publicUser(user, installation)
         : null;
     },
     async listUsers() {
       const installation = await accounts.findOne({ _id: "installation" });
       return (installation?.users || []).map((u) => ({
-        ...publicUser(u),
+        ...publicUser(u, installation),
         disabled: !!u.disabled,
+        lockedUntil: lockEnd(u) > now() ? new Date(lockEnd(u)) : null,
         hasRecoveryCode: !!u.recoveryHash,
         createdAt: u.createdAt || installation.createdAt,
+      }));
+    },
+    async listRoles() {
+      const installation = await accounts.findOne({ _id: "installation" });
+      const users = installation?.users || [];
+      return rolesOf(installation).map((role) => ({
+        ...role,
+        userCount: users.filter((u) => roleCodesOf(u).includes(role.code))
+          .length,
       }));
     },
     async listResetRequests() {
@@ -229,251 +373,197 @@ export function createAccountStore(db, now = Date.now) {
       }
       return { requested: true };
     },
-    async generateRecoveryCode(userId) {
-      for (let retry = 0; retry < 5; retry++) {
-        const installation = await accounts.findOne({ _id: "installation" });
-        if (!installation) throw fail("Chưa thiết lập tài khoản.", 409);
-        const users = installation.users.map((u) => ({ ...u }));
-        const target = users.find((u) => u.id === userId);
+    /** `authorize(installation, target)` may veto by throwing. */
+    async generateRecoveryCode(userId, authorize) {
+      const recoveryCode = generateRecoveryCodeText();
+      const recoverySalt = randomBytes(16).toString("hex");
+      const recoveryHash = await hashPassword(
+        normalizeRecoveryCode(recoveryCode),
+        recoverySalt,
+      );
+      const username = await mutate((installation) => {
+        const target = installation.users.find((u) => u.id === userId);
+        authorize?.(installation, target);
         if (!target || target.disabled)
           throw fail("Tài khoản không khả dụng.", 404);
-        const recoveryCode = generateRecoveryCodeText();
-        const recoverySalt = randomBytes(16).toString("hex");
-        const recoveryHash = await hashPassword(
-          normalizeRecoveryCode(recoveryCode),
+        Object.assign(target, {
           recoverySalt,
-        );
-        target.recoverySalt = recoverySalt;
-        target.recoveryHash = recoveryHash;
-        target.recoveryCreatedAt = new Date(now());
-        const result = await accounts.updateOne(
-          {
-            _id: "installation",
-            revision: installation.revision ?? { $exists: false },
-          },
-          { $set: { users, revision: (installation.revision || 0) + 1 } },
-        );
-        if (result.matchedCount) {
-          await clearPendingReset(target.id);
-          return { recoveryCode, username: target.username };
-        }
-      }
-      throw fail("Tài khoản vừa được cập nhật ở nơi khác. Hãy thử lại.", 409);
+          recoveryHash,
+          recoveryCreatedAt: new Date(now()),
+        });
+        return target.username;
+      });
+      await clearPendingReset(userId);
+      return { recoveryCode, username };
     },
     async resetPasswordWithCode(body) {
       const username = usernameOf(body?.username);
       const code = normalizeRecoveryCode(body?.recoveryCode);
-      const password = body?.password;
       if (!username || !code || code.length > 64)
         throw fail("Tên đăng nhập hoặc mã khôi phục không đúng.", 401);
-      const passwordFields = await createPasswordFields(password);
-      for (let retry = 0; retry < 5; retry++) {
-        const installation = await accounts.findOne({ _id: "installation" });
-        if (!installation) throw fail("Chưa thiết lập tài khoản.", 409);
-        const users = installation.users.map((u) => ({ ...u }));
-        const target = users.find((u) => u.username === username);
-        const actual = await hashPassword(
+      const passwordFields = await createPasswordFields(body?.password);
+      const target = await mutate(async ({ users }) => {
+        const user = users.find((u) => u.username === username);
+        const valid = await matches(
           code,
-          target?.recoverySalt || "0".repeat(32),
+          user?.recoverySalt,
+          user?.recoveryHash,
         );
-        if (
-          !target ||
-          target.disabled ||
-          !target.recoveryHash ||
-          !timingSafeEqual(
-            Buffer.from(actual, "hex"),
-            Buffer.from(target.recoveryHash, "hex"),
-          )
-        )
+        if (!valid || user.disabled)
           throw fail("Tên đăng nhập hoặc mã khôi phục không đúng.", 401);
-        Object.assign(target, passwordFields, { sessionVersion: randomUUID() });
-        delete target.recoverySalt;
-        delete target.recoveryHash;
-        delete target.recoveryCreatedAt;
-        const result = await accounts.updateOne(
-          {
-            _id: "installation",
-            revision: installation.revision ?? { $exists: false },
-          },
-          { $set: { users, revision: (installation.revision || 0) + 1 } },
-        );
-        if (result.matchedCount) {
-          await clearPendingReset(target.id);
-          return { reset: true, username: target.username };
-        }
-      }
-      throw fail("Tài khoản vừa được cập nhật ở nơi khác. Hãy thử lại.", 409);
+        applyPassword(user, passwordFields);
+        clearRecovery(user);
+        return user;
+      });
+      await clearPendingReset(target.id);
+      return { reset: true, username: target.username };
     },
     async resetPasswordWithMaster(body) {
       const username = usernameOf(body?.username);
       if (!/^[a-z0-9_.-]{3,40}$/.test(username))
         throw fail("Tên đăng nhập gồm 3–40 ký tự a–z, số, _, . hoặc -.", 400);
       const passwordFields = await createPasswordFields(body?.password);
-      for (let retry = 0; retry < 5; retry++) {
-        const installation = await accounts.findOne({ _id: "installation" });
-        if (!installation) throw fail("Chưa thiết lập tài khoản.", 409);
-        const users = installation.users.map((u) => ({ ...u }));
-        const target = users.find((u) => u.username === username);
-        if (!target || target.disabled)
+      const target = await mutate(({ users }) => {
+        const user = users.find((u) => u.username === username);
+        if (!user || user.disabled)
           throw fail("Không thể đặt lại mật khẩu cho tài khoản này.", 400);
-        Object.assign(target, passwordFields, { sessionVersion: randomUUID() });
-        delete target.recoverySalt;
-        delete target.recoveryHash;
-        delete target.recoveryCreatedAt;
-        const result = await accounts.updateOne(
-          {
-            _id: "installation",
-            revision: installation.revision ?? { $exists: false },
-          },
-          { $set: { users, revision: (installation.revision || 0) + 1 } },
-        );
-        if (result.matchedCount) {
-          await clearPendingReset(target.id);
-          return { reset: true, username: target.username };
-        }
-      }
-      throw fail("Tài khoản vừa được cập nhật ở nơi khác. Hãy thử lại.", 409);
+        applyPassword(user, passwordFields);
+        clearRecovery(user);
+        return user;
+      });
+      await clearPendingReset(target.id);
+      return { reset: true, username: target.username };
     },
     async changePassword(userId, body) {
       const currentPassword = body?.currentPassword;
       if (typeof currentPassword !== "string" || currentPassword.length > 128)
         throw fail("Mật khẩu hiện tại không đúng.", 401);
       const passwordFields = await createPasswordFields(body?.newPassword);
-      for (let retry = 0; retry < 5; retry++) {
-        const installation = await accounts.findOne({ _id: "installation" });
-        if (!installation) throw fail("Chưa thiết lập tài khoản.", 409);
-        const users = installation.users.map((u) => ({ ...u }));
-        const target = users.find((u) => u.id === userId);
-        const actual = await hashPassword(
+      const user = await mutate(async (installation) => {
+        const target = installation.users.find((u) => u.id === userId);
+        const valid = await matches(
           currentPassword,
-          target?.salt || "0".repeat(32),
+          target?.salt,
+          target?.passwordHash,
         );
-        if (
-          !target ||
-          target.disabled ||
-          !timingSafeEqual(
-            Buffer.from(actual, "hex"),
-            Buffer.from(target.passwordHash, "hex"),
-          )
-        )
+        if (!valid || target.disabled)
           throw fail("Mật khẩu hiện tại không đúng.", 401);
-        Object.assign(target, passwordFields, { sessionVersion: randomUUID() });
-        const result = await accounts.updateOne(
-          {
-            _id: "installation",
-            revision: installation.revision ?? { $exists: false },
-          },
-          { $set: { users, revision: (installation.revision || 0) + 1 } },
-        );
-        if (result.matchedCount) {
-          await clearPendingReset(target.id);
-          return { changed: true, user: authenticatedUser(target) };
-        }
-      }
-      throw fail("Tài khoản vừa được cập nhật ở nơi khác. Hãy thử lại.", 409);
+        applyPassword(target, passwordFields);
+        return authenticatedUser(target, installation);
+      });
+      await clearPendingReset(userId);
+      return { changed: true, user };
     },
     async manageUser(body, actor) {
-      if (!actor?.isAdmin) throw fail("Bạn không có quyền quản trị.", 403);
       const action = body?.action;
-      if (
-        !["create", "update", "password", "recovery", "dismiss-reset"].includes(
-          action,
-        )
-      )
+      if (typeof action !== "string" || !Object.hasOwn(USER_ACTIONS, action))
         throw fail("Thao tác tài khoản không hợp lệ.", 400);
+      if (!hasPermissions(actor, [USER_ACTIONS[action]])) throw forbidden();
+      // Checked against the stored actor on every try. Someone who may edit
+      // accounts must not reach accounts or roles stronger than their own.
+      const authorize = (installation, target, codes = []) => {
+        const current = currentActor(installation, actor, USER_ACTIONS[action]);
+        const affected = [...(target ? roleCodesOf(target) : []), ...codes];
+        const access = accessOf(installation, affected, {
+          includeInactive: true,
+        });
+        if (target?.id !== actor.id && !covers(current, access))
+          throw fail(
+            "Bạn không thể thao tác trên tài khoản hoặc vai trò có quyền cao hơn mình.",
+            403,
+          );
+      };
       if (action === "dismiss-reset") {
         if (typeof body.id !== "string" || !body.id)
           throw fail("Không tìm thấy tài khoản.", 404);
+        const installation = await accounts.findOne({ _id: "installation" });
+        const target = installation?.users.find((u) => u.id === body.id);
+        if (target) authorize(installation, target);
         await clearPendingReset(body.id);
         return { dismissed: true };
       }
-      if (action === "recovery") {
-        const installation = await accounts.findOne({ _id: "installation" });
-        if (!installation) throw fail("Chưa thiết lập tài khoản.", 409);
-        const currentActor = installation.users.find((u) => u.id === actor.id);
-        if (!currentActor || currentActor.disabled || !adminOf(currentActor))
-          throw fail("Bạn không có quyền quản trị.", 403);
-        return this.generateRecoveryCode(body.id);
-      }
-      let passwordFields;
-      if (action === "create" || action === "password") {
-        passwordFields = await createPasswordFields(body.password);
-      }
-      if (
-        action === "create" &&
-        !/^[a-z0-9_.-]{3,40}$/.test(usernameOf(body.username))
-      )
+      if (action === "recovery")
+        return this.generateRecoveryCode(body.id, authorize);
+      const passwordFields =
+        action === "create" || action === "password"
+          ? await createPasswordFields(body.password)
+          : null;
+      const username = usernameOf(body.username);
+      if (action === "create" && !/^[a-z0-9_.-]{3,40}$/.test(username))
         throw fail(
           "Tên đăng nhập không hợp lệ (3–40 ký tự a–z, số, _, . hoặc -).",
           400,
         );
-      if (
-        action !== "password" &&
-        !["admin", "teacher", "student"].includes(body.role)
-      )
-        throw fail("Vai trò không hợp lệ.", 400);
       if (action === "update" && typeof body.disabled !== "boolean")
         throw fail("Trạng thái tài khoản không hợp lệ.", 400);
-      for (let retry = 0; retry < 5; retry++) {
-        const installation = await accounts.findOne({ _id: "installation" });
-        if (!installation) throw fail("Chưa thiết lập tài khoản.", 409);
-        const currentActor = installation.users.find((u) => u.id === actor.id);
-        if (!currentActor || currentActor.disabled || !adminOf(currentActor))
-          throw fail("Bạn không có quyền quản trị.", 403);
-        const users = installation.users.map((u) => ({ ...u }));
+      const user = await mutate((installation) => {
+        const { users } = installation;
+        const codes = ["create", "update"].includes(action)
+          ? parseRoleCodes(body, installation)
+          : undefined;
         let changed;
         if (action === "create") {
+          authorize(installation, null, codes);
           if (users.length >= 200)
             throw fail("Ứng dụng hiện hỗ trợ tối đa 200 tài khoản.", 409);
-          if (users.some((u) => u.username === usernameOf(body.username)))
+          if (users.some((u) => u.username === username))
             throw fail("Tên đăng nhập đã tồn tại.", 409);
           changed = {
             id: randomUUID(),
-            username: usernameOf(body.username),
-            role: body.role === "student" ? "student" : "teacher",
-            admin: body.role === "admin",
+            username,
+            ...roleFields(codes),
             ...passwordFields,
             createdAt: new Date(now()),
           };
           users.push(changed);
         } else {
           changed = users.find((u) => u.id === body.id);
+          authorize(installation, changed, codes);
           if (!changed) throw fail("Không tìm thấy tài khoản.", 404);
-          if (action === "password") Object.assign(changed, passwordFields);
+          if (action === "unlock") clearLockout(changed);
+          else if (action === "password")
+            applyPassword(changed, passwordFields);
           else {
+            const own = roleCodesOf(changed);
             if (
               changed.id === actor.id &&
-              (body.disabled || body.role !== "admin")
+              (body.disabled ||
+                own.length !== codes.length ||
+                !own.every((code) => codes.includes(code)))
             )
               throw fail(
-                "Bạn không thể tự khóa hoặc bỏ quyền quản trị của mình.",
+                "Bạn không thể tự khóa hoặc đổi vai trò của chính mình.",
                 409,
               );
-            Object.assign(changed, {
-              role: body.role === "student" ? "student" : "teacher",
-              admin: body.role === "admin",
+            Object.assign(changed, roleFields(codes), {
               disabled: body.disabled,
+              sessionVersion: randomUUID(),
             });
           }
-          changed.sessionVersion = randomUUID();
         }
-        if (!users.some((u) => adminOf(u) && !u.disabled))
+        if (!users.some((u) => roleCodesOf(u).includes("admin") && !u.disabled))
           throw fail("Cần giữ ít nhất một quản trị viên đang hoạt động.", 409);
-        const result = await accounts.updateOne(
-          {
-            _id: "installation",
-            revision: installation.revision ?? { $exists: false },
-          },
-          { $set: { users, revision: (installation.revision || 0) + 1 } },
-        );
-        if (result.matchedCount) {
-          if (action === "password") await clearPendingReset(changed.id);
-          return {
-            user: { ...publicUser(changed), disabled: !!changed.disabled },
-          };
-        }
-      }
-      throw fail("Tài khoản vừa được cập nhật ở nơi khác. Hãy thử lại.", 409);
+        return {
+          ...publicUser(changed, installation),
+          disabled: !!changed.disabled,
+        };
+      });
+      if (action === "password") await clearPendingReset(user.id);
+      return { user };
+    },
+    async manageRole(body, actor) {
+      if (!["create", "update", "delete"].includes(body?.action))
+        throw fail("Thao tác vai trò không hợp lệ.", 400);
+      return mutate((installation) => {
+        const current = currentActor(installation, actor, "ROLE_MANAGE");
+        return applyRoleChange(installation, body, (permissions) => {
+          if (!covers(current, { isAdmin: false, permissions }))
+            throw fail(
+              "Bạn chỉ được cấp những quyền mà chính bạn đang có.",
+              403,
+            );
+        });
+      });
     },
     async logout(token) {
       if (token) await sessions.deleteOne({ _id: digest(token) });

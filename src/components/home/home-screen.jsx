@@ -28,7 +28,7 @@ export function HomeScreen() {
     busy,
     error,
     start,
-    canCreate,
+    can,
     lang,
   } = useTrainer();
   const scoredHistory = history.filter((x) => Number.isFinite(x.score));
@@ -330,7 +330,7 @@ export function HomeScreen() {
                 "Случайный вариант · Без вызова ИИ",
               )}
             </button>
-            {settings.mode === "ai" && canCreate && (
+            {settings.mode === "ai" && can("EXAM_GENERATE") && (
               <button
                 className="secondary full spaced"
                 disabled={busy || !status?.ai}
@@ -340,7 +340,7 @@ export function HomeScreen() {
               </button>
             )}
             <p className="button-note">
-              {canCreate
+              {can("EXAM_GENERATE")
                 ? pick(
                     lang,
                     "Chỉ nút tạo mới dùng AI ra đề và tự lưu đề vào MongoDB.",

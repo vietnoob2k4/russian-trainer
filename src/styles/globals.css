@@ -32,8 +32,8 @@
   margin: 24px 0;
 }
 .admin-tabs button {
-  flex: 1;
-  min-width: 110px;
+  flex: 0 1 auto;
+  white-space: nowrap;
 }
 .admin-stats {
   display: grid;
@@ -181,9 +181,6 @@
   }
   .admin-tabs {
     gap: 8px;
-  }
-  .admin-tabs button {
-    min-width: 95px;
   }
   .admin-attempt {
     flex-wrap: wrap;
@@ -4630,4 +4627,59 @@ footer.blog-footer {
     flex-direction: column;
     align-items: flex-start;
   }
+}
+.role-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  width: 100%;
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.permission-matrix {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.permission-matrix fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 10px 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.role-picker legend,
+.permission-matrix legend {
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.role-picker legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+.role-picker label,
+.permission-matrix label {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 14px;
+}
+.role-picker input,
+.permission-matrix input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  padding: 0;
+  accent-color: var(--red);
+}
+.role-picker label:has(:disabled),
+.permission-matrix label:has(:disabled) {
+  opacity: 0.65;
 }

@@ -7,6 +7,7 @@ import {
 } from "node:crypto";
 import { accountCookie, accountToken } from "../auth/accounts.mjs";
 import { handleAdmin } from "../admin/admin.mjs";
+import { hasPermissions } from "../../shared/permissions.js";
 import { connectDatabase, CLUSTER, DATABASE } from "../db/database.mjs";
 
 const SESSION_MS = 4 * 60 * 60 * 1000;
@@ -393,13 +394,17 @@ export function createBackend({
           } catch {
             return invalidBody();
           }
-          if (
-            user.role !== "teacher" &&
-            (url.pathname.startsWith("/api/exams/seed") || body?.fresh)
-          )
+          const required = url.pathname.startsWith("/api/exams/seed")
+            ? ["EXAM_SEED"]
+            : body?.fresh
+              ? ["EXAM_GENERATE"]
+              : [];
+          if (!hasPermissions(user, required))
             return json(
               {
-                error: "Chỉ tài khoản ra đề mới được tạo hoặc thêm đề vào kho.",
+                error:
+                  "Tài khoản của bạn chưa được cấp quyền tạo hoặc thêm đề vào kho.",
+                code: "FORBIDDEN",
               },
               403,
             );

@@ -354,6 +354,7 @@ test("archiving hides saved and random exams, preserves attempts, and supports r
 test("legacy teacher remains admin, invalid filters are rejected, failures are sanitized", async (t) => {
   const f = await fixture(t);
   delete f.rows.accounts[0].users[0].admin;
+  for (const user of f.rows.accounts[0].users) delete user.roles;
   delete f.rows.accounts[0].revision;
   assert.equal((await f.accounts.login(credentials.teacher)).isAdmin, true);
   assert.equal(

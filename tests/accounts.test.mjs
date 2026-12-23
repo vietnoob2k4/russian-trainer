@@ -69,7 +69,9 @@ test("setup is atomic, credentials are hashed, sessions survive backend restart 
   assert.deepEqual(Object.keys(teacher).sort(), [
     "id",
     "isAdmin",
+    "permissions",
     "role",
+    "roles",
     "username",
   ]);
   const token = await f.accounts.createSession(teacher);
@@ -253,7 +255,8 @@ test("login rate limit and database failures do not expose internals", async (t)
           }),
         )
       ).status,
-      401,
+      // The fifth wrong password also locks the account itself.
+      i < 4 ? 401 : 423,
     );
   assert.equal(
     (await app.fetch(request("/api/auth/login", credentials.student))).status,

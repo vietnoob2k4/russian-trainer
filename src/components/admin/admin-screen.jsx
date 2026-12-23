@@ -6,31 +6,26 @@ import { Pagination } from "@/components/ui/pagination";
 import { exerciseTypes } from "@/lib/shared/exercise-types";
 import { formatDate } from "@/lib/client/constants";
 import { exerciseTypeLabel, pick } from "@/lib/shared/i18n";
+import { adminSections } from "@/lib/shared/permissions";
 import { blogCategoryLabels } from "@/lib/shared/blog-seed-catalog";
-import {
-  BlogPostRow,
-  ExamRow,
-  getRoleOptions,
-  QuestionContent,
-  UserRow,
-} from "./admin-rows";
+import { BlogPostRow, ExamRow, QuestionContent, UserRow } from "./admin-rows";
+import { RolePanel, RolePicker } from "./role-panel";
 import { DetailDialog } from "./detail-dialog";
 
-const sections = [
-  ["overview", "Tổng quan", "Обзор"],
-  ["users", "Tài khoản", "Аккаунты"],
-  ["exams", "Đề thi", "Тесты"],
-  ["questions", "Câu hỏi", "Вопросы"],
-  ["blog", "Bài viết Blog", "Блог"],
-  ["attempts", "Bài làm", "Попытки"],
-  ["settings", "Hệ thống", "Система"],
-];
-
 export function AdminScreen() {
-  const { user, api, run, busy, error, navigate, lang } = useTrainer();
-  const [section, setSection] = useState("overview");
-  const [data, setData] = useState(null);
-  const [users, setUsers] = useState([]);
+  const { user, api, run, busy, error, navigate, lang, can } = useTrainer();
+  // The menu follows the user's permissions, like the server's checks do.
+  const sections = adminSections(user);
+  const [selected, setSelected] = useState("");
+  const section =
+    sections.find((module) => module.section === selected)?.section ||
+    sections[0]?.section;
+  const allowed = !!section;
+  // Kept with its section: losing a permission can switch sections while the
+  // old section's data is still here.
+  const [loaded, setLoaded] = useState(null);
+  const data = loaded?.section === section ? loaded.data : null;
+  const [owners, setOwners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [page, setPage] = useState(0);
@@ -42,7 +37,7 @@ export function AdminScreen() {
   const [newUser, setNewUser] = useState({
     username: "",
     password: "",
-    role: "student",
+    roles: ["student"],
   });
   const [blogGen, setBlogGen] = useState({
     topic: "",
@@ -63,14 +58,16 @@ export function AdminScreen() {
     bodyRu: "",
   });
   useEffect(() => {
-    if (!user?.isAdmin) return;
+    if (!allowed) return;
     let cancelled = false;
     setLoading(true);
     setLoadError("");
-    setData(null);
+    setLoaded(null);
     api(`/api/admin/${section}`, { ...filters, offset: page * 20 })
       .then((next) => {
-        if (!cancelled) setData(next);
+        if (cancelled) return;
+        setLoaded({ section, data: next });
+        if (section === "attempts") setOwners(next.users);
       })
       .catch((e) => {
         if (!cancelled) setLoadError(e.message);
@@ -81,21 +78,7 @@ export function AdminScreen() {
     return () => {
       cancelled = true;
     };
-  }, [api, user?.id, user?.isAdmin, section, filters, page, revision]);
-  useEffect(() => {
-    if (!user?.isAdmin || section !== "attempts") return;
-    let cancelled = false;
-    api("/api/admin/users", {})
-      .then((next) => {
-        if (!cancelled) setUsers(next.users);
-      })
-      .catch((e) => {
-        if (!cancelled) setLoadError(e.message);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [api, user?.id, user?.isAdmin, section, revision]);
+  }, [api, user?.id, allowed, section, filters, page, revision]);
   const refresh = () => setRevision((v) => v + 1);
   async function mutate(target, body, success) {
     setMessage("");
@@ -112,9 +95,9 @@ export function AdminScreen() {
     );
   }
   function switchSection(next) {
-    setData(null);
+    setLoaded(null);
     setLoading(true);
-    setSection(next);
+    setSelected(next);
     setFilters({});
     setSearch("");
     setPage(0);
@@ -125,7 +108,7 @@ export function AdminScreen() {
     setFilters((old) => ({ ...old, ...patch }));
     setPage(0);
   }
-  if (!user?.isAdmin)
+  if (!allowed)
     return (
       <section className="panel empty">
         <h1>{pick(lang, "Trang quản trị", "Панель администратора")}</h1>
@@ -169,14 +152,14 @@ export function AdminScreen() {
         className="admin-tabs"
         aria-label={pick(lang, "Mục quản trị", "Разделы управления")}
       >
-        {sections.map(([key, viLabel, ruLabel]) => (
+        {sections.map(({ section: key, name }) => (
           <button
             className={section === key ? "primary" : "secondary"}
             aria-pressed={section === key}
             key={key}
             onClick={() => switchSection(key)}
           >
-            {pick(lang, viLabel, ruLabel)}
+            {pick(lang, ...name)}
           </button>
         ))}
       </nav>
@@ -307,7 +290,7 @@ export function AdminScreen() {
             <option value="">
               {pick(lang, "Tất cả tài khoản", "Все аккаунты")}
             </option>
-            {users.map((u) => (
+            {owners.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.username}
               </option>
@@ -471,77 +454,77 @@ export function AdminScreen() {
                     ))}
                   </section>
                 )}
-                <section className="panel admin-item">
-                  <h2>{pick(lang, "Thêm tài khoản", "Добавить аккаунт")}</h2>
-                  <form
-                    className="admin-actions"
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      if (
-                        await mutate(
-                          "users",
-                          { action: "create", ...newUser },
-                          pick(lang, "Đã tạo tài khoản.", "Аккаунт создан."),
+                {can("USER_CREATE") && (
+                  <section className="panel admin-item">
+                    <h2>{pick(lang, "Thêm tài khoản", "Добавить аккаунт")}</h2>
+                    <form
+                      className="admin-actions"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (
+                          await mutate(
+                            "users",
+                            { action: "create", ...newUser },
+                            pick(lang, "Đã tạo tài khoản.", "Аккаунт создан."),
+                          )
                         )
-                      )
-                        setNewUser({
-                          username: "",
-                          password: "",
-                          role: "student",
-                        });
-                    }}
-                  >
-                    <label>
-                      {pick(lang, "Tên đăng nhập", "Логин")}
-                      <input
-                        required
-                        minLength={3}
-                        maxLength={40}
-                        pattern="[A-Za-z0-9_.\-]{3,40}"
-                        autoComplete="off"
-                        value={newUser.username}
-                        onChange={(e) =>
-                          setNewUser({ ...newUser, username: e.target.value })
-                        }
+                          setNewUser({
+                            username: "",
+                            password: "",
+                            roles: ["student"],
+                          });
+                      }}
+                    >
+                      <label>
+                        {pick(lang, "Tên đăng nhập", "Логин")}
+                        <input
+                          required
+                          minLength={3}
+                          maxLength={40}
+                          pattern="[A-Za-z0-9_.\-]{3,40}"
+                          autoComplete="off"
+                          value={newUser.username}
+                          onChange={(e) =>
+                            setNewUser({ ...newUser, username: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        {pick(lang, "Mật khẩu", "Пароль")}
+                        <input
+                          type="password"
+                          required
+                          minLength={8}
+                          maxLength={128}
+                          autoComplete="new-password"
+                          value={newUser.password}
+                          onChange={(e) =>
+                            setNewUser({ ...newUser, password: e.target.value })
+                          }
+                        />
+                      </label>
+                      <RolePicker
+                        roles={data.roles}
+                        value={newUser.roles}
+                        disabled={busy}
+                        onChange={(roles) => setNewUser({ ...newUser, roles })}
                       />
-                    </label>
-                    <label>
-                      {pick(lang, "Mật khẩu", "Пароль")}
-                      <input
-                        type="password"
-                        required
-                        minLength={8}
-                        maxLength={128}
-                        autoComplete="new-password"
-                        value={newUser.password}
-                        onChange={(e) =>
-                          setNewUser({ ...newUser, password: e.target.value })
-                        }
-                      />
-                    </label>
-                    <label>
-                      {pick(lang, "Vai trò", "Роль")}
-                      <select
-                        value={newUser.role}
-                        onChange={(e) =>
-                          setNewUser({ ...newUser, role: e.target.value })
-                        }
+                      <button
+                        className="primary"
+                        disabled={busy || !newUser.roles.length}
                       >
-                        {getRoleOptions(lang)}
-                      </select>
-                    </label>
-                    <button className="primary" disabled={busy}>
-                      {pick(lang, "Tạo tài khoản", "Создать")}
-                    </button>
-                  </form>
-                  <p className="tiny">
-                    {pick(
-                      lang,
-                      "Khóa, đổi quyền hoặc đặt lại mật khẩu sẽ thu hồi các phiên đăng nhập cũ. Không thể tự khóa hoặc bỏ quyền quản trị của mình.",
-                      "Блокировка, смена роли или сброс пароля завершают старые сеансы. Нельзя заблокировать или лишить прав самого себя.",
-                    )}
-                  </p>
-                </section>
+                        {pick(lang, "Tạo tài khoản", "Создать")}
+                      </button>
+                    </form>
+                    <p className="tiny">
+                      {pick(
+                        lang,
+                        "Khóa, đổi vai trò hoặc đặt lại mật khẩu sẽ thu hồi các phiên đăng nhập cũ. Không thể tự khóa hoặc đổi vai trò của chính mình.",
+                        "Блокировка, смена ролей или сброс пароля завершают старые сеансы. Нельзя заблокировать себя или изменить свои роли.",
+                      )}
+                    </p>
+                  </section>
+                )}
                 <p>
                   {pick(
                     lang,
@@ -552,8 +535,9 @@ export function AdminScreen() {
                 <div className="panel">
                   {data.users.map((u) => (
                     <UserRow
-                      key={`${u.id}-${u.role}-${u.isAdmin}-${u.disabled}`}
+                      key={`${u.id}-${u.roles.map((r) => r.code)}-${u.disabled}`}
                       user={u}
+                      roles={data.roles}
                       actor={user}
                       mutate={mutate}
                       busy={busy}
@@ -561,6 +545,9 @@ export function AdminScreen() {
                   ))}
                 </div>
               </>
+            )}
+            {section === "roles" && (
+              <RolePanel roles={data.roles} mutate={mutate} busy={busy} />
             )}
             {section === "exams" && (
               <>
@@ -605,8 +592,8 @@ export function AdminScreen() {
                 <p>
                   {pick(
                     lang,
-                    `${data.total} bài đã nộp · Quản trị viên có thể xem kết quả của mọi tài khoản.`,
-                    `Попыток: ${data.total} · Администратор видит результаты всех аккаунтов.`,
+                    `${data.total} bài đã nộp · Kết quả của mọi tài khoản.`,
+                    `Попыток: ${data.total} · Результаты всех аккаунтов.`,
                   )}
                 </p>
                 <div className="panel">
@@ -687,278 +674,325 @@ export function AdminScreen() {
             )}
             {section === "blog" && (
               <>
-                <section className="panel admin-item">
-                  <h2>
-                    {pick(
-                      lang,
-                      "Quản lý & Tạo bài viết Blog (MongoDB)",
-                      "Статьи блога и генерация в MongoDB",
-                    )}
-                  </h2>
-                  <form
-                    className="admin-actions"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      mutate(
-                        "blog",
-                        { action: "generate", ...blogGen },
-                        (res) =>
-                          pick(
-                            lang,
-                            `Đã tạo bài viết AI: "${res.post?.titleVi}"`,
-                            `Создана статья ИИ: «${res.post?.titleRu}»`,
-                          ),
-                      );
-                    }}
-                  >
-                    <label className="admin-grow">
-                      {pick(lang, "Chủ đề bài viết AI", "Тема статьи для ИИ")}
-                      <input
-                        value={blogGen.topic}
-                        maxLength={140}
-                        placeholder={pick(
+                {can("BLOG_CREATE") && (
+                  <>
+                    <section className="panel admin-item">
+                      <h2>
+                        {pick(
                           lang,
-                          "vd: Phân biệt глаголы движения với tiền tố",
-                          "Напр.: Различие приставок при- и у-",
+                          "Quản lý & Tạo bài viết Blog (MongoDB)",
+                          "Статьи блога и генерация в MongoDB",
                         )}
-                        onChange={(e) =>
-                          setBlogGen({ ...blogGen, topic: e.target.value })
-                        }
-                      />
-                    </label>
-                    <label>
-                      {pick(lang, "Chuyên mục", "Рубрика")}
-                      <select
-                        value={blogGen.category}
-                        onChange={(e) =>
-                          setBlogGen({ ...blogGen, category: e.target.value })
-                        }
+                      </h2>
+                      <form
+                        className="admin-actions"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          mutate(
+                            "blog",
+                            { action: "generate", ...blogGen },
+                            (res) =>
+                              pick(
+                                lang,
+                                `Đã tạo bài viết AI: "${res.post?.titleVi}"`,
+                                `Создана статья ИИ: «${res.post?.titleRu}»`,
+                              ),
+                          );
+                        }}
                       >
-                        {Object.entries(blogCategoryLabels).map(
-                          ([key, item]) => (
-                            <option key={key} value={key}>
-                              {lang === "ru" ? item.ru : item.vi}
-                            </option>
-                          ),
-                        )}
-                      </select>
-                    </label>
-                    <label>
-                      {pick(lang, "Trình độ", "Уровень")}
-                      <select
-                        value={blogGen.level}
-                        onChange={(e) =>
-                          setBlogGen({ ...blogGen, level: e.target.value })
-                        }
-                      >
-                        {["A1", "A2", "B1", "B2", "C1", "C2"].map((lvl) => (
-                          <option key={lvl}>{lvl}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <button className="primary" disabled={busy}>
-                      {pick(lang, "Tạo bài bằng AI", "Создать с ИИ")}
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={busy}
-                      onClick={() =>
-                        mutate("blog", { action: "seed" }, (res) =>
-                          pick(
+                        <label className="admin-grow">
+                          {pick(
                             lang,
-                            `Đã đồng bộ kho bài viết mẫu: thêm ${res.inserted} bài (tổng ${res.total} bài trong DB).`,
-                            `Синхронизировано: добавлено ${res.inserted} (всего в БД: ${res.total}).`,
-                          ),
-                        )
-                      }
-                    >
-                      {pick(
-                        lang,
-                        "Nạp bài mẫu vào DB",
-                        "Синхронизировать шаблоны",
-                      )}
-                    </button>
-                  </form>
-
-                  <details>
-                    <summary>
-                      {pick(
-                        lang,
-                        "+ Viết bài mới thủ công",
-                        "+ Добавить статью вручную",
-                      )}
-                    </summary>
-                    <form
-                      className="admin-actions"
-                      onSubmit={async (e) => {
-                        e.preventDefault();
-                        const ok = await mutate(
-                          "blog",
-                          {
-                            action: "create",
-                            titleVi: newPost.titleVi,
-                            titleRu: newPost.titleRu || newPost.titleVi,
-                            category: newPost.category,
-                            level: newPost.level,
-                            previewRu: newPost.previewRu,
-                            excerptVi: newPost.excerptVi,
-                            excerptRu: newPost.excerptRu || newPost.excerptVi,
-                            sectionsVi: [
-                              {
-                                heading: newPost.headingVi,
-                                paragraphs: [newPost.bodyVi],
-                              },
-                            ],
-                            sectionsRu: [
-                              {
-                                heading: newPost.headingRu || newPost.headingVi,
-                                paragraphs: [newPost.bodyRu || newPost.bodyVi],
-                              },
-                            ],
-                          },
-                          pick(
-                            lang,
-                            "Đã lưu bài viết mới vào MongoDB.",
-                            "Статья сохранена в MongoDB.",
-                          ),
-                        );
-                        if (ok) {
-                          setNewPost({
-                            ...newPost,
-                            titleVi: "",
-                            titleRu: "",
-                            previewRu: "",
-                            excerptVi: "",
-                            excerptRu: "",
-                            bodyVi: "",
-                            bodyRu: "",
-                          });
-                        }
-                      }}
-                    >
-                      <label className="admin-grow">
-                        {pick(lang, "Tiêu đề (Việt)", "Заголовок (VI)")}
-                        <input
-                          required
-                          maxLength={200}
-                          value={newPost.titleVi}
-                          onChange={(e) =>
-                            setNewPost({ ...newPost, titleVi: e.target.value })
-                          }
-                        />
-                      </label>
-                      <label className="admin-grow">
-                        {pick(lang, "Tiêu đề (Nga)", "Заголовок (RU)")}
-                        <input
-                          maxLength={200}
-                          lang="ru"
-                          value={newPost.titleRu}
-                          onChange={(e) =>
-                            setNewPost({ ...newPost, titleRu: e.target.value })
-                          }
-                        />
-                      </label>
-                      <label>
-                        {pick(lang, "Chuyên mục", "Рубрика")}
-                        <select
-                          value={newPost.category}
-                          onChange={(e) =>
-                            setNewPost({ ...newPost, category: e.target.value })
-                          }
-                        >
-                          {Object.entries(blogCategoryLabels).map(
-                            ([key, item]) => (
-                              <option key={key} value={key}>
-                                {lang === "ru" ? item.ru : item.vi}
-                              </option>
-                            ),
+                            "Chủ đề bài viết AI",
+                            "Тема статьи для ИИ",
                           )}
-                        </select>
-                      </label>
-                      <label>
-                        {pick(lang, "Trình độ", "Уровень")}
-                        <select
-                          value={newPost.level}
-                          onChange={(e) =>
-                            setNewPost({ ...newPost, level: e.target.value })
+                          <input
+                            value={blogGen.topic}
+                            maxLength={140}
+                            placeholder={pick(
+                              lang,
+                              "vd: Phân biệt глаголы движения với tiền tố",
+                              "Напр.: Различие приставок при- и у-",
+                            )}
+                            onChange={(e) =>
+                              setBlogGen({ ...blogGen, topic: e.target.value })
+                            }
+                          />
+                        </label>
+                        <label>
+                          {pick(lang, "Chuyên mục", "Рубрика")}
+                          <select
+                            value={blogGen.category}
+                            onChange={(e) =>
+                              setBlogGen({
+                                ...blogGen,
+                                category: e.target.value,
+                              })
+                            }
+                          >
+                            {Object.entries(blogCategoryLabels).map(
+                              ([key, item]) => (
+                                <option key={key} value={key}>
+                                  {lang === "ru" ? item.ru : item.vi}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </label>
+                        <label>
+                          {pick(lang, "Trình độ", "Уровень")}
+                          <select
+                            value={blogGen.level}
+                            onChange={(e) =>
+                              setBlogGen({ ...blogGen, level: e.target.value })
+                            }
+                          >
+                            {["A1", "A2", "B1", "B2", "C1", "C2"].map((lvl) => (
+                              <option key={lvl}>{lvl}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <button className="primary" disabled={busy}>
+                          {pick(lang, "Tạo bài bằng AI", "Создать с ИИ")}
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={busy}
+                          onClick={() =>
+                            mutate("blog", { action: "seed" }, (res) =>
+                              pick(
+                                lang,
+                                `Đã đồng bộ kho bài viết mẫu: thêm ${res.inserted} bài (tổng ${res.total} bài trong DB).`,
+                                `Синхронизировано: добавлено ${res.inserted} (всего в БД: ${res.total}).`,
+                              ),
+                            )
                           }
                         >
-                          {["A1", "A2", "B1", "B2", "C1", "C2"].map((lvl) => (
-                            <option key={lvl}>{lvl}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="admin-grow">
-                        {pick(lang, "Câu mẫu tiếng Nga", "Пример на русском")}
-                        <input
-                          maxLength={240}
-                          lang="ru"
-                          value={newPost.previewRu}
-                          onChange={(e) =>
-                            setNewPost({
-                              ...newPost,
-                              previewRu: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="admin-grow">
-                        {pick(lang, "Tóm tắt (Việt)", "Краткое описание (VI)")}
-                        <input
-                          required
-                          maxLength={500}
-                          value={newPost.excerptVi}
-                          onChange={(e) =>
-                            setNewPost({
-                              ...newPost,
-                              excerptVi: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="admin-grow">
-                        {pick(lang, "Tóm tắt (Nga)", "Краткое описание (RU)")}
-                        <input
-                          maxLength={500}
-                          lang="ru"
-                          value={newPost.excerptRu}
-                          onChange={(e) =>
-                            setNewPost({
-                              ...newPost,
-                              excerptRu: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="admin-grow">
-                        {pick(lang, "Nội dung (Việt)", "Текст статьи (VI)")}
-                        <textarea
-                          required
-                          rows={3}
-                          value={newPost.bodyVi}
-                          onChange={(e) =>
-                            setNewPost({ ...newPost, bodyVi: e.target.value })
-                          }
-                        />
-                      </label>
-                      <label className="admin-grow">
-                        {pick(lang, "Nội dung (Nga)", "Текст статьи (RU)")}
-                        <textarea
-                          rows={3}
-                          lang="ru"
-                          value={newPost.bodyRu}
-                          onChange={(e) =>
-                            setNewPost({ ...newPost, bodyRu: e.target.value })
-                          }
-                        />
-                      </label>
-                      <button className="primary" disabled={busy}>
-                        {pick(lang, "Lưu bài viết mới", "Сохранить статью")}
-                      </button>
-                    </form>
-                  </details>
-                </section>
+                          {pick(
+                            lang,
+                            "Nạp bài mẫu vào DB",
+                            "Синхронизировать шаблоны",
+                          )}
+                        </button>
+                      </form>
+
+                      <details>
+                        <summary>
+                          {pick(
+                            lang,
+                            "+ Viết bài mới thủ công",
+                            "+ Добавить статью вручную",
+                          )}
+                        </summary>
+                        <form
+                          className="admin-actions"
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            const ok = await mutate(
+                              "blog",
+                              {
+                                action: "create",
+                                titleVi: newPost.titleVi,
+                                titleRu: newPost.titleRu || newPost.titleVi,
+                                category: newPost.category,
+                                level: newPost.level,
+                                previewRu: newPost.previewRu,
+                                excerptVi: newPost.excerptVi,
+                                excerptRu:
+                                  newPost.excerptRu || newPost.excerptVi,
+                                sectionsVi: [
+                                  {
+                                    heading: newPost.headingVi,
+                                    paragraphs: [newPost.bodyVi],
+                                  },
+                                ],
+                                sectionsRu: [
+                                  {
+                                    heading:
+                                      newPost.headingRu || newPost.headingVi,
+                                    paragraphs: [
+                                      newPost.bodyRu || newPost.bodyVi,
+                                    ],
+                                  },
+                                ],
+                              },
+                              pick(
+                                lang,
+                                "Đã lưu bài viết mới vào MongoDB.",
+                                "Статья сохранена в MongoDB.",
+                              ),
+                            );
+                            if (ok) {
+                              setNewPost({
+                                ...newPost,
+                                titleVi: "",
+                                titleRu: "",
+                                previewRu: "",
+                                excerptVi: "",
+                                excerptRu: "",
+                                bodyVi: "",
+                                bodyRu: "",
+                              });
+                            }
+                          }}
+                        >
+                          <label className="admin-grow">
+                            {pick(lang, "Tiêu đề (Việt)", "Заголовок (VI)")}
+                            <input
+                              required
+                              maxLength={200}
+                              value={newPost.titleVi}
+                              onChange={(e) =>
+                                setNewPost({
+                                  ...newPost,
+                                  titleVi: e.target.value,
+                                })
+                              }
+                            />
+                          </label>
+                          <label className="admin-grow">
+                            {pick(lang, "Tiêu đề (Nga)", "Заголовок (RU)")}
+                            <input
+                              maxLength={200}
+                              lang="ru"
+                              value={newPost.titleRu}
+                              onChange={(e) =>
+                                setNewPost({
+                                  ...newPost,
+                                  titleRu: e.target.value,
+                                })
+                              }
+                            />
+                          </label>
+                          <label>
+                            {pick(lang, "Chuyên mục", "Рубрика")}
+                            <select
+                              value={newPost.category}
+                              onChange={(e) =>
+                                setNewPost({
+                                  ...newPost,
+                                  category: e.target.value,
+                                })
+                              }
+                            >
+                              {Object.entries(blogCategoryLabels).map(
+                                ([key, item]) => (
+                                  <option key={key} value={key}>
+                                    {lang === "ru" ? item.ru : item.vi}
+                                  </option>
+                                ),
+                              )}
+                            </select>
+                          </label>
+                          <label>
+                            {pick(lang, "Trình độ", "Уровень")}
+                            <select
+                              value={newPost.level}
+                              onChange={(e) =>
+                                setNewPost({
+                                  ...newPost,
+                                  level: e.target.value,
+                                })
+                              }
+                            >
+                              {["A1", "A2", "B1", "B2", "C1", "C2"].map(
+                                (lvl) => (
+                                  <option key={lvl}>{lvl}</option>
+                                ),
+                              )}
+                            </select>
+                          </label>
+                          <label className="admin-grow">
+                            {pick(
+                              lang,
+                              "Câu mẫu tiếng Nga",
+                              "Пример на русском",
+                            )}
+                            <input
+                              maxLength={240}
+                              lang="ru"
+                              value={newPost.previewRu}
+                              onChange={(e) =>
+                                setNewPost({
+                                  ...newPost,
+                                  previewRu: e.target.value,
+                                })
+                              }
+                            />
+                          </label>
+                          <label className="admin-grow">
+                            {pick(
+                              lang,
+                              "Tóm tắt (Việt)",
+                              "Краткое описание (VI)",
+                            )}
+                            <input
+                              required
+                              maxLength={500}
+                              value={newPost.excerptVi}
+                              onChange={(e) =>
+                                setNewPost({
+                                  ...newPost,
+                                  excerptVi: e.target.value,
+                                })
+                              }
+                            />
+                          </label>
+                          <label className="admin-grow">
+                            {pick(
+                              lang,
+                              "Tóm tắt (Nga)",
+                              "Краткое описание (RU)",
+                            )}
+                            <input
+                              maxLength={500}
+                              lang="ru"
+                              value={newPost.excerptRu}
+                              onChange={(e) =>
+                                setNewPost({
+                                  ...newPost,
+                                  excerptRu: e.target.value,
+                                })
+                              }
+                            />
+                          </label>
+                          <label className="admin-grow">
+                            {pick(lang, "Nội dung (Việt)", "Текст статьи (VI)")}
+                            <textarea
+                              required
+                              rows={3}
+                              value={newPost.bodyVi}
+                              onChange={(e) =>
+                                setNewPost({
+                                  ...newPost,
+                                  bodyVi: e.target.value,
+                                })
+                              }
+                            />
+                          </label>
+                          <label className="admin-grow">
+                            {pick(lang, "Nội dung (Nga)", "Текст статьи (RU)")}
+                            <textarea
+                              rows={3}
+                              lang="ru"
+                              value={newPost.bodyRu}
+                              onChange={(e) =>
+                                setNewPost({
+                                  ...newPost,
+                                  bodyRu: e.target.value,
+                                })
+                              }
+                            />
+                          </label>
+                          <button className="primary" disabled={busy}>
+                            {pick(lang, "Lưu bài viết mới", "Сохранить статью")}
+                          </button>
+                        </form>
+                      </details>
+                    </section>
+                  </>
+                )}
                 <p>
                   {pick(
                     lang,

@@ -44,16 +44,28 @@ Collection `accounts` giữ một bản thiết lập gồm hai tài khoản, t�
 
 Kho đề/câu hỏi và cache chấm được dùng chung. Lịch sử, bản ghi âm và token bài làm tách theo ID tài khoản ứng dụng. Lịch sử cũ theo tài khoản MongoDB và tóm tắt localStorage cũ vẫn được giữ nguyên, không tự gán cho một trong hai tài khoản mới.
 
+### Vai trò và quyền
+
+Mỗi tài khoản giữ một hoặc nhiều **vai trò**; mỗi vai trò được cấp một số **quyền**, quyền của các vai trò được cộng dồn. Danh mục quyền nằm ở `src/lib/shared/permissions.js`, chia theo module (ví dụ `EXAM_GENERATE`, `USER_UPDATE`, `BLOG_DELETE`). Vai trò nào có quyền gì là dữ liệu, sửa ở **Quản trị → Vai trò & quyền** và lưu trong tài liệu `accounts`.
+
+- Ba vai trò có sẵn: `admin` (luôn có toàn quyền, không sửa được), `teacher` (tạo đề AI, thêm bộ mẫu) và `student` (không có quyền thêm). Tài khoản tạo từ phiên bản trước tự được quy về ba vai trò này.
+- Server tính quyền lại ở mỗi yêu cầu nên thay đổi có hiệu lực ngay, không cần đăng nhập lại. Menu quản trị chỉ hiện các mục được phép; API vẫn tự kiểm tra và trả 403 khi thiếu quyền.
+- Không ai cấp được quyền mà mình không có, hoặc sửa tài khoản/vai trò mạnh hơn mình.
+- Nhập sai mật khẩu 5 lần liên tiếp thì tài khoản tạm khóa 15 phút (HTTP 423). Admin gỡ được bằng **Gỡ tạm khóa**; đặt lại mật khẩu cũng gỡ khóa. Phiên đang mở không bị ảnh hưởng.
+
+Thêm quyền mới: khai báo mã trong `permissions.js`, gắn vào thao tác trong bảng `ROUTES` của `admin.mjs` (hoặc gọi `hasPermissions`), rồi dùng `can("MÃ_QUYỀN")` ở giao diện để ẩn/hiện nút.
+
 ## Bàn phím Cyrillic
 
 Sau khi đăng nhập, nút **⌨ РУ** luôn nằm ở góc dưới bên phải. Chọn ô trả lời rồi mở bàn phím để nhập đủ 33 chữ cái tiếng Nga, gồm `ё`, chuyển chữ hoa, thêm dấu cách, xuống dòng hoặc xóa. Chữ được chèn tại con trỏ hoặc thay phần đang chọn, đồng bộ với câu trả lời và tuân thủ giới hạn độ dài của ô. Không nhập vào ô mật khẩu. Bấm lại nút, dấu × hoặc Esc để đóng; giao diện tự thu gọn theo màn hình điện thoại.
 
 ## Trang quản trị
 
-Đăng nhập tài khoản ra đề ban đầu rồi chọn **Quản trị** hoặc mở `/admin`. Tài khoản này tự có quyền admin, kể cả khi đã tạo từ phiên bản trước. Người làm bài và tài khoản ra đề thường không được truy cập API quản trị.
+Đăng nhập tài khoản ra đề ban đầu rồi chọn **Quản trị** hoặc mở `/admin`. Tài khoản này tự có quyền admin, kể cả khi đã tạo từ phiên bản trước. Tài khoản khác chỉ mở được những mục mà vai trò của họ cho phép.
 
 - **Tổng quan**: số tài khoản, đề đang hiển thị/đã ẩn, câu hỏi dùng chung, bài đã nộp và kết quả chấm được tái sử dụng.
-- **Tài khoản**: tạo thêm quản trị viên, người ra đề hoặc người làm bài; đổi vai trò, khóa/mở khóa, đặt lại mật khẩu. Hỗ trợ tối đa 200 tài khoản. Không tự khóa hoặc bỏ quyền admin của chính mình; phải giữ ít nhất một admin đang hoạt động. Mỗi lần sửa quyền, khóa/mở khóa hoặc đổi mật khẩu đều thu hồi phiên cũ. Các cập nhật tài khoản dùng revision để tránh ghi đè khi hai admin thao tác đồng thời.
+- **Tài khoản**: tạo tài khoản, gán một hoặc nhiều vai trò, khóa/mở khóa, đặt lại mật khẩu. Hỗ trợ tối đa 200 tài khoản. Không tự khóa hoặc đổi vai trò của chính mình; phải giữ ít nhất một admin đang hoạt động. Mỗi lần đổi vai trò, khóa/mở khóa hoặc đổi mật khẩu đều thu hồi phiên cũ. Các cập nhật tài khoản dùng revision để tránh ghi đè khi hai admin thao tác đồng thời.
+- **Vai trò & quyền**: tạo, sửa, tắt hoặc xóa vai trò và chọn quyền theo từng module. Chỉ xóa được vai trò không còn tài khoản nào dùng.
 - **Đề thi**: tìm theo tên/chủ đề, lọc trình độ/trạng thái, đổi tên, xem toàn bộ câu hỏi và đáp án, ẩn/khôi phục. Đề bị ẩn không còn trong kho của người học và không góp câu vào đề ngẫu nhiên; bài đã nộp vẫn giữ nguyên. Không xóa câu hỏi dùng chung khi ẩn đề.
 - **Câu hỏi**: tìm trong nội dung, lọc dạng bài, xem đáp án, giải thích và kịch bản nghe. Đây là mục tra cứu ngân hàng câu hỏi; không sửa trực tiếp nội dung bất biến đang được nhiều đề sử dụng.
 - **Bài làm**: xem bài đã nộp của mọi tài khoản, lọc theo người học, mở từng câu trả lời và kết quả chấm. Dữ liệu từ trước khi có tài khoản ứng dụng được ghi nhãn “Dữ liệu cũ”.
@@ -180,6 +192,7 @@ src/
   lib/
     shared/
       exercise-types.js        # Định nghĩa dạng bài & hồ sơ kỹ năng
+      permissions.js           # Danh mục module/quyền và vai trò có sẵn
     client/                    # Hằng số giao diện và hook phân trang
     server/
       runtime.mjs              # Ranh giới server-only, singleton backend
@@ -188,7 +201,8 @@ src/
       http/
         api-handler.mjs        # Kết nối DB tự động và xử lý API
         request-origin.mjs     # Kiểm tra cùng origin
-      auth/accounts.mjs        # Tài khoản, băm mật khẩu & phiên
+      auth/accounts.mjs        # Tài khoản, băm mật khẩu, phiên & tạm khóa
+      auth/roles.mjs           # Vai trò và quyền của tài khoản
       admin/admin.mjs          # Nghiệp vụ và API quản trị
       ai/openai-client.mjs     # OpenAI Responses và schema
       exam/

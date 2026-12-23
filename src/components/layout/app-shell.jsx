@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { usePathname } from "next/navigation";
 import { useTrainer } from "@/providers/trainer-provider";
+import { adminSections, roleName } from "@/lib/shared/permissions";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { CyrillicKeyboard } from "@/components/exam/cyrillic-keyboard";
 import { AccountSecurityDialog } from "./account-security-dialog";
@@ -62,7 +63,7 @@ export function AppShell({ children }) {
   if (showAuthScreen) {
     return <AuthScreen />;
   }
-  const links = trainer.user?.isAdmin
+  const links = adminSections(trainer.user).length
     ? [
         ...navigation,
         [
@@ -73,6 +74,9 @@ export function AppShell({ children }) {
         ],
       ]
     : navigation;
+  const roleNames = (trainer.user?.roles || [])
+    .map((role) => roleName(role, lang))
+    .join(", ");
   const title =
     links.find(([path]) => path === pathname)?.[2] ||
     (pathname.startsWith("/history/")
@@ -191,11 +195,7 @@ export function AppShell({ children }) {
               pick(lang, "Người học tiếng Nga", "Ученик Russo")}
             <small>
               {trainer.user
-                ? trainer.user.isAdmin
-                  ? pick(lang, "Quản trị viên", "Администратор")
-                  : trainer.canCreate
-                    ? pick(lang, "Tài khoản ra đề", "Составитель тестов")
-                    : pick(lang, "Tài khoản làm bài", "Ученик")
+                ? roleNames
                 : pick(
                     lang,
                     "Hành trình của riêng bạn",
@@ -220,10 +220,7 @@ export function AppShell({ children }) {
             {trainer.user ? (
               <div className="account-actions">
                 <span className="account-label" title={trainer.user.username}>
-                  {trainer.user.username} ·{" "}
-                  {trainer.canCreate
-                    ? pick(lang, "Ra đề", "Автор")
-                    : pick(lang, "Làm bài", "Ученик")}
+                  {trainer.user.username} · {roleNames}
                 </span>
                 <button
                   className="secondary"
