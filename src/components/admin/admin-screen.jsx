@@ -73,8 +73,8 @@ export function AdminScreen() {
   async function mutate(target, body, success) {
     setMessage("");
     return run(async () => {
-      await api(`/api/admin/${target}`, body);
-      setMessage(success);
+      const response = await api(`/api/admin/${target}`, body);
+      setMessage(typeof success === "function" ? success(response) : success);
       refresh();
       return true;
     });
@@ -287,6 +287,53 @@ export function AdminScreen() {
             )}
             {section === "users" && (
               <>
+                {!!data.resetRequests?.length && (
+                  <section className="panel admin-item">
+                    <h2>
+                      Yêu cầu đặt lại mật khẩu ({data.resetRequests.length})
+                    </h2>
+                    {data.resetRequests.map((req) => (
+                      <article className="admin-reset-row" key={req.id}>
+                        <div>
+                          <strong>{req.username}</strong>
+                          <p className="tiny">
+                            {formatDate(req.requestedAt)}
+                            {req.note ? ` · ${req.note}` : ""}
+                          </p>
+                        </div>
+                        <div className="admin-actions">
+                          <button
+                            className="primary"
+                            disabled={busy}
+                            onClick={() =>
+                              mutate(
+                                "users",
+                                { action: "recovery", id: req.userId },
+                                (res) =>
+                                  `Đã cấp mã khôi phục 1 lần cho ${res.username}: ${res.recoveryCode}`,
+                              )
+                            }
+                          >
+                            Cấp mã khôi phục
+                          </button>
+                          <button
+                            className="secondary"
+                            disabled={busy}
+                            onClick={() =>
+                              mutate(
+                                "users",
+                                { action: "dismiss-reset", id: req.userId },
+                                "Đã bỏ qua yêu cầu đặt lại mật khẩu.",
+                              )
+                            }
+                          >
+                            Bỏ qua
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </section>
+                )}
                 <section className="panel admin-item">
                   <h2>Thêm tài khoản</h2>
                   <form

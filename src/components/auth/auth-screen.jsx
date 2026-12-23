@@ -1,37 +1,30 @@
 "use client";
 
 import Link from "next/link";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { useTrainer } from "@/providers/trainer-provider";
 import { ThemeSwitch } from "@/components/layout/theme-switch";
 import { ConnectionForm } from "./connection-form";
 import { AccountForm } from "./account-form";
 
 export function AuthScreen() {
-  const { status, setupSkipped, connected, error, connect, busy } =
-    useTrainer();
+  const { status, setupSkipped, connected, error, busy } = useTrainer();
   const isSetup = status && connected && !status.accountsConfigured;
 
   return (
     <div className="auth-page">
-      <div className="auth-bg" aria-hidden="true" />
-      <div className="auth-overlay" aria-hidden="true" />
-
       <div className="auth-topbar">
         <div className="auth-topbar-left">
           <Link className="auth-brand" href="/" aria-label="Russo Blog">
-            <span className="brand-mark" aria-hidden="true">
-              <span className="brand-default">я</span>
-              <span className="brand-red-gold">☭</span>
-            </span>
-            <span className="auth-brand-name">
-              russo<span className="brand-dot">.</span>
-            </span>
+            <BrandLogo />
           </Link>
+        </div>
+        <div className="auth-topbar-actions">
           <Link className="auth-back-link" href="/">
             ← Quay lại Blog
           </Link>
+          <ThemeSwitch compact />
         </div>
-        <ThemeSwitch />
       </div>
 
       <main className="auth-stage" id="main" tabIndex={-1}>
@@ -74,7 +67,10 @@ export function AuthScreen() {
       </main>
 
       <footer className="auth-footer">
-        С любовью к русскому языку · Không gian luyện tiếng Nga A1–C2
+        <div>
+          <p lang="ru">С любовью к русскому языку</p>
+          <small>Học tiếng Nga, từng bước một.</small>
+        </div>
       </footer>
     </div>
   );

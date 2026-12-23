@@ -1,5 +1,10 @@
 import { hasSameOrigin } from "./request-origin.mjs";
-import { createHmac, randomBytes } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
 import { accountCookie, accountToken } from "../auth/accounts.mjs";
 import { handleAdmin } from "../admin/admin.mjs";
 import { connectDatabase, CLUSTER, DATABASE } from "../db/database.mjs";
@@ -169,9 +174,13 @@ export function createBackend({
           return json({ error: "Phương thức không hỗ trợ." }, 405);
         const path = url.pathname;
         if (
-          !["/api/auth/setup", "/api/auth/login", "/api/auth/logout"].includes(
-            path,
-          )
+          ![
+            "/api/auth/setup",
+            "/api/auth/login",
+            "/api/auth/logout",
+            "/api/auth/forgot-password",
+            "/api/auth/security",
+          ].includes(path)
         )
           return json({ error: "Không tìm thấy chức năng." }, 404);
         if (path === "/api/auth/logout") {
@@ -184,11 +193,58 @@ export function createBackend({
             return json({ error: "Không đăng xuất được. Hãy thử lại." }, 503);
           }
         }
+        if (path === "/api/auth/security") {
+          if (!user)
+            return json(
+              { error: "Hãy đăng nhập để tiếp tục.", code: "AUTH_REQUIRED" },
+              401,
+            );
+          try {
+            const text = await request.text();
+            if (text.length > 4096)
+              return json({ error: "Dữ liệu quá dài." }, 400);
+            let body;
+            try {
+              body = JSON.parse(text);
+            } catch {
+              return json({ error: "Dữ liệu không hợp lệ." }, 400);
+            }
+            if (body?.action === "generate-recovery") {
+              return json(
+                await connection.accounts.generateRecoveryCode(user.id),
+              );
+            }
+            if (body?.action === "change-password") {
+              const result = await connection.accounts.changePassword(
+                user.id,
+                body,
+              );
+              const token = await connection.accounts.createSession(
+                result.user,
+              );
+              return json({ changed: true }, 200, {
+                "Set-Cookie": accountCookie(token, request, false, env),
+              });
+            }
+            return json({ error: "Thao tác bảo mật không hợp lệ." }, 400);
+          } catch (error) {
+            return json(
+              {
+                error: error.status
+                  ? error.message
+                  : "Không cập nhật được bảo mật tài khoản. Hãy thử lại.",
+              },
+              error.status || 503,
+            );
+          }
+        }
         if (path === "/api/auth/setup" && accountsConfigured)
           return json(
             { error: "Tài khoản đã được thiết lập. Hãy đăng nhập." },
             409,
           );
+        if (path === "/api/auth/forgot-password" && !accountsConfigured)
+          return json({ error: "Chưa thiết lập tài khoản." }, 409);
         const key = `auth:${remoteAddress}`;
         const attempt = attempts.get(key) || { count: 0, reset: now() + 60000 };
         if (attempt.count >= 10)
@@ -207,6 +263,44 @@ export function createBackend({
             body = JSON.parse(text);
           } catch {
             return json({ error: "Dữ liệu không hợp lệ." }, 400);
+          }
+          if (path === "/api/auth/forgot-password") {
+            if (body?.action === "request")
+              return json(await connection.accounts.requestPasswordReset(body));
+            if (body?.action === "reset-with-code")
+              return json(
+                await connection.accounts.resetPasswordWithCode(body),
+              );
+            if (body?.action === "reset-with-master") {
+              const expectedMaster =
+                env.RECOVERY_KEY || databaseSettings?.password || "";
+              if (!expectedMaster)
+                return json(
+                  { error: "Chưa cấu hình khóa khôi phục hệ thống." },
+                  403,
+                );
+              const provided =
+                typeof body?.masterKey === "string" ? body.masterKey : "";
+              const valid =
+                provided.length > 0 &&
+                provided.length <= 1024 &&
+                timingSafeEqual(
+                  createHash("sha256").update(provided).digest(),
+                  createHash("sha256").update(expectedMaster).digest(),
+                );
+              if (!valid)
+                return json(
+                  { error: "Khóa khôi phục hệ thống không đúng." },
+                  401,
+                );
+              return json(
+                await connection.accounts.resetPasswordWithMaster(body),
+              );
+            }
+            return json(
+              { error: "Thao tác khôi phục mật khẩu không hợp lệ." },
+              400,
+            );
           }
           const authenticated = path.endsWith("/setup")
             ? await connection.accounts.setup(body)

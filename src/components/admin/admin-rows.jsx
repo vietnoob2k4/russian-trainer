@@ -83,6 +83,20 @@ export function UserRow({ user, actor, mutate, busy }) {
         >
           {user.disabled ? "Mở khóa" : "Khóa tài khoản"}
         </button>
+        <button
+          className="secondary"
+          disabled={busy || user.disabled}
+          onClick={() =>
+            mutate(
+              "users",
+              { action: "recovery", id: user.id },
+              (res) =>
+                `Đã tạo mã khôi phục 1 lần cho ${res.username}: ${res.recoveryCode}`,
+            )
+          }
+        >
+          Tạo mã khôi phục
+        </button>
       </div>
       <details>
         <summary>Đặt lại mật khẩu</summary>

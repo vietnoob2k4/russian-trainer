@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { usePathname } from "next/navigation";
 import { useTrainer } from "@/providers/trainer-provider";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { CyrillicKeyboard } from "@/components/exam/cyrillic-keyboard";
+import { AccountSecurityDialog } from "./account-security-dialog";
 import { ThemeSwitch } from "./theme-switch";
 
 const navigation = [
@@ -16,6 +19,7 @@ const navigation = [
 export function AppShell({ children }) {
   const pathname = usePathname();
   const trainer = useTrainer();
+  const [securityOpen, setSecurityOpen] = useState(false);
   const { status, setupSkipped, connected, busy } = trainer;
   const isPublicBlog = pathname === "/" || pathname.startsWith("/blog");
   if (isPublicBlog) {
@@ -51,12 +55,7 @@ export function AppShell({ children }) {
           }}
           aria-label="Russo cổng người học"
         >
-          <span className="brand-mark" aria-hidden="true">
-            <span className="brand-default">я</span>
-            <span className="brand-red-gold">☭</span>
-          </span>
-          russo
-          <span className="brand-dot">.</span>
+          <BrandLogo />
         </Link>
         <div className="workspace-label">KHÔNG GIAN HỌC TẬP</div>
         <nav aria-label="Điều hướng">
@@ -147,6 +146,13 @@ export function AppShell({ children }) {
                 </span>
                 <button
                   className="secondary"
+                  disabled={busy}
+                  onClick={() => setSecurityOpen(true)}
+                >
+                  Bảo mật
+                </button>
+                <button
+                  className="secondary"
                   disabled={busy || trainer.recordingActive}
                   onClick={trainer.logout}
                 >
@@ -170,6 +176,9 @@ export function AppShell({ children }) {
         </footer>
       </div>
       {trainer.user && <CyrillicKeyboard />}
+      {trainer.user && securityOpen && (
+        <AccountSecurityDialog onClose={() => setSecurityOpen(false)} />
+      )}
     </>
   );
 }

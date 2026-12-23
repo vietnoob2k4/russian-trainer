@@ -266,7 +266,13 @@ export async function handleAdmin(request, connection, user, env) {
         return json(
           body.action && body.action !== "list"
             ? await connection.accounts.manageUser(body, user)
-            : { users },
+            : {
+                users,
+                resetRequests:
+                  typeof connection.accounts.listResetRequests === "function"
+                    ? await connection.accounts.listResetRequests()
+                    : [],
+              },
         );
       case "exams":
         return json(await connection.admin.exams(body));

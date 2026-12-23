@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 const storageKey = "russo.theme";
 
-export function ThemeSwitch() {
+export function ThemeSwitch({ compact = false }) {
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
     function restore() {
@@ -32,7 +32,7 @@ export function ThemeSwitch() {
       role="switch"
       aria-checked={enabled}
       aria-label="Giao diện đỏ vàng búa liềm"
-      className="theme-switch"
+      className={`theme-switch${compact ? " theme-switch-compact" : ""}`}
       title={
         enabled
           ? "Chuyển về giao diện mặc định"
@@ -49,13 +49,30 @@ export function ThemeSwitch() {
         }
       }}
     >
-      <span className="theme-symbol" aria-hidden="true">
-        ☭
-      </span>
-      <span className="theme-switch-label">Đỏ & vàng</span>
-      <span className="theme-switch-track" aria-hidden="true">
-        <span />
-      </span>
+      {compact ? (
+        <svg
+          width="26"
+          height="26"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
+        </svg>
+      ) : (
+        <>
+          <span className="theme-symbol" aria-hidden="true">
+            ☭
+          </span>
+          <span className="theme-switch-label">Đỏ & vàng</span>
+          <span className="theme-switch-track" aria-hidden="true">
+            <span />
+          </span>
+        </>
+      )}
     </button>
   );
 }

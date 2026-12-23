@@ -10,6 +10,7 @@ export function fakeDatabase() {
     recordings: [],
     accounts: [],
     account_sessions: [],
+    password_reset_requests: [],
   };
   const state = { readError: false, writeError: false, failWritesTo: null };
   const get = (doc, key) =>
@@ -52,6 +53,12 @@ export function fakeDatabase() {
           const index = rows[name].findIndex((row) => match(row, query));
           if (index >= 0) rows[name].splice(index, 1);
           return { deletedCount: index >= 0 ? 1 : 0 };
+        },
+        async deleteMany(query) {
+          if (state.writeError) throw Error("write failed");
+          const before = rows[name].length;
+          rows[name] = rows[name].filter((row) => !match(row, query));
+          return { deletedCount: before - rows[name].length };
         },
         async createIndex() {},
         async countDocuments(query) {

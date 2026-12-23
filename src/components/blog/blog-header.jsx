@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { useTrainer } from "@/providers/trainer-provider";
 import { ThemeSwitch } from "@/components/layout/theme-switch";
 
@@ -20,13 +21,7 @@ export function BlogHeader({ showBackToBlog = false }) {
             href="/"
             aria-label="Russo Blog trang chủ"
           >
-            <span className="brand-mark" aria-hidden="true">
-              <span className="brand-default">я</span>
-              <span className="brand-red-gold">☭</span>
-            </span>
-            <span className="blog-brand-text">
-              russo<span className="brand-dot">.</span>
-            </span>
+            <BrandLogo />
           </Link>
           <span className="blog-tag">BLOG TIẾNG NGA</span>
         </div>
