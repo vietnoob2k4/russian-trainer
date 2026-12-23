@@ -6,7 +6,9 @@ import { Pagination } from "@/components/ui/pagination";
 import { exerciseTypes } from "@/lib/shared/exercise-types";
 import { formatDate } from "@/lib/client/constants";
 import { exerciseTypeLabel, pick } from "@/lib/shared/i18n";
+import { blogCategoryLabels } from "@/lib/shared/blog-seed-catalog";
 import {
+  BlogPostRow,
   ExamRow,
   getRoleOptions,
   QuestionContent,
@@ -19,6 +21,7 @@ const sections = [
   ["users", "Tài khoản", "Аккаунты"],
   ["exams", "Đề thi", "Тесты"],
   ["questions", "Câu hỏi", "Вопросы"],
+  ["blog", "Bài viết Blog", "Блог"],
   ["attempts", "Bài làm", "Попытки"],
   ["settings", "Hệ thống", "Система"],
 ];
@@ -40,6 +43,24 @@ export function AdminScreen() {
     username: "",
     password: "",
     role: "student",
+  });
+  const [blogGen, setBlogGen] = useState({
+    topic: "",
+    category: "grammar",
+    level: "A2",
+  });
+  const [newPost, setNewPost] = useState({
+    titleVi: "",
+    titleRu: "",
+    category: "grammar",
+    level: "A2",
+    previewRu: "",
+    excerptVi: "",
+    excerptRu: "",
+    headingVi: "1. Nội dung chính",
+    bodyVi: "",
+    headingRu: "1. Основная мысль",
+    bodyRu: "",
   });
   useEffect(() => {
     if (!user?.isAdmin) return;
@@ -169,7 +190,7 @@ export function AdminScreen() {
           {error || loadError}
         </div>
       )}
-      {["exams", "questions"].includes(section) && (
+      {["exams", "questions", "blog"].includes(section) && (
         <form
           className="admin-filters"
           onSubmit={(e) => {
@@ -187,7 +208,9 @@ export function AdminScreen() {
               placeholder={
                 section === "exams"
                   ? pick(lang, "Tên đề hoặc chủ đề…", "Название или тема…")
-                  : pick(lang, "Nội dung câu hỏi…", "Текст вопроса…")
+                  : section === "blog"
+                    ? pick(lang, "Tiêu đề hoặc slug…", "Заголовок или slug…")
+                    : pick(lang, "Nội dung câu hỏi…", "Текст вопроса…")
               }
             />
           </label>
@@ -218,6 +241,38 @@ export function AdminScreen() {
                   {["A1", "A2", "B1", "B2", "C1", "C2"].map((level) => (
                     <option key={level}>{level}</option>
                   ))}
+                </select>
+              </label>
+            </>
+          ) : section === "blog" ? (
+            <>
+              <label>
+                {pick(lang, "Chuyên mục", "Рубрика")}
+                <select
+                  value={filters.category || ""}
+                  onChange={(e) => filter({ category: e.target.value })}
+                >
+                  <option value="">{pick(lang, "Tất cả", "Все")}</option>
+                  {Object.entries(blogCategoryLabels).map(([key, item]) => (
+                    <option key={key} value={key}>
+                      {lang === "ru" ? item.ru : item.vi}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {pick(lang, "Trạng thái", "Статус")}
+                <select
+                  value={filters.state || "all"}
+                  onChange={(e) => filter({ state: e.target.value })}
+                >
+                  <option value="all">{pick(lang, "Tất cả", "Все")}</option>
+                  <option value="published">
+                    {pick(lang, "Đang hiển thị", "Опубликованные")}
+                  </option>
+                  <option value="hidden">
+                    {pick(lang, "Đã ẩn", "Скрытые")}
+                  </option>
                 </select>
               </label>
             </>
@@ -294,6 +349,11 @@ export function AdminScreen() {
                       pick(lang, "Câu hỏi dùng chung", "Вопросы в банке"),
                       data.questionCount,
                       "questions",
+                    ],
+                    [
+                      pick(lang, "Bài viết Blog", "Статьи блога"),
+                      data.blogCount ?? 0,
+                      "blog",
                     ],
                     [
                       pick(lang, "Bài đã nộp", "Сданные попытки"),
@@ -625,7 +685,300 @@ export function AdminScreen() {
                 </p>
               </section>
             )}
-            {["exams", "questions", "attempts"].includes(section) && (
+            {section === "blog" && (
+              <>
+                <section className="panel admin-item">
+                  <h2>
+                    {pick(
+                      lang,
+                      "Quản lý & Tạo bài viết Blog (MongoDB)",
+                      "Статьи блога и генерация в MongoDB",
+                    )}
+                  </h2>
+                  <form
+                    className="admin-actions"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      mutate(
+                        "blog",
+                        { action: "generate", ...blogGen },
+                        (res) =>
+                          pick(
+                            lang,
+                            `Đã tạo bài viết AI: "${res.post?.titleVi}"`,
+                            `Создана статья ИИ: «${res.post?.titleRu}»`,
+                          ),
+                      );
+                    }}
+                  >
+                    <label className="admin-grow">
+                      {pick(lang, "Chủ đề bài viết AI", "Тема статьи для ИИ")}
+                      <input
+                        value={blogGen.topic}
+                        maxLength={140}
+                        placeholder={pick(
+                          lang,
+                          "vd: Phân biệt глаголы движения với tiền tố",
+                          "Напр.: Различие приставок при- и у-",
+                        )}
+                        onChange={(e) =>
+                          setBlogGen({ ...blogGen, topic: e.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      {pick(lang, "Chuyên mục", "Рубрика")}
+                      <select
+                        value={blogGen.category}
+                        onChange={(e) =>
+                          setBlogGen({ ...blogGen, category: e.target.value })
+                        }
+                      >
+                        {Object.entries(blogCategoryLabels).map(
+                          ([key, item]) => (
+                            <option key={key} value={key}>
+                              {lang === "ru" ? item.ru : item.vi}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </label>
+                    <label>
+                      {pick(lang, "Trình độ", "Уровень")}
+                      <select
+                        value={blogGen.level}
+                        onChange={(e) =>
+                          setBlogGen({ ...blogGen, level: e.target.value })
+                        }
+                      >
+                        {["A1", "A2", "B1", "B2", "C1", "C2"].map((lvl) => (
+                          <option key={lvl}>{lvl}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <button className="primary" disabled={busy}>
+                      {pick(lang, "Tạo bài bằng AI", "Создать с ИИ")}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() =>
+                        mutate("blog", { action: "seed" }, (res) =>
+                          pick(
+                            lang,
+                            `Đã đồng bộ kho bài viết mẫu: thêm ${res.inserted} bài (tổng ${res.total} bài trong DB).`,
+                            `Синхронизировано: добавлено ${res.inserted} (всего в БД: ${res.total}).`,
+                          ),
+                        )
+                      }
+                    >
+                      {pick(
+                        lang,
+                        "Nạp bài mẫu vào DB",
+                        "Синхронизировать шаблоны",
+                      )}
+                    </button>
+                  </form>
+
+                  <details>
+                    <summary>
+                      {pick(
+                        lang,
+                        "+ Viết bài mới thủ công",
+                        "+ Добавить статью вручную",
+                      )}
+                    </summary>
+                    <form
+                      className="admin-actions"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const ok = await mutate(
+                          "blog",
+                          {
+                            action: "create",
+                            titleVi: newPost.titleVi,
+                            titleRu: newPost.titleRu || newPost.titleVi,
+                            category: newPost.category,
+                            level: newPost.level,
+                            previewRu: newPost.previewRu,
+                            excerptVi: newPost.excerptVi,
+                            excerptRu: newPost.excerptRu || newPost.excerptVi,
+                            sectionsVi: [
+                              {
+                                heading: newPost.headingVi,
+                                paragraphs: [newPost.bodyVi],
+                              },
+                            ],
+                            sectionsRu: [
+                              {
+                                heading: newPost.headingRu || newPost.headingVi,
+                                paragraphs: [newPost.bodyRu || newPost.bodyVi],
+                              },
+                            ],
+                          },
+                          pick(
+                            lang,
+                            "Đã lưu bài viết mới vào MongoDB.",
+                            "Статья сохранена в MongoDB.",
+                          ),
+                        );
+                        if (ok) {
+                          setNewPost({
+                            ...newPost,
+                            titleVi: "",
+                            titleRu: "",
+                            previewRu: "",
+                            excerptVi: "",
+                            excerptRu: "",
+                            bodyVi: "",
+                            bodyRu: "",
+                          });
+                        }
+                      }}
+                    >
+                      <label className="admin-grow">
+                        {pick(lang, "Tiêu đề (Việt)", "Заголовок (VI)")}
+                        <input
+                          required
+                          maxLength={200}
+                          value={newPost.titleVi}
+                          onChange={(e) =>
+                            setNewPost({ ...newPost, titleVi: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label className="admin-grow">
+                        {pick(lang, "Tiêu đề (Nga)", "Заголовок (RU)")}
+                        <input
+                          maxLength={200}
+                          lang="ru"
+                          value={newPost.titleRu}
+                          onChange={(e) =>
+                            setNewPost({ ...newPost, titleRu: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        {pick(lang, "Chuyên mục", "Рубрика")}
+                        <select
+                          value={newPost.category}
+                          onChange={(e) =>
+                            setNewPost({ ...newPost, category: e.target.value })
+                          }
+                        >
+                          {Object.entries(blogCategoryLabels).map(
+                            ([key, item]) => (
+                              <option key={key} value={key}>
+                                {lang === "ru" ? item.ru : item.vi}
+                              </option>
+                            ),
+                          )}
+                        </select>
+                      </label>
+                      <label>
+                        {pick(lang, "Trình độ", "Уровень")}
+                        <select
+                          value={newPost.level}
+                          onChange={(e) =>
+                            setNewPost({ ...newPost, level: e.target.value })
+                          }
+                        >
+                          {["A1", "A2", "B1", "B2", "C1", "C2"].map((lvl) => (
+                            <option key={lvl}>{lvl}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="admin-grow">
+                        {pick(lang, "Câu mẫu tiếng Nga", "Пример на русском")}
+                        <input
+                          maxLength={240}
+                          lang="ru"
+                          value={newPost.previewRu}
+                          onChange={(e) =>
+                            setNewPost({
+                              ...newPost,
+                              previewRu: e.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="admin-grow">
+                        {pick(lang, "Tóm tắt (Việt)", "Краткое описание (VI)")}
+                        <input
+                          required
+                          maxLength={500}
+                          value={newPost.excerptVi}
+                          onChange={(e) =>
+                            setNewPost({
+                              ...newPost,
+                              excerptVi: e.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="admin-grow">
+                        {pick(lang, "Tóm tắt (Nga)", "Краткое описание (RU)")}
+                        <input
+                          maxLength={500}
+                          lang="ru"
+                          value={newPost.excerptRu}
+                          onChange={(e) =>
+                            setNewPost({
+                              ...newPost,
+                              excerptRu: e.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="admin-grow">
+                        {pick(lang, "Nội dung (Việt)", "Текст статьи (VI)")}
+                        <textarea
+                          required
+                          rows={3}
+                          value={newPost.bodyVi}
+                          onChange={(e) =>
+                            setNewPost({ ...newPost, bodyVi: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label className="admin-grow">
+                        {pick(lang, "Nội dung (Nga)", "Текст статьи (RU)")}
+                        <textarea
+                          rows={3}
+                          lang="ru"
+                          value={newPost.bodyRu}
+                          onChange={(e) =>
+                            setNewPost({ ...newPost, bodyRu: e.target.value })
+                          }
+                        />
+                      </label>
+                      <button className="primary" disabled={busy}>
+                        {pick(lang, "Lưu bài viết mới", "Сохранить статью")}
+                      </button>
+                    </form>
+                  </details>
+                </section>
+                <p>
+                  {pick(
+                    lang,
+                    `${data.total} bài viết trong MongoDB.`,
+                    `Статей в MongoDB: ${data.total}.`,
+                  )}
+                </p>
+                <div className="panel">
+                  {data.rows.map((post) => (
+                    <BlogPostRow
+                      key={`${post.slug}-${post.published}-${post.featured}-${post.titleVi}-${post.titleRu}`}
+                      post={post}
+                      mutate={mutate}
+                      busy={busy}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+            {["exams", "questions", "attempts", "blog"].includes(section) && (
               <>
                 {!data.rows.length && (
                   <p className="panel empty">

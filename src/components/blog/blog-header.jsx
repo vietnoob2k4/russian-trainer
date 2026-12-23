@@ -5,22 +5,24 @@ import Link from "next/link";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { useTrainer } from "@/providers/trainer-provider";
 import { ThemeSwitch, useRussoTheme } from "@/components/layout/theme-switch";
-
-const BLOG_TABS = [
-  { id: "articles", label: "Bài viết" },
-  { id: "roadmap", label: "Lộ trình A1–C2" },
-  { id: "tips", label: "Mẹo đọc chuẩn" },
-];
+import { LanguageSwitch } from "@/components/layout/language-switch";
+import { pick } from "@/lib/shared/i18n";
 
 export function BlogHeader({
   showBackToBlog = false,
   activeTab = "articles",
   onSelectTab,
 }) {
-  const { user } = useTrainer();
+  const { user, lang } = useTrainer();
   const theme = useRussoTheme();
   const isXhcn = theme === "red-gold";
   const [progress, setProgress] = useState(0);
+  const blogTabs = [
+    { id: "articles", label: pick(lang, "Bài viết", "Статьи") },
+    { id: "roadmap", label: pick(lang, "Lộ trình A1–C2", "Маршрут A1–C2") },
+    { id: "tips", label: pick(lang, "Mẹo đọc chuẩn", "Шпаргалка") },
+    { id: "vocab", label: pick(lang, "Từ mới", "Новые слова") },
+  ];
 
   useEffect(() => {
     if (!showBackToBlog) return;
@@ -42,8 +44,12 @@ export function BlogHeader({
 
   const portalHref = user ? "/portal" : "/login";
   const portalLabel = user
-    ? `Cổng người học · ${user.username}`
-    : "Cổng người học";
+    ? pick(
+        lang,
+        `Cổng người học · ${user.username}`,
+        `Портал · ${user.username}`,
+      )
+    : pick(lang, "Cổng người học", "Вход для учеников");
 
   return (
     <header className="blog-header">
@@ -52,17 +58,23 @@ export function BlogHeader({
           <Link
             className="blog-brand"
             href="/"
-            aria-label="Russo Blog trang chủ"
+            aria-label={pick(
+              lang,
+              "Russo Blog trang chủ",
+              "Блог Russo — главная",
+            )}
           >
             <BrandLogo />
           </Link>
           {showBackToBlog ? (
             <Link className="blog-back-pill" href="/">
-              ← Tất cả bài viết
+              {pick(lang, "← Tất cả bài viết", "← Все статьи")}
             </Link>
           ) : (
             <span className="blog-tag">
-              {isXhcn ? "★ ЖУРНАЛ СССР · 70-е" : "BLOG TIẾNG NGA"}
+              {isXhcn
+                ? "★ ЖУРНАЛ СССР · 70-е"
+                : pick(lang, "BLOG TIẾNG NGA", "БЛОГ РКИ")}
             </span>
           )}
         </div>
@@ -71,9 +83,9 @@ export function BlogHeader({
           <nav
             className="blog-nav"
             role="tablist"
-            aria-label="Chuyển tab nội dung blog"
+            aria-label={pick(lang, "Chuyển tab nội dung blog", "Разделы блога")}
           >
-            {BLOG_TABS.map((tab) => {
+            {blogTabs.map((tab) => {
               const selected = activeTab === tab.id;
               return (
                 <button
@@ -92,6 +104,7 @@ export function BlogHeader({
         )}
 
         <div className="blog-header-actions">
+          <LanguageSwitch compact />
           <ThemeSwitch />
           <Link className="primary blog-portal-btn" href={portalHref}>
             <span>{portalLabel}</span>
@@ -107,7 +120,7 @@ export function BlogHeader({
           aria-valuenow={Math.round(progress)}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label="Tiến độ đọc bài viết"
+          aria-label={pick(lang, "Tiến độ đọc bài viết", "Прогресс чтения")}
           style={{ width: `${progress}%` }}
         />
       )}

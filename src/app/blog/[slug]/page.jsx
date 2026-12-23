@@ -1,24 +1,22 @@
 import { notFound } from "next/navigation";
-import { blogPosts, getBlogPost } from "@/lib/shared/blog-posts";
+import { getBlogPostForPage } from "@/lib/server/blog/blog-queries.mjs";
 import { BlogPostScreen } from "@/components/blog/blog-post-screen";
 
-export function generateStaticParams() {
-  return blogPosts.map((post) => ({ slug: post.slug }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const post = getBlogPost(slug);
+  const { post } = await getBlogPostForPage(slug);
   if (!post) return { title: "Không tìm thấy bài viết · Russo" };
   return {
-    title: `${post.title} · Russo Blog`,
-    description: post.excerpt,
+    title: `${post.titleVi || post.title} · Russo Blog`,
+    description: post.excerptVi || post.excerpt,
   };
 }
 
 export default async function BlogPostPage({ params }) {
   const { slug } = await params;
-  const post = getBlogPost(slug);
+  const { post, related } = await getBlogPostForPage(slug);
   if (!post) notFound();
-  return <BlogPostScreen post={post} />;
+  return <BlogPostScreen post={post} related={related} />;
 }

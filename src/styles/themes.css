@@ -762,3 +762,97 @@
   background: var(--red);
   color: #ffe794;
 }
+[data-theme="red-gold"] .dash-hero-copy,
+[data-theme="red-gold"] .dash-card {
+  background: #fffcf3;
+  border-color: var(--line);
+}
+[data-theme="red-gold"] .dash-cefr-tile,
+[data-theme="red-gold"] .dash-attempt-row,
+[data-theme="red-gold"] .dash-saved-row,
+[data-theme="red-gold"] .dash-skill-item,
+[data-theme="red-gold"] .dash-shortcut {
+  background: #fff7df;
+  border-color: var(--line);
+}
+[data-theme="red-gold"] .dash-cefr-tile.selected,
+[data-theme="red-gold"] .dash-skill-item.active,
+[data-theme="red-gold"] .dash-resume-banner {
+  background: #fff0bd;
+  border-color: var(--red);
+}
+[data-theme="red-gold"] .dash-cefr-tile.selected .dash-cefr-badge {
+  background: var(--red);
+  color: #ffd34d;
+}
+[data-theme="red-gold"] .dash-focus-link {
+  color: #ffd34d;
+}
+[data-theme="red-gold"] .blog-vocab-card {
+  border: 1.5px solid #c89b3c;
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 #e6cb89;
+}
+[data-theme="red-gold"] .blog-vocab-card .badge {
+  background: #b21822;
+  color: #ffd24c;
+  border: 1px solid #800d15;
+  border-radius: 6px;
+}
+[data-theme="red-gold"] .blog-vocab-example {
+  background: #fff2d0;
+  border-left: 4px solid #b21822;
+  border-radius: 8px;
+}
+.blog-mini-cal.is-xhcn {
+  background: #fff8e7;
+  border: 1.5px solid #c89b3c;
+  border-radius: 14px;
+  box-shadow: 4px 4px 0 #dfc487;
+}
+.blog-mini-cal.is-xhcn .blog-cal-nav {
+  background: #ffe8a3;
+  border-color: #c89b3c;
+  color: #800d15;
+}
+.blog-mini-cal.is-xhcn .blog-cal-title strong {
+  color: #800d15;
+}
+.blog-mini-cal.is-xhcn .blog-cal-day.is-today {
+  background: #ffe596;
+  color: #800d15;
+  box-shadow: inset 0 0 0 1.5px #b21822;
+}
+.blog-mini-cal.is-xhcn .blog-cal-day.is-selected {
+  background: #b21822;
+  color: #ffd24c;
+}
+.blog-date-modal.is-xhcn {
+  background: #fff8e7;
+  color: #2b1717;
+  border: 2px solid #800d15;
+  border-radius: 18px;
+  box-shadow: 6px 6px 0 #d9a126;
+}
+.blog-date-modal.is-xhcn .blog-date-modal-eyebrow {
+  color: #b21822;
+}
+.blog-date-modal.is-xhcn .blog-date-close {
+  background: #ffe8a3;
+  border-color: #c89b3c;
+  color: #800d15;
+}
+.blog-date-modal.is-xhcn .blog-date-row {
+  background: #fffdf6;
+  border: 1.5px solid #dfc487;
+  border-radius: 12px;
+}
+.blog-date-modal.is-xhcn .blog-date-row.is-highlight {
+  background: #ffedc2;
+  border: 1.5px solid #b21822;
+}
+.blog-date-modal.is-xhcn .blog-speak-chip {
+  background: #b21822;
+  color: #ffd24c;
+  border-color: #800d15;
+}

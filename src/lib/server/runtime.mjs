@@ -14,3 +14,7 @@ const backend = (globalThis[runtimeKey] ??= createBackend({
 export function handleRequest(request) {
   return backend.fetch(request);
 }
+
+export function getBlogStore() {
+  return backend.getBlogStore();
+}

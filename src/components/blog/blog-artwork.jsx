@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useTrainer } from "@/providers/trainer-provider";
+import { pick } from "@/lib/shared/i18n";
+import { BlogMiniCalendar } from "./blog-calendar";
 
 const CATEGORY_COLORS = {
   pronunciation: "#c44638",
@@ -540,6 +543,7 @@ export function BlogStickyLeft({
   activeTab = "articles",
   onSelectTab,
 }) {
+  const { lang } = useTrainer();
   const handlePick = (tabId) => {
     onSelectTab?.(tabId);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -551,7 +555,14 @@ export function BlogStickyLeft({
 
   if (isXhcn) {
     return (
-      <aside className="blog-side-rail" aria-label="Điều hướng nhanh tạp chí">
+      <aside
+        className="blog-side-rail"
+        aria-label={pick(
+          lang,
+          "Điều hướng nhanh tạp chí",
+          "Быстрая навигация по журналу",
+        )}
+      >
         <div className="xhcn-left-banner">
           <div className="xhcn-crest" aria-hidden="true">
             ☭
@@ -559,14 +570,14 @@ export function BlogStickyLeft({
           <div className="xhcn-slogan">
             ★ ЖУРНАЛ 70-Х
             <br />
-            HỌC TẬP SÁNG TẠO
+            {pick(lang, "HỌC TẬP SÁNG TẠO", "УЧЁБА И ТВОРЧЕСТВО")}
           </div>
           <button
             type="button"
             className={`xhcn-nav-btn${activeTab === "articles" ? " active" : ""}`}
             onClick={() => handlePick("articles")}
           >
-            <span>Bài viết</span>
+            <span>{pick(lang, "Bài viết", "Статьи")}</span>
             <span aria-hidden="true">→</span>
           </button>
           <button
@@ -574,7 +585,7 @@ export function BlogStickyLeft({
             className={`xhcn-nav-btn${activeTab === "roadmap" ? " active" : ""}`}
             onClick={() => handlePick("roadmap")}
           >
-            <span>Lộ trình</span>
+            <span>{pick(lang, "Lộ trình", "Маршрут")}</span>
             <span>A1–C2</span>
           </button>
           <button
@@ -582,11 +593,19 @@ export function BlogStickyLeft({
             className={`xhcn-nav-btn${activeTab === "tips" ? " active" : ""}`}
             onClick={() => handlePick("tips")}
           >
-            <span>Mẹo đọc</span>
+            <span>{pick(lang, "Mẹo đọc", "Шпаргалка")}</span>
             <span>03</span>
           </button>
+          <button
+            type="button"
+            className={`xhcn-nav-btn${activeTab === "vocab" ? " active" : ""}`}
+            onClick={() => handlePick("vocab")}
+          >
+            <span>{pick(lang, "Từ mới", "Словарь")}</span>
+            <span>12</span>
+          </button>
           <button type="button" className="xhcn-nav-btn" onClick={scrollToTop}>
-            <span>Đầu trang</span>
+            <span>{pick(lang, "Đầu trang", "Наверх")}</span>
             <span aria-hidden="true">↑</span>
           </button>
         </div>
@@ -594,22 +613,27 @@ export function BlogStickyLeft({
         <div className="xhcn-stamp-mini">
           <small>ПОЧТА СССР · 1975</small>
           <strong lang="ru">Я · Б · Ё</strong>
-          <span>Chữ cái mỗi ngày</span>
+          <span>{pick(lang, "Chữ cái mỗi ngày", "Буква каждый день")}</span>
         </div>
       </aside>
     );
   }
 
   return (
-    <aside className="blog-side-rail" aria-label="Điều hướng nhanh blog">
+    <aside
+      className="blog-side-rail"
+      aria-label={pick(lang, "Điều hướng nhanh blog", "Быстрая навигация")}
+    >
       <div className="blog-rail-card">
-        <div className="blog-rail-title">Chuyên mục</div>
+        <div className="blog-rail-title">
+          {pick(lang, "Chuyên mục", "Разделы")}
+        </div>
         <button
           type="button"
           className={`blog-rail-nav-item${activeTab === "articles" ? " active" : ""}`}
           onClick={() => handlePick("articles")}
         >
-          <span>Bài viết</span>
+          <span>{pick(lang, "Bài viết", "Статьи")}</span>
           <span aria-hidden="true">→</span>
         </button>
         <button
@@ -617,7 +641,7 @@ export function BlogStickyLeft({
           className={`blog-rail-nav-item${activeTab === "roadmap" ? " active" : ""}`}
           onClick={() => handlePick("roadmap")}
         >
-          <span>Lộ trình</span>
+          <span>{pick(lang, "Lộ trình", "Маршрут")}</span>
           <span>A1–C2</span>
         </button>
         <button
@@ -625,26 +649,40 @@ export function BlogStickyLeft({
           className={`blog-rail-nav-item${activeTab === "tips" ? " active" : ""}`}
           onClick={() => handlePick("tips")}
         >
-          <span>Mẹo đọc</span>
+          <span>{pick(lang, "Mẹo đọc", "Шпаргалка")}</span>
           <span>03</span>
+        </button>
+        <button
+          type="button"
+          className={`blog-rail-nav-item${activeTab === "vocab" ? " active" : ""}`}
+          onClick={() => handlePick("vocab")}
+        >
+          <span>{pick(lang, "Từ mới", "Словарь")}</span>
+          <span>12</span>
         </button>
         <button
           type="button"
           className="blog-rail-nav-item"
           onClick={scrollToTop}
         >
-          <span>Đầu trang</span>
+          <span>{pick(lang, "Đầu trang", "Наверх")}</span>
           <span aria-hidden="true">↑</span>
         </button>
       </div>
 
       <div className="blog-rail-letter-widget">
-        <div className="blog-rail-title">Chữ cái hôm nay</div>
+        <div className="blog-rail-title">
+          {pick(lang, "Chữ cái hôm nay", "Буква дня")}
+        </div>
         <div className="blog-rail-letter-big" lang="ru">
           Я я
         </div>
         <div className="blog-rail-letter-sub">
-          Đọc là /ya/ · Nghĩa là «tôi» trong tiếng Nga
+          {pick(
+            lang,
+            "Đọc là /ya/ · Nghĩa là «tôi» trong tiếng Nga",
+            "Читается /я/ · Последняя буква алфавита и местоимение «я»",
+          )}
         </div>
       </div>
     </aside>
@@ -654,12 +692,28 @@ export function BlogStickyLeft({
 /**
  * Right sticky side banner adapting between Normal Editorial and XHCN 1970s modes.
  */
-export function BlogStickyRight({ isXhcn, portalHref, user }) {
-  const ctaText = user ? "Vào luyện tập →" : "Luyện ngay →";
+export function BlogStickyRight({
+  isXhcn,
+  portalHref,
+  user,
+  selectedDate,
+  onSelectDate,
+}) {
+  const { lang } = useTrainer();
+  const ctaText = user
+    ? pick(lang, "Vào luyện tập →", "К практике →")
+    : pick(lang, "Luyện ngay →", "Начать сейчас →");
 
   if (isXhcn) {
     return (
-      <aside className="blog-side-rail" aria-label="Cổng luyện tập và mẫu câu">
+      <aside
+        className="blog-side-rail"
+        aria-label={pick(
+          lang,
+          "Cổng luyện tập và cuốn lịch Nga",
+          "Учебный портал и календарь",
+        )}
+      >
         <div className="xhcn-right-banner">
           <svg
             width="44"
@@ -684,50 +738,105 @@ export function BlogStickyRight({ isXhcn, portalHref, user }) {
             <circle cx="24" cy="18" r="2.5" fill="#B21822" />
           </svg>
           <div className="eyebrow">★ ВПЕРЁД! A1–C2</div>
-          <h4>Cổng người học Russo</h4>
-          <p>Đề thi MongoDB, nghe phát âm &amp; luyện nói chấm điểm AI.</p>
+          <h4>{pick(lang, "Cổng người học Russo", "Учебный портал Russo")}</h4>
+          <p>
+            {pick(
+              lang,
+              "Đề thi MongoDB, nghe phát âm & luyện nói chấm điểm AI.",
+              "Тесты в MongoDB, аудирование и проверка речи с ИИ.",
+            )}
+          </p>
           <Link className="xhcn-cta-btn" href={portalHref}>
             {ctaText}
           </Link>
         </div>
 
+        <BlogMiniCalendar
+          isXhcn={isXhcn}
+          selectedDate={selectedDate}
+          onSelectDate={onSelectDate}
+        />
+
         <button
           type="button"
           className="xhcn-stamp-mini blog-pocket-phrase-btn"
           onClick={() => speakRussian("Спасибо!")}
-          title="Nhấn để nghe phát âm tiếng Nga"
+          title={pick(
+            lang,
+            "Nhấn để nghe phát âm tiếng Nga",
+            "Нажмите, чтобы прослушать",
+          )}
         >
           <small>ЗНАНИЕ — СИЛА</small>
           <strong lang="ru">«Спасибо!»</strong>
-          <span>Spa-SI-ba · Cảm ơn bạn rất nhiều.</span>
+          <span>
+            {pick(
+              lang,
+              "Spa-SI-ba · Cảm ơn bạn rất nhiều.",
+              "Спа-СИ-бо · Вежливая благодарность.",
+            )}
+          </span>
         </button>
       </aside>
     );
   }
 
   return (
-    <aside className="blog-side-rail" aria-label="Cổng luyện tập và mẫu câu">
+    <aside
+      className="blog-side-rail"
+      aria-label={pick(
+        lang,
+        "Cổng luyện tập và cuốn lịch Nga",
+        "Учебный портал и календарь",
+      )}
+    >
       <div className="blog-rail-dark-banner">
-        <div className="eyebrow">LUYỆN TẬP A1–C2</div>
-        <h4>Cổng người học Russo</h4>
-        <p>Đề thi MongoDB, nghe phát âm &amp; luyện nói chấm điểm AI.</p>
+        <div className="eyebrow">
+          {pick(lang, "LUYỆN TẬP A1–C2", "ПРАКТИКА A1–C2")}
+        </div>
+        <h4>{pick(lang, "Cổng người học Russo", "Учебный портал Russo")}</h4>
+        <p>
+          {pick(
+            lang,
+            "Đề thi MongoDB, nghe phát âm & luyện nói chấm điểm AI.",
+            "Тесты в MongoDB, аудирование и проверка речи с ИИ.",
+          )}
+        </p>
         <Link className="blog-rail-cta-pill" href={portalHref}>
-          {user ? "Vào bài tập →" : "Làm bài ngay →"}
+          {user
+            ? pick(lang, "Vào bài tập →", "К заданиям →")
+            : pick(lang, "Làm bài ngay →", "Начать тест →")}
         </Link>
       </div>
+
+      <BlogMiniCalendar
+        isXhcn={isXhcn}
+        selectedDate={selectedDate}
+        onSelectDate={onSelectDate}
+      />
 
       <button
         type="button"
         className="blog-rail-card blog-pocket-phrase-btn"
         onClick={() => speakRussian("Спасибо!")}
-        title="Nhấn để nghe phát âm tiếng Nga"
+        title={pick(
+          lang,
+          "Nhấn để nghe phát âm tiếng Nga",
+          "Нажмите, чтобы прослушать",
+        )}
       >
-        <div className="blog-rail-title">Mẫu câu bỏ túi</div>
+        <div className="blog-rail-title">
+          {pick(lang, "Mẫu câu bỏ túi", "Фраза дня")}
+        </div>
         <div className="blog-pocket-ru" lang="ru">
           «Спасибо!»
         </div>
         <div className="blog-rail-letter-sub">
-          Spa-SI-ba · Cảm ơn bạn rất nhiều.
+          {pick(
+            lang,
+            "Spa-SI-ba · Cảm ơn bạn rất nhiều.",
+            "Спа-СИ-бо · Вежливая благодарность.",
+          )}
         </div>
       </button>
     </aside>

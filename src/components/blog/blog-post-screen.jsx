@@ -4,21 +4,26 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
 import { useRussoTheme } from "@/components/layout/theme-switch";
-import { blogPosts } from "@/lib/shared/blog-posts";
+import { getBlogData, localizeBlogPost } from "@/lib/shared/blog-posts-ru";
+import { pick } from "@/lib/shared/i18n";
 import { BlogHeader } from "./blog-header";
 import { BlogCtaArtwork, speakRussian } from "./blog-artwork";
 
-export function BlogPostScreen({ post }) {
-  const { user } = useTrainer();
+export function BlogPostScreen({ post, related: initialRelated = [] }) {
+  const { user, lang } = useTrainer();
   const theme = useRussoTheme();
   const isXhcn = theme === "red-gold";
   const [activeSection, setActiveSection] = useState(0);
   const portalHref = user ? "/portal" : "/login";
-  const related = blogPosts.filter((p) => p.slug !== post.slug).slice(0, 2);
+  const localized = localizeBlogPost(post, lang);
+  const { posts } = getBlogData(lang);
+  const related = initialRelated.length
+    ? initialRelated.map((item) => localizeBlogPost(item, lang))
+    : posts.filter((p) => p.slug !== post.slug).slice(0, 2);
 
   useEffect(() => {
     const onScroll = () => {
-      const headings = post.sections.map((_, idx) =>
+      const headings = localized.sections.map((_, idx) =>
         document.getElementById(`section-${idx}`),
       );
       let current = 0;
@@ -31,20 +36,29 @@ export function BlogPostScreen({ post }) {
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, [post.sections]);
+  }, [localized.sections]);
 
   return (
     <div className="blog-shell">
       <BlogHeader showBackToBlog />
 
       <div className="blog-reader-shell" id="main" tabIndex={-1}>
-        <aside className="blog-toc-sidebar" aria-label="Mục lục và thực hành">
+        <aside
+          className="blog-toc-sidebar"
+          aria-label={pick(
+            lang,
+            "Mục lục và thực hành",
+            "Оглавление и практика",
+          )}
+        >
           <div className="blog-toc-card">
             <div className="blog-toc-label">
-              {isXhcn ? "★ MỤC LỤC BÀI VIẾT" : "MỤC LỤC BÀI VIẾT"}
+              {isXhcn
+                ? pick(lang, "★ MỤC LỤC BÀI VIẾT", "★ ОГЛАВЛЕНИЕ")
+                : pick(lang, "MỤC LỤC BÀI VIẾT", "ОГЛАВЛЕНИЕ")}
             </div>
             <nav className="blog-toc-list">
-              {post.sections.map((section, idx) => (
+              {localized.sections.map((section, idx) => (
                 <a
                   key={section.heading}
                   href={`#section-${idx}`}
@@ -81,15 +95,32 @@ export function BlogPostScreen({ post }) {
               </svg>
             )}
             <div className="eyebrow">
-              {isXhcn ? "★ THỰC HÀNH NGAY" : "THỰC HÀNH NGAY"}
+              {isXhcn
+                ? pick(lang, "★ THỰC HÀNH NGAY", "★ К ПРАКТИКЕ")
+                : pick(lang, "THỰC HÀNH NGAY", "К ПРАКТИКЕ")}
             </div>
-            <h4>Kiểm tra phần vừa đọc tại Cổng người học</h4>
+            <h4>
+              {pick(
+                lang,
+                "Kiểm tra phần vừa đọc tại Cổng người học",
+                "Проверьте знания на портале",
+              )}
+            </h4>
             <p>
-              Bộ câu hỏi chuẩn trình độ {post.level} có giải thích chi tiết bằng
-              tiếng Việt.
+              {pick(
+                lang,
+                `Bộ câu hỏi chuẩn trình độ ${localized.level} có giải thích chi tiết bằng tiếng Việt.`,
+                `Задания уровня ${localized.level} с подробным разбором на русском языке.`,
+              )}
             </p>
             <Link className="blog-mini-btn" href={portalHref}>
-              {user ? "Vào luyện tập →" : `Làm bài tập ${post.level} →`}
+              {user
+                ? pick(lang, "Vào luyện tập →", "К упражнениям →")
+                : pick(
+                    lang,
+                    `Làm bài tập ${localized.level} →`,
+                    `Тест уровня ${localized.level} →`,
+                  )}
             </Link>
           </div>
 
@@ -114,9 +145,19 @@ export function BlogPostScreen({ post }) {
                   </svg>
                 </div>
                 <div className="blog-stamp-text">
-                  <strong>Kỷ nguyên Vũ trụ 70-x</strong>
+                  <strong>
+                    {pick(
+                      lang,
+                      "Kỷ nguyên Vũ trụ 70-x",
+                      "Космическая серия 70-х",
+                    )}
+                  </strong>
                   <span>
-                    «Учиться, учиться и учиться!» — Học tập mở chân trời mới.
+                    {pick(
+                      lang,
+                      "«Учиться, учиться и учиться!» — Học tập mở chân trời mới.",
+                      "«Учиться, учиться и учиться!» — Знания открывают новые горизонты.",
+                    )}
                   </span>
                 </div>
               </div>
@@ -135,29 +176,36 @@ export function BlogPostScreen({ post }) {
 
             <div className="blog-card-meta">
               <span className="badge">
-                {isXhcn ? `★ ${post.categoryLabel}` : post.categoryLabel}
+                {isXhcn
+                  ? `★ ${localized.categoryLabel}`
+                  : localized.categoryLabel}
               </span>
               <span>
-                Trình độ {post.level} · {post.readTime} · {post.date}
+                {pick(
+                  lang,
+                  `Trình độ ${localized.level}`,
+                  `Уровень ${localized.level}`,
+                )}{" "}
+                · {localized.readTime} · {localized.date}
               </span>
             </div>
 
-            <h1>{post.title}</h1>
-            <p className="blog-article-excerpt">{post.excerpt}</p>
+            <h1>{localized.title}</h1>
+            <p className="blog-article-excerpt">{localized.excerpt}</p>
 
             <div className="blog-article-quote">
-              <span lang="ru">«{post.previewRu}»</span>
+              <span lang="ru">«{localized.previewRu}»</span>
               <button
                 type="button"
                 className="blog-speak-chip"
-                onClick={() => speakRussian(post.previewRu)}
-                title="Nghe phát âm mẫu câu"
+                onClick={() => speakRussian(localized.previewRu)}
+                title={pick(lang, "Nghe phát âm mẫu câu", "Прослушать фразу")}
               >
-                🔊 Nghe mẫu câu
+                {pick(lang, "🔊 Nghe mẫu câu", "🔊 Прослушать")}
               </button>
             </div>
 
-            {post.sections.map((section, idx) => (
+            {localized.sections.map((section, idx) => (
               <section
                 className="blog-article-section"
                 id={`section-${idx}`}
@@ -214,22 +262,34 @@ export function BlogPostScreen({ post }) {
             <BlogCtaArtwork isXhcn={isXhcn} />
             <div className="blog-cta-copy">
               <div className="eyebrow">
-                {isXhcn ? "★ THỰC HÀNH NGAY" : "THỰC HÀNH NGAY"}
+                {isXhcn
+                  ? pick(lang, "★ THỰC HÀNH NGAY", "★ К ПРАКТИКЕ")
+                  : pick(lang, "THỰC HÀNH NGAY", "К ПРАКТИКЕ")}
               </div>
-              <h2>Kiểm tra lại phần vừa đọc trong Cổng người học</h2>
+              <h2>
+                {pick(
+                  lang,
+                  "Kiểm tra lại phần vừa đọc trong Cổng người học",
+                  "Закрепите прочитанное на учебном портале",
+                )}
+              </h2>
               <p>
-                Đăng nhập vào Cổng người học để luyện bài 30–50 câu theo đúng
-                trình độ {post.level} và xem giải thích chi tiết bằng tiếng
-                Việt.
+                {pick(
+                  lang,
+                  `Đăng nhập vào Cổng người học để luyện bài 30–50 câu theo đúng trình độ ${localized.level} và xem giải thích chi tiết bằng tiếng Việt.`,
+                  `Войдите на портал, чтобы пройти тест из 30–50 заданий уровня ${localized.level} и получить разбор полностью на русском языке.`,
+                )}
               </p>
             </div>
             <Link className="primary blog-cta-btn" href={portalHref}>
-              {user ? "Vào luyện tập →" : "Đăng nhập Cổng người học →"}
+              {user
+                ? pick(lang, "Vào luyện tập →", "К упражнениям →")
+                : pick(lang, "Đăng nhập Cổng người học →", "Войти на портал →")}
             </Link>
           </section>
 
           <section className="blog-related">
-            <h2>Bài viết liên quan</h2>
+            <h2>{pick(lang, "Bài viết liên quan", "Похожие статьи")}</h2>
             <div className="blog-grid blog-grid-two">
               {related.map((item) => (
                 <article className="panel blog-card" key={item.slug}>
@@ -244,7 +304,7 @@ export function BlogPostScreen({ post }) {
                   </h3>
                   <p className="blog-card-excerpt">{item.excerpt}</p>
                   <Link className="blog-read-link" href={`/blog/${item.slug}`}>
-                    Đọc chi tiết →
+                    {pick(lang, "Đọc chi tiết →", "Читать дальше →")}
                   </Link>
                 </article>
               ))}
@@ -255,8 +315,12 @@ export function BlogPostScreen({ post }) {
 
       <footer className="blog-footer">
         <div className="blog-footer-inner">
-          <Link href="/">← Quay lại Blog tiếng Nga</Link>
-          <Link href={portalHref}>Cổng người học →</Link>
+          <Link href="/">
+            {pick(lang, "← Quay lại Blog tiếng Nga", "← Назад в блог")}
+          </Link>
+          <Link href={portalHref}>
+            {pick(lang, "Cổng người học →", "Учебный портал →")}
+          </Link>
         </div>
       </footer>
     </div>

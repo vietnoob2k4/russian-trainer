@@ -11,6 +11,7 @@ export function fakeDatabase() {
     accounts: [],
     account_sessions: [],
     password_reset_requests: [],
+    blog_posts: [],
   };
   const state = { readError: false, writeError: false, failWritesTo: null };
   const get = (doc, key) =>
@@ -150,8 +151,13 @@ export function fakeDatabase() {
           };
         },
         async bulkWrite(operations) {
-          for (const { updateOne: op } of operations)
+          let upsertedCount = 0;
+          for (const { updateOne: op } of operations) {
+            const existed = rows[name].some((row) => match(row, op.filter));
             await this.updateOne(op.filter, op.update, { upsert: op.upsert });
+            if (!existed && op.upsert) upsertedCount++;
+          }
+          return { upsertedCount };
         },
       };
     },

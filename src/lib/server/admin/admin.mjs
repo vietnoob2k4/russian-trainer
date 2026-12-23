@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { exerciseTypes } from "../../shared/exercise-types.js";
+import { createBlogStore } from "../blog/blog-store.mjs";
 
 const fail = (message, status = 400) =>
   Object.assign(new Error(message), { status });
@@ -42,7 +43,8 @@ const pageOf = async (collection, query, body, projection) => {
 export function createAdminStore(db) {
   const exams = db.collection("exams"),
     questions = db.collection("questions"),
-    attempts = db.collection("attempts");
+    attempts = db.collection("attempts"),
+    blogStore = createBlogStore(db);
   return {
     async overview() {
       const [
@@ -52,6 +54,7 @@ export function createAdminStore(db) {
         attemptCount,
         assetCount,
         gradeCount,
+        blogCount,
       ] = await Promise.all([
         exams.countDocuments({ version: 1, archived: { $ne: true } }),
         exams.countDocuments({ version: 1, archived: true }),
@@ -59,6 +62,7 @@ export function createAdminStore(db) {
         attempts.countDocuments({}),
         db.collection("assets").countDocuments({}),
         db.collection("grades").countDocuments({}),
+        blogStore.countDocuments({ published: { $ne: false } }),
       ]);
       return {
         examCount,
@@ -67,6 +71,7 @@ export function createAdminStore(db) {
         attemptCount,
         assetCount,
         gradeCount,
+        blogCount,
       };
     },
     async exams(body) {
@@ -231,6 +236,31 @@ export function createAdminStore(db) {
         })),
       };
     },
+    async blog(body, env = {}) {
+      const action = body.action || "list";
+      if (action === "seed") return blogStore.upsertSeed();
+      if (action === "generate")
+        return { post: await blogStore.generatePostWithAi(env, body) };
+      if (action === "create")
+        return { post: await blogStore.createPost(body) };
+      if (action === "update")
+        return { post: await blogStore.updatePost(idOf(body), body) };
+      if (action === "delete") return blogStore.deletePost(idOf(body));
+      if (action === "detail") {
+        const post = await blogStore.getBySlug(idOf(body), {
+          includeUnpublished: true,
+        });
+        if (!post) throw fail("Không tìm thấy bài viết.", 404);
+        return { post };
+      }
+      if (action !== "list") throw fail("Thao tác bài viết không hợp lệ.");
+      return blogStore.listAdmin({
+        search: body.search,
+        category: body.category,
+        state: body.state,
+        offset: offsetOf(body),
+      });
+    },
   };
 }
 
@@ -280,6 +310,8 @@ export async function handleAdmin(request, connection, user, env) {
         return json(await connection.admin.questions(body));
       case "attempts":
         return json(await connection.admin.attempts(body, users));
+      case "blog":
+        return json(await connection.admin.blog(body, env));
       case "settings":
         return json({
           dbConnected: true,

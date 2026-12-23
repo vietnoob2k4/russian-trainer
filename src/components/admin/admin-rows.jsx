@@ -4,6 +4,7 @@ import { useState } from "react";
 import { formatDate } from "@/lib/client/constants";
 import { useTrainer } from "@/providers/trainer-provider";
 import { exerciseTypeLabel, pick } from "@/lib/shared/i18n";
+import { blogCategoryLabels } from "@/lib/shared/blog-seed-catalog";
 
 export const roleOf = (u) => (u.isAdmin ? "admin" : u.role);
 export const roles = {
@@ -308,6 +309,151 @@ export function QuestionContent({ question: q, index }) {
       )}
       {q.explanation && <p>{q.explanation}</p>}
       {q.rubric && <p>{q.rubric}</p>}
+    </article>
+  );
+}
+
+export function BlogPostRow({ post, mutate, busy }) {
+  const { lang } = useTrainer();
+  const [titleVi, setTitleVi] = useState(post.titleVi || "");
+  const [titleRu, setTitleRu] = useState(post.titleRu || "");
+  const isPublished = post.published !== false;
+  const catLabel =
+    blogCategoryLabels[post.category]?.[lang === "ru" ? "ru" : "vi"] ||
+    post.categoryLabel;
+
+  return (
+    <article className="admin-item">
+      <div className="admin-item-heading">
+        <div>
+          <h3>{lang === "ru" ? post.titleRu || post.titleVi : post.titleVi}</h3>
+          <p className="tiny">
+            {catLabel} · {post.level} · {post.date} ·{" "}
+            {isPublished
+              ? pick(lang, "Đang hiển thị", "Опубликовано")
+              : pick(lang, "Đã ẩn", "Скрыто")}
+            {post.featured ? ` · ${pick(lang, "Nổi bật", "Избранная")}` : ""} ·{" "}
+            {post.source === "ai"
+              ? "AI"
+              : post.source === "admin"
+                ? "Admin"
+                : pick(lang, "Bộ mẫu", "Базовая")}
+          </p>
+          <p className="tiny" lang="ru">
+            /{post.slug}
+          </p>
+        </div>
+      </div>
+      <form
+        className="admin-actions"
+        onSubmit={(e) => {
+          e.preventDefault();
+          mutate(
+            "blog",
+            { action: "update", id: post.slug, titleVi, titleRu },
+            pick(lang, "Đã cập nhật tiêu đề bài viết.", "Заголовок обновлён."),
+          );
+        }}
+      >
+        <label className="admin-grow">
+          {pick(lang, "Tiêu đề (Việt)", "Заголовок (VI)")}
+          <input
+            value={titleVi}
+            maxLength={200}
+            required
+            onChange={(e) => setTitleVi(e.target.value)}
+          />
+        </label>
+        <label className="admin-grow">
+          {pick(lang, "Tiêu đề (Nga)", "Заголовок (RU)")}
+          <input
+            value={titleRu}
+            maxLength={200}
+            required
+            lang="ru"
+            onChange={(e) => setTitleRu(e.target.value)}
+          />
+        </label>
+        <button
+          className="secondary"
+          disabled={
+            busy || (titleVi === post.titleVi && titleRu === post.titleRu)
+          }
+        >
+          {pick(lang, "Lưu tiêu đề", "Сохранить")}
+        </button>
+        <button
+          className="secondary"
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            mutate(
+              "blog",
+              {
+                action: "update",
+                id: post.slug,
+                published: !isPublished,
+              },
+              isPublished
+                ? pick(lang, "Đã ẩn bài viết.", "Статья скрыта.")
+                : pick(lang, "Đã hiển thị bài viết.", "Статья опубликована."),
+            )
+          }
+        >
+          {isPublished
+            ? pick(lang, "Ẩn bài", "Скрыть")
+            : pick(lang, "Hiển thị", "Показать")}
+        </button>
+        <button
+          className="secondary"
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            mutate(
+              "blog",
+              {
+                action: "update",
+                id: post.slug,
+                featured: !post.featured,
+              },
+              post.featured
+                ? pick(lang, "Đã bỏ đánh dấu nổi bật.", "Снято из избранного.")
+                : pick(
+                    lang,
+                    "Đã đặt làm bài nổi bật.",
+                    "Отмечено как главное.",
+                  ),
+            )
+          }
+        >
+          {post.featured
+            ? pick(lang, "Bỏ nổi bật", "Убрать отметку")
+            : pick(lang, "Nổi bật", "Избранная")}
+        </button>
+        <button
+          className="secondary"
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            if (
+              window.confirm(
+                pick(
+                  lang,
+                  `Xóa vĩnh viễn bài viết "${post.titleVi}"?`,
+                  `Удалить статью «${post.titleRu || post.titleVi}»?`,
+                ),
+              )
+            )
+              mutate(
+                "blog",
+                { action: "delete", id: post.slug },
+                pick(lang, "Đã xóa bài viết.", "Статья удалена."),
+              );
+          }}
+        >
+          {pick(lang, "Xóa", "Удалить")}
+        </button>
+      </form>
     </article>
   );
 }

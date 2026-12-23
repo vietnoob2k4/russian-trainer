@@ -320,6 +320,46 @@ export function createBackend({
           );
         }
       }
+      if (url.pathname === "/api/blog") {
+        if (!["GET", "POST"].includes(request.method))
+          return json({ error: "Phương thức không hỗ trợ." }, 405);
+        let query = {};
+        if (request.method === "GET") {
+          query = Object.fromEntries(url.searchParams.entries());
+        } else {
+          try {
+            query = await request.json();
+          } catch {
+            return json({ error: "Dữ liệu không hợp lệ." }, 400);
+          }
+        }
+        if (!connection?.blog)
+          return json({
+            posts: [],
+            total: 0,
+            categoryCounts: { all: 0 },
+            hasMore: false,
+            fromDb: false,
+          });
+        try {
+          if (query?.slug) {
+            const post = await connection.blog.getBySlug(String(query.slug));
+            return post
+              ? json({ post, fromDb: true })
+              : json({ error: "Không tìm thấy bài viết." }, 404);
+          }
+          const data = await connection.blog.listPublic({
+            category: query?.category || "all",
+            level: query?.level || "",
+            search: query?.search || "",
+            limit: query?.limit || 12,
+            offset: query?.offset || 0,
+          });
+          return json({ ...data, fromDb: true });
+        } catch {
+          return json({ error: "Không tải được danh sách bài viết." }, 503);
+        }
+      }
       if (requireAccounts && !url.pathname.startsWith("/api/db/")) {
         if (!user)
           return json(
@@ -484,6 +524,10 @@ export function createBackend({
             }
           : {}),
       });
+    },
+    async getBlogStore() {
+      const connection = await ensureConfiguredConnection();
+      return connection?.blog || null;
     },
     async close() {
       clearInterval(cleanup);

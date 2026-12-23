@@ -18,7 +18,8 @@ export function AppShell({ children }) {
   const [securityOpen, setSecurityOpen] = useState(false);
   const { status, setupSkipped, connected, busy, lang } = trainer;
   const navigation = [
-    ["/portal", "▦", pick(lang, "Luyện tập", "Тренировка")],
+    ["/portal", "⌂", pick(lang, "Trang chính", "Главная")],
+    ["/practice", "▦", pick(lang, "Luyện tập", "Тренировка")],
     ["/library", "▤", pick(lang, "Kho đề đã lưu", "Банк тестов")],
     ["/history", "◷", pick(lang, "Lịch sử làm bài", "История")],
     ["/guide", "✧", pick(lang, "Cách học hiệu quả", "Методика")],

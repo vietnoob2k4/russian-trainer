@@ -8,17 +8,17 @@ Yêu cầu Node.js 20.9 trở lên (khuyến nghị Node.js 22 LTS) và npm.
 
 ```bash
 npm install
-npm run dev
-```
-
-Truy cập http://localhost:4173. `npm run dev` chạy Next.js với cập nhật mã nguồn tự động. Chạy bản production bằng:
-
-```bash
-npm run build
 npm start
 ```
 
-Hoặc mở `start-russo.sh` để tự dừng dịch vụ đang chiếm cổng 4173, build rồi chạy production. Script dùng `lsof` và chờ tối đa 5 giây trước khi buộc dừng tiến trình chưa thoát. Next.js tự đọc `.env.local`; không đưa file này lên Git. Server chỉ lắng nghe trên máy cục bộ (`127.0.0.1`).
+Truy cập http://localhost:4173. `npm start` (và `npm run dev`) tự dừng tiến trình đang chiếm cổng 4173 rồi chạy Next.js ở chế độ phát triển — chỉ cần lưu file frontend là trình duyệt tự cập nhật mà không cần khởi động lại web. Chạy bản production bằng:
+
+```bash
+npm run build
+npm run start:prod
+```
+
+Hoặc chạy `./start-russo.sh --prod` để tự dừng dịch vụ đang chiếm cổng 4173, build rồi chạy production. Script dùng `lsof` và chờ tối đa 5 giây trước khi buộc dừng tiến trình chưa thoát. Next.js tự đọc `.env.local`; không đưa file này lên Git. Server chỉ lắng nghe trên máy cục bộ (`127.0.0.1`).
 
 App tự kết nối MongoDB bằng `appsettings.local.json` ở thư mục gốc dự án, không yêu cầu nhập username/password trên giao diện. File này đã được cấu hình trên máy hiện tại, được bỏ qua bởi Git và chỉ backend đọc. Khi thiết lập ở máy khác, sao chép `appsettings.example.json` thành `appsettings.local.json`, điền `MongoDB.Username` và `MongoDB.Password`, rồi khởi động lại server. Đây là tài khoản MongoDB Database Access, không phải tài khoản Windows hay tài khoản đăng nhập website Atlas.
 

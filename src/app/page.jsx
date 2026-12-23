@@ -1,4 +1,7 @@
 import { BlogScreen } from "@/components/blog/blog-screen";
+import { getInitialBlogListing } from "@/lib/server/blog/blog-queries.mjs";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Russo Blog · Tự học tiếng Nga mỗi ngày",
@@ -6,6 +9,13 @@ export const metadata = {
     "Blog chia sẻ kiến thức tự học tiếng Nga A1–C2: bảng chữ cái Cyrillic, 6 cách, thể động từ và giao tiếp thực tế.",
 };
 
-export default function HomePage() {
-  return <BlogScreen />;
+export default async function HomePage() {
+  const initial = await getInitialBlogListing();
+  return (
+    <BlogScreen
+      initialPosts={initial.posts}
+      initialCounts={initial.categoryCounts}
+      fromDb={initial.fromDb}
+    />
+  );
 }

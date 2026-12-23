@@ -3,6 +3,7 @@ import { MongoClient } from "mongodb";
 import { profiles } from "../../shared/exercise-types.js";
 import { createAccountStore } from "../auth/accounts.mjs";
 import { createAdminStore } from "../admin/admin.mjs";
+import { createBlogStore } from "../blog/blog-store.mjs";
 
 export const CLUSTER = "cluster0.48ebnyh.mongodb.net";
 export const DATABASE = "russian_trainer";
@@ -54,9 +55,12 @@ export async function connectDatabase(username, password) {
     await store.initialize();
     const accounts = createAccountStore(db);
     await accounts.initialize();
+    const blog = createBlogStore(db);
+    await blog.initialize();
     return {
       store,
       accounts,
+      blog,
       admin: createAdminStore(db),
       forUser: (id) => createExamStore(db, `app-user:${id}`),
       close: () => client.close(),

@@ -1,9 +1,9 @@
-import { HomeScreen } from "@/components/home/home-screen";
+import { DashboardScreen } from "@/components/dashboard/dashboard-screen";
 
 export const metadata = {
-  title: "Cổng người học · Russo",
+  title: "Trang chính học viên · Russo",
 };
 
 export default function PortalPage() {
-  return <HomeScreen />;
+  return <DashboardScreen />;
 }

@@ -3,7 +3,7 @@ import {
   blogPosts,
   cefrMilestones,
   quickTips,
-} from "./blog-posts";
+} from "./blog-posts.js";
 
 const categoryLabelsRu = {
   all: "Все статьи",
@@ -252,7 +252,31 @@ const quickTipsRu = [
 ];
 
 export function localizeBlogPost(post, lang) {
-  if (!post || lang !== "ru") return post;
+  if (!post) return post;
+  if (post.titleVi !== undefined || post.titleRu !== undefined) {
+    const isRu = lang === "ru";
+    return {
+      ...post,
+      categoryLabel: isRu
+        ? post.categoryLabelRu ||
+          categoryLabelsRu[post.category] ||
+          post.categoryLabel
+        : post.categoryLabel,
+      readTime: isRu
+        ? post.readTimeRu || post.readTimeVi
+        : post.readTimeVi || post.readTimeRu,
+      title: isRu ? post.titleRu || post.titleVi : post.titleVi || post.titleRu,
+      excerpt: isRu
+        ? post.excerptRu || post.excerptVi
+        : post.excerptVi || post.excerptRu,
+      sections: isRu
+        ? post.sectionsRu?.length
+          ? post.sectionsRu
+          : post.sectionsVi || []
+        : post.sectionsVi || post.sectionsRu || [],
+    };
+  }
+  if (lang !== "ru") return post;
   const tr = postsRu[post.slug];
   if (!tr) return post;
   return {

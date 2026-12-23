@@ -97,7 +97,7 @@ export function LibraryScreen() {
             <button
               className="secondary"
               disabled={disabled}
-              onClick={() => navigate("/portal")}
+              onClick={() => navigate("/practice")}
             >
               {pick(
                 lang,
