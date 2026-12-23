@@ -75,7 +75,7 @@ export function LibraryScreen() {
             <button
               className="secondary"
               disabled={disabled}
-              onClick={() => navigate("/")}
+              onClick={() => navigate("/portal")}
             >
               Quay lại thiết kế buổi luyện
             </button>

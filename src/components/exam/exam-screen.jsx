@@ -40,7 +40,7 @@ export function ExamScreen() {
         <p>Bài chưa nộp chỉ được giữ trong phiên trang hiện tại.</p>
         <button
           className="primary"
-          onClick={() => navigate(result ? "/result" : "/")}
+          onClick={() => navigate(result ? "/result" : "/portal")}
         >
           {result ? "Xem kết quả" : "Chọn một đề"}
         </button>

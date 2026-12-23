@@ -136,17 +136,18 @@ export function TrainerProvider({ children }) {
     setError("");
   }, [pathname]);
 
+  const isPublicBlog = pathname === "/" || pathname.startsWith("/blog");
   const needsAuth =
     !!status &&
     ((!connected && !setupSkipped) || (status.authRequired && !user));
   useEffect(() => {
     if (!status) return;
-    if (needsAuth && pathname !== "/login") {
+    if (needsAuth && !isPublicBlog && pathname !== "/login") {
       router.replace("/login");
     } else if (!needsAuth && pathname === "/login") {
-      router.replace("/");
+      router.replace("/portal");
     }
-  }, [status, needsAuth, pathname, router]);
+  }, [status, needsAuth, isPublicBlog, pathname, router]);
 
   function updateSettings(patch) {
     setSettings((s) => ({ ...s, ...patch }));
@@ -204,7 +205,9 @@ export function TrainerProvider({ children }) {
       setStatus(nextStatus);
       setSetupSkipped(false);
       updateSettings({ mode: "ai" });
-      router.push(nextStatus.authRequired && !nextStatus.user ? "/login" : "/");
+      router.push(
+        nextStatus.authRequired && !nextStatus.user ? "/login" : "/portal",
+      );
     });
   }
   async function databaseSettings() {
@@ -219,7 +222,7 @@ export function TrainerProvider({ children }) {
       );
       setStatus((s) => ({ ...s, user: data.user, accountsConfigured: true }));
       setHistory([]);
-      router.push("/");
+      router.push("/portal");
     });
   }
   async function logout() {

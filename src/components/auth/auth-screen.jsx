@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
 import { ThemeSwitch } from "@/components/layout/theme-switch";
 import { ConnectionForm } from "./connection-form";
@@ -16,14 +17,19 @@ export function AuthScreen() {
       <div className="auth-overlay" aria-hidden="true" />
 
       <div className="auth-topbar">
-        <div className="auth-brand">
-          <span className="brand-mark" aria-hidden="true">
-            <span className="brand-default">я</span>
-            <span className="brand-red-gold">☭</span>
-          </span>
-          <span className="auth-brand-name">
-            russo<span className="brand-dot">.</span>
-          </span>
+        <div className="auth-topbar-left">
+          <Link className="auth-brand" href="/" aria-label="Russo Blog">
+            <span className="brand-mark" aria-hidden="true">
+              <span className="brand-default">я</span>
+              <span className="brand-red-gold">☭</span>
+            </span>
+            <span className="auth-brand-name">
+              russo<span className="brand-dot">.</span>
+            </span>
+          </Link>
+          <Link className="auth-back-link" href="/">
+            ← Quay lại Blog
+          </Link>
         </div>
         <ThemeSwitch />
       </div>

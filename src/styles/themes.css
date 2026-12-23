@@ -261,3 +261,33 @@
   background: #fff0c2;
   color: #85101a;
 }
+[data-theme="red-gold"] header.blog-header,
+[data-theme="red-gold"] footer.blog-footer {
+  background: #fff3d5;
+  border-color: #dbb74b;
+}
+[data-theme="red-gold"] .blog-tag,
+[data-theme="red-gold"] .blog-level-badge {
+  background: #fff0c2;
+  color: #85101a;
+  border: 1px solid #e3bd56;
+}
+[data-theme="red-gold"] .blog-hero-card,
+[data-theme="red-gold"] .blog-search input {
+  background: #fffcf3;
+  border-color: var(--line);
+}
+[data-theme="red-gold"] .blog-phrase-box {
+  background: linear-gradient(145deg, #b21b28, #7f0d19);
+  border: 1px solid #d4a634;
+}
+[data-theme="red-gold"] .blog-article-quote {
+  background: #fff0c2;
+  border-left-color: var(--red);
+}
+[data-theme="red-gold"] a.primary {
+  color: #ffe794;
+}
+[data-theme="red-gold"] a.secondary {
+  color: var(--ink);
+}

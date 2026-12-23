@@ -103,7 +103,7 @@ export function AdminScreen() {
       <section className="panel empty">
         <h1>Trang quản trị</h1>
         <p>Tài khoản của bạn không có quyền quản trị.</p>
-        <button className="primary" onClick={() => navigate("/")}>
+        <button className="primary" onClick={() => navigate("/portal")}>
           Về trang luyện tập
         </button>
       </section>
@@ -269,7 +269,10 @@ export function AdminScreen() {
                     dùng chung cho mọi người học.
                   </p>
                   <div className="admin-actions">
-                    <button className="primary" onClick={() => navigate("/")}>
+                    <button
+                      className="primary"
+                      onClick={() => navigate("/portal")}
+                    >
                       Ra đề mới
                     </button>
                     <button

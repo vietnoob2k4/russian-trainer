@@ -8,7 +8,7 @@ import { CyrillicKeyboard } from "@/components/exam/cyrillic-keyboard";
 import { ThemeSwitch } from "./theme-switch";
 
 const navigation = [
-  ["/", "▦", "Luyện tập"],
+  ["/portal", "▦", "Luyện tập"],
   ["/library", "▤", "Kho đề đã lưu"],
   ["/history", "◷", "Lịch sử làm bài"],
   ["/guide", "✧", "Cách học hiệu quả"],
@@ -17,6 +17,10 @@ export function AppShell({ children }) {
   const pathname = usePathname();
   const trainer = useTrainer();
   const { status, setupSkipped, connected, busy } = trainer;
+  const isPublicBlog = pathname === "/" || pathname.startsWith("/blog");
+  if (isPublicBlog) {
+    return children;
+  }
   const showAuthScreen =
     pathname === "/login" ||
     !status ||
@@ -40,12 +44,12 @@ export function AppShell({ children }) {
       <aside className="sidebar">
         <Link
           className="brand"
-          href="/"
+          href="/portal"
           onClick={(e) => {
             e.preventDefault();
-            trainer.navigate("/");
+            trainer.navigate("/portal");
           }}
-          aria-label="Russo trang chủ"
+          aria-label="Russo cổng người học"
         >
           <span className="brand-mark" aria-hidden="true">
             <span className="brand-default">я</span>
@@ -82,6 +86,17 @@ export function AppShell({ children }) {
         >
           {connected ? "✓ MongoDB · Tự kết nối" : "▤ Thử kết nối MongoDB"}
         </button>
+        <Link
+          className="nav-item"
+          href="/"
+          onClick={(e) => {
+            e.preventDefault();
+            trainer.navigate("/");
+          }}
+        >
+          <span aria-hidden="true">✎</span>
+          Blog tiếng Nga
+        </Link>
         <div className="sidebar-card">
           <span className="small-label">TỪNG CHÚT MỖI NGÀY</span>
           <p>

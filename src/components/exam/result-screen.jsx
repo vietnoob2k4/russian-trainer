@@ -90,7 +90,7 @@ export function ResultScreen({ record }) {
         </div>
       )}
       <div className="result-actions">
-        <button className="primary" onClick={() => trainer.navigate("/")}>
+        <button className="primary" onClick={() => trainer.navigate("/portal")}>
           Luyện một bài mới
         </button>
         <button className="secondary" onClick={() => setWrongOnly((x) => !x)}>

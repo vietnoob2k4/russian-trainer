@@ -150,8 +150,10 @@ Trắc nghiệm, sửa ngữ pháp, điền từ, ảnh, chính tả và sắp x
 src/
   app/
     layout.jsx                 # Root layout và metadata
-    login/page.jsx             # Trang đăng nhập riêng không có menu
-    page.jsx                   # Thiết kế buổi luyện
+    page.jsx                   # Blog học tiếng Nga công khai
+    blog/[slug]/page.jsx       # Trang đọc bài viết blog
+    login/page.jsx             # Trang đăng nhập Cổng người học (không menu)
+    portal/page.jsx            # Cổng người học (thiết kế buổi luyện)
     library/page.jsx           # Kho đề đã lưu
     exam/page.jsx              # Làm bài
     result/page.jsx            # Kết quả trong phiên
