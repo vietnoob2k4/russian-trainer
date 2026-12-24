@@ -133,7 +133,12 @@ export function TrainerProvider({ children }) {
   useEffect(() => {
     const onThemeChange = (event) => {
       const theme = event?.detail;
-      if (theme === "default" || theme === "red-gold") {
+      if (
+        theme === "default" ||
+        theme === "red-gold" ||
+        theme === "christmas" ||
+        theme === "tet"
+      ) {
         syncPreferences({ theme });
       }
     };

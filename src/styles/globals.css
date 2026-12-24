@@ -852,6 +852,12 @@ a {
 [data-theme="red-gold"] .auth-page .brand-logo {
   color: #f5d47b;
 }
+[data-theme="christmas"] .auth-page .brand-logo {
+  color: #fde68a;
+}
+[data-theme="tet"] .auth-page .brand-logo {
+  color: #ffe066;
+}
 @media (max-width: 1400px) {
   .sidebar .brand-logo {
     --brand-symbol-size: 35px;
@@ -3069,6 +3075,193 @@ footer.auth-footer {
   color: #e8cab0;
 }
 
+/* ===== Login / Auth page: Giáng sinh (Christmas) ===== */
+[data-theme="christmas"] .auth-page {
+  --red: #fde047;
+  --red-dark: #fef08a;
+  --ink: #ecfdf5;
+  --muted: #b7e4cf;
+  --line: rgba(167, 243, 208, 0.34);
+  --soft: rgba(22, 93, 67, 0.55);
+  --gold: #f6c945;
+  --auth-paper: #0e3e2c;
+}
+[data-theme="christmas"]
+  .auth-page
+  .theme-dropdown-compact
+  .theme-dropdown-trigger {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line);
+}
+[data-theme="christmas"] .auth-skill-card {
+  background: rgba(11, 56, 39, 0.65);
+  border-color: rgba(246, 201, 69, 0.38);
+  box-shadow: 0 4px 14px rgba(5, 32, 22, 0.28);
+}
+[data-theme="christmas"] .auth-skill-card:hover {
+  background: rgba(16, 74, 52, 0.85);
+  border-color: #fde047;
+}
+[data-theme="christmas"] .auth-skill-card .auth-skill-icon {
+  background: rgba(185, 28, 46, 0.35);
+  border: 1px solid rgba(246, 201, 69, 0.45);
+  color: #fde047;
+}
+[data-theme="christmas"] .auth-form-pane,
+[data-theme="christmas"] .auth-card {
+  --red: #fde047;
+  --red-dark: #fef08a;
+  --ink: #f0fdf4;
+  --muted: #c2ebd7;
+  --line: rgba(167, 243, 208, 0.38);
+  --soft: rgba(246, 201, 69, 0.14);
+  --auth-paper: #0a3022;
+  color: var(--ink);
+  background: linear-gradient(180deg, #104934 0%, #093022 100%);
+  border: 1.5px solid #f6c945;
+  box-shadow: 0 24px 60px rgba(4, 24, 17, 0.45);
+}
+[data-theme="christmas"] .auth-form-head .eyebrow,
+[data-theme="christmas"] .auth-form-head h1,
+[data-theme="christmas"] .auth-card .eyebrow,
+[data-theme="christmas"] .auth-card h1 {
+  color: #fef08a;
+}
+[data-theme="christmas"] .auth-page .primary {
+  color: #ffffff;
+  background: linear-gradient(135deg, #c81e32 0%, #991626 100%);
+  border-color: #f6c945;
+}
+[data-theme="christmas"] .auth-page .primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+[data-theme="christmas"] .auth-form-pane .secondary,
+[data-theme="christmas"] .auth-card .secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(167, 243, 208, 0.42);
+  color: #ecfdf5;
+}
+[data-theme="christmas"] .auth-login-form input,
+[data-theme="christmas"] .auth-setup-card input {
+  background: rgba(9, 44, 31, 0.56);
+  border-color: rgba(167, 243, 208, 0.45);
+  color: #f0fdf4;
+}
+[data-theme="christmas"] .auth-login-form input::placeholder,
+[data-theme="christmas"] .auth-setup-card input::placeholder {
+  color: rgba(209, 250, 229, 0.6);
+}
+[data-theme="christmas"] .auth-login-form input:focus,
+[data-theme="christmas"] .auth-setup-card input:focus {
+  border-color: #fde047;
+  outline-color: rgba(253, 224, 71, 0.24);
+}
+[data-theme="christmas"] .auth-forgot-link,
+[data-theme="christmas"] .auth-inline-back {
+  color: #fde047;
+}
+[data-theme="christmas"] .auth-page .auth-eye-btn {
+  background: transparent;
+  color: #ecfdf5;
+}
+[data-theme="christmas"] .auth-form-note {
+  border-top-color: rgba(167, 243, 208, 0.28);
+  color: #c2ebd7;
+}
+
+/* ===== Login / Auth page: Tết (Lunar New Year) ===== */
+[data-theme="tet"] .auth-page {
+  --red: #ffe066;
+  --red-dark: #fff0a8;
+  --ink: #fff6df;
+  --muted: #ffd8c2;
+  --line: rgba(255, 212, 59, 0.42);
+  --soft: rgba(185, 28, 28, 0.5);
+  --gold: #ffd43b;
+  --auth-paper: #9a1218;
+}
+[data-theme="tet"] .auth-page .theme-dropdown-compact .theme-dropdown-trigger {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line);
+}
+[data-theme="tet"] .auth-skill-card {
+  background: rgba(125, 12, 19, 0.62);
+  border-color: rgba(255, 212, 59, 0.45);
+  box-shadow: 0 4px 14px rgba(60, 4, 8, 0.25);
+}
+[data-theme="tet"] .auth-skill-card:hover {
+  background: rgba(155, 16, 24, 0.8);
+  border-color: #ffe066;
+}
+[data-theme="tet"] .auth-skill-card .auth-skill-icon {
+  background: rgba(255, 212, 59, 0.16);
+  border: 1px solid rgba(255, 212, 59, 0.45);
+  color: #ffe066;
+}
+[data-theme="tet"] .auth-form-pane,
+[data-theme="tet"] .auth-card {
+  --red: #ffe066;
+  --red-dark: #fff0a8;
+  --ink: #fff7e6;
+  --muted: #ffd9c7;
+  --line: rgba(255, 212, 59, 0.45);
+  --soft: rgba(255, 212, 59, 0.16);
+  --auth-paper: #7d0c13;
+  color: var(--ink);
+  background: linear-gradient(180deg, #8f1018 0%, #6f0910 100%);
+  border: 1.5px solid #ffd43b;
+  box-shadow: 0 24px 60px rgba(60, 4, 8, 0.44);
+}
+[data-theme="tet"] .auth-form-head .eyebrow,
+[data-theme="tet"] .auth-form-head h1,
+[data-theme="tet"] .auth-card .eyebrow,
+[data-theme="tet"] .auth-card h1 {
+  color: #ffe066;
+}
+[data-theme="tet"] .auth-page .primary {
+  color: #780a10;
+  background: linear-gradient(135deg, #ffe066 0%, #f5b700 100%);
+  border-color: #ffe066;
+}
+[data-theme="tet"] .auth-page .primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+[data-theme="tet"] .auth-form-pane .secondary,
+[data-theme="tet"] .auth-card .secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 212, 59, 0.45);
+  color: #fff7e6;
+}
+[data-theme="tet"] .auth-login-form input,
+[data-theme="tet"] .auth-setup-card input {
+  background: rgba(110, 10, 16, 0.52);
+  border-color: rgba(255, 212, 59, 0.5);
+  color: #fffaf0;
+}
+[data-theme="tet"] .auth-login-form input::placeholder,
+[data-theme="tet"] .auth-setup-card input::placeholder {
+  color: rgba(255, 224, 178, 0.65);
+}
+[data-theme="tet"] .auth-login-form input:focus,
+[data-theme="tet"] .auth-setup-card input:focus {
+  border-color: #ffe066;
+  outline-color: rgba(255, 224, 102, 0.24);
+}
+[data-theme="tet"] .auth-forgot-link,
+[data-theme="tet"] .auth-inline-back {
+  color: #ffe066;
+}
+[data-theme="tet"] .auth-page .auth-eye-btn {
+  background: transparent;
+  color: #fff6df;
+}
+[data-theme="tet"] .auth-form-note {
+  border-top-color: rgba(255, 212, 59, 0.28);
+  color: #ffd9c7;
+}
+
 a.primary,
 a.secondary {
   text-decoration: none;
@@ -4708,6 +4901,20 @@ footer.blog-footer {
 [data-theme="red-gold"] .auth-page .lang-switch button.active {
   background: #f3cf7e;
   color: #5a0c18;
+}
+[data-theme="christmas"] .auth-page .lang-switch button {
+  color: #c2ebd7;
+}
+[data-theme="christmas"] .auth-page .lang-switch button.active {
+  background: #b91c2e;
+  color: #fef3c7;
+}
+[data-theme="tet"] .auth-page .lang-switch button {
+  color: #ffd9c7;
+}
+[data-theme="tet"] .auth-page .lang-switch button.active {
+  background: #ffe066;
+  color: #780a10;
 }
 .blog-level-tabs {
   margin-top: -6px;

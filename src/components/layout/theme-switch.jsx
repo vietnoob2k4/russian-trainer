@@ -16,11 +16,27 @@ const THEME_OPTIONS = [
   },
   {
     id: "red-gold",
-    label: "XHCN",
+    label: "CCCP",
     labelRu: "СССР",
     description: "Liên Xô 70s",
     descriptionRu: "советские 70-е",
     symbol: "☭",
+  },
+  {
+    id: "christmas",
+    label: "Giáng sinh",
+    labelRu: "Рождество",
+    description: "Thông xanh & Tuyết",
+    descriptionRu: "ёлка и снег",
+    symbol: "🎄",
+  },
+  {
+    id: "tet",
+    label: "Tết",
+    labelRu: "Тет",
+    description: "Mai vàng & Lễ hội",
+    descriptionRu: "весна и удача",
+    symbol: "🏮",
   },
 ];
 

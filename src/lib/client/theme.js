@@ -5,8 +5,10 @@ import { useEffect, useState } from "react";
 const storageKey = "russo.theme";
 const themeEventName = "russo-theme-change";
 
-function normalizeTheme(value) {
-  return value === "red-gold" ? "red-gold" : "default";
+const VALID_THEMES = new Set(["default", "red-gold", "christmas", "tet"]);
+
+export function normalizeTheme(value) {
+  return VALID_THEMES.has(value) ? value : "default";
 }
 
 function readStoredTheme() {
@@ -35,7 +37,7 @@ export function applyRussoTheme(nextTheme) {
 }
 
 /**
- * Subscribes to the active Russo theme (`"default"` or `"red-gold"`).
+ * Subscribes to the active Russo theme (`"default"`, `"red-gold"`, `"christmas"`, or `"tet"`).
  * Initializes to `"default"` on SSR and syncs from localStorage on mount.
  */
 export function useRussoTheme() {

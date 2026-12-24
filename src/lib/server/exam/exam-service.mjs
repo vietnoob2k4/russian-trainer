@@ -382,7 +382,7 @@ const preferenceRules = [
   ["lang", (v) => ["vi-ru", "ru"].includes(v), "Ngôn ngữ không hợp lệ."],
   [
     "theme",
-    (v) => ["default", "red-gold"].includes(v),
+    (v) => ["default", "red-gold", "christmas", "tet"].includes(v),
     "Giao diện không hợp lệ.",
   ],
 ];
