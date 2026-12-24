@@ -1,8 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { Server } from "socket.io";
+import { io as connect } from "socket.io-client";
 import service from "../src/lib/server/exam/exam-service.mjs";
 import { createAccountStore } from "../src/lib/server/auth/accounts.mjs";
 import { createAdminStore } from "../src/lib/server/admin/admin.mjs";
+import { createChatHub } from "../src/lib/server/chat/chat-hub.mjs";
 import { createChatStore } from "../src/lib/server/chat/chat-store.mjs";
 import { createExamStore } from "../src/lib/server/db/database.mjs";
 import { createBackend } from "../src/lib/server/http/api-handler.mjs";
@@ -10,15 +14,14 @@ import { fakeDatabase } from "./helpers/fake-database.mjs";
 
 const origin = "http://localhost:4173";
 const password = "chat-test-password";
-const request = (path, body, cookie = "", signal) =>
+const request = (path, body, cookie = "") =>
   new Request(`${origin}${path}`, {
     method: body ? "POST" : "GET",
     headers: { origin, "Content-Type": "application/json", cookie },
     ...(body ? { body: JSON.stringify(body) } : {}),
-    signal,
   });
 
-async function fixture(t) {
+async function fixture(t, hubOptions) {
   const { db, rows, state } = fakeDatabase();
   const accounts = createAccountStore(db);
   const app = createBackend({
@@ -65,40 +68,62 @@ async function fixture(t) {
       },
     };
   }
-  /** Opens the live stream; `next()` resolves to the next event. */
-  async function listen({ cookie }) {
-    const abort = new AbortController();
-    t.after(() => abort.abort());
-    const response = await app.fetch(
-      request("/api/chat/events", null, cookie, abort.signal),
-    );
-    assert.equal(response.status, 200);
-    assert.match(response.headers.get("content-type"), /^text\/event-stream/);
-    const reader = response.body.getReader();
+  const server = createServer();
+  const io = new Server(server);
+  app.attachChat(io);
+  const hub = createChatHub(hubOptions);
+  t.after(() => io.close());
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const site = `http://127.0.0.1:${server.address().port}`;
+  /** Opens a socket; `next()` resolves to its next event. */
+  async function listen(
+    { cookie },
+    { origin = site, transport = "websocket", namespace = "/" } = {},
+  ) {
+    const socket = connect(site + namespace, {
+      forceNew: true,
+      reconnection: false,
+      transports: [transport],
+      extraHeaders: { cookie, origin },
+    });
+    t.after(() => socket.disconnect());
+    const events = [];
+    let wake;
+    const add = (event) => {
+      events.push(event);
+      wake?.();
+    };
+    socket.on("connect", () => add({ type: "connect" }));
+    for (const type of ["connect_error", "disconnect"])
+      socket.on(type, (cause) =>
+        add({ type, message: cause.message ?? cause }),
+      );
+    socket.onAny((type, payload) => add({ type, ...payload }));
     return {
-      close: () => abort.abort(),
+      close: () => socket.disconnect(),
       async next() {
-        const { value } = await reader.read();
-        return JSON.parse(new TextDecoder().decode(value).slice(6));
+        while (!events.length) await new Promise((resolve) => (wake = resolve));
+        return events.shift();
       },
     };
   }
-  return { app, accounts, rows, state, people, admin, listen };
+  return { app, accounts, rows, state, people, admin, listen, io, hub };
 }
 
-test("learners reach staff but not each other", async (t) => {
+test("learners reach staff and admin but not each other", async (t) => {
   const { people, app } = await fixture(t);
   const { anna, boris, teacher, admin } = people;
   const names = async (who) =>
     (await who.chat("people")).body.people.map((p) => p.username).sort();
-  // Admin does not participate in chat/study.
-  assert.deepEqual(await names(anna), ["teacher"]);
-  assert.deepEqual(await names(teacher), ["anna", "boris"]);
-  assert.equal((await admin.chat("people")).status, 403);
+  assert.deepEqual(await names(anna), ["admin", "teacher"]);
+  assert.deepEqual(await names(teacher), ["admin", "anna", "boris"]);
+  assert.deepEqual(await names(admin), ["anna", "boris", "teacher"]);
   const send = (who, to) => who.chat("send", { with: to, text: "Привет" });
   assert.equal((await send(anna, teacher.id)).status, 200);
   assert.equal((await send(teacher, anna.id)).status, 200);
-  for (const to of [boris.id, anna.id, admin.id, "missing"])
+  assert.equal((await send(anna, admin.id)).status, 200);
+  assert.equal((await send(admin, anna.id)).status, 200);
+  for (const to of [boris.id, anna.id, "missing"])
     assert.equal((await send(anna, to)).status, 403);
   for (const to of [undefined, "a:b", { $ne: null }])
     assert.equal((await send(anna, to)).status, 400);
@@ -112,10 +137,6 @@ test("learners reach staff but not each other", async (t) => {
       (await app.fetch(request(`/api/chat/${action}`, {}))).status,
       401,
     );
-  assert.equal(
-    (await app.fetch(request("/api/chat/events", null))).status,
-    401,
-  );
   assert.equal((await anna.chat("unknown", { with: teacher.id })).status, 404);
 });
 
@@ -123,13 +144,19 @@ test("a conversation is readable by its two people only", async (t) => {
   const { people } = await fixture(t);
   const { anna, boris, teacher, admin } = people;
   await anna.chat("send", { with: teacher.id, text: "Секрет" });
-  // Boris cannot read Anna's or Teacher's messages; admin has no chat access at all.
+  // Boris cannot read Anna's or Teacher's messages.
   for (const id of [anna.id, teacher.id])
     assert.deepEqual(
       (await boris.chat("messages", { with: id })).body.messages,
       [],
     );
-  assert.equal((await admin.chat("messages", { with: anna.id })).status, 403);
+  // Admin holds CHAT_ANYONE and can converse directly with learners & staff,
+  // while accounts without CHAT_USE remain blocked.
+  assert.equal(
+    (await admin.chat("send", { with: anna.id, text: "Hi" })).status,
+    200,
+  );
+  assert.equal((await admin.chat("messages", { with: anna.id })).status, 200);
   assert.equal(
     (
       await boris.chat("messages", {
@@ -181,11 +208,11 @@ test("live events reach both people and nobody else", async (t) => {
   const f = await fixture(t);
   const { anna, boris, teacher } = f.people;
   const [annaLive, borisLive] = [await f.listen(anna), await f.listen(boris)];
-  assert.deepEqual(await annaLive.next(), { type: "ready" });
-  assert.deepEqual(await borisLive.next(), { type: "ready" });
+  assert.deepEqual(await annaLive.next(), { type: "connect" });
+  assert.deepEqual(await borisLive.next(), { type: "connect" });
   const teacherLive = await f.listen(teacher);
-  assert.deepEqual(await teacherLive.next(), { type: "ready" });
-  // Learners see staff arrive; Anna was not told about Boris.
+  assert.deepEqual(await teacherLive.next(), { type: "connect" });
+  // Learners see staff/admin arrive; Anna was not told about Boris.
   const arrived = { type: "presence", id: teacher.id, online: true };
   assert.deepEqual(await annaLive.next(), arrived);
   assert.deepEqual(await borisLive.next(), arrived);
@@ -198,6 +225,70 @@ test("live events reach both people and nobody else", async (t) => {
   teacherLive.close();
   // The next thing Boris hears is the teacher leaving, not the message.
   assert.deepEqual(await borisLive.next(), { ...arrived, online: false });
+});
+
+test("sockets need this site's page and a session that may chat", async (t) => {
+  const f = await fixture(t);
+  const { anna, admin } = f.people;
+  f.rows.accounts[0].roles = [
+    {
+      code: "no_chat",
+      name: "No Chat",
+      permissions: ["OVERVIEW_VIEW"],
+      active: true,
+    },
+  ];
+  await f.accounts.manageUser(
+    {
+      action: "create",
+      username: "nochat",
+      password: "no-chat-password",
+      roles: ["no_chat"],
+    },
+    f.admin,
+  );
+  const noChatLogin = await f.accounts.login({
+    username: "nochat",
+    password: "no-chat-password",
+  });
+  const noChat = {
+    cookie: `russo.account=${await f.accounts.createSession(noChatLogin)}`,
+  };
+  const refused = { type: "connect_error", message: "FORBIDDEN" };
+  for (const [who, options] of [
+    [{ cookie: "" }],
+    [{ cookie: "russo.account=forged" }],
+    [noChat],
+    [anna, { origin: "https://evil.example" }],
+  ])
+    assert.deepEqual(await (await f.listen(who, options)).next(), refused);
+  for (const target of [anna, admin]) {
+    const live = await f.listen(target, { transport: "websocket" });
+    assert.deepEqual(await live.next(), { type: "connect" });
+    live.close();
+  }
+  const pollingLive = await f.listen(anna, { transport: "polling" });
+  assert.deepEqual(await pollingLive.next(), { type: "connect" });
+  pollingLive.close();
+});
+
+test("a socket ends with its session", async (t) => {
+  const f = await fixture(t, { recheckMs: 20 });
+  const user = { id: "u1", isAdmin: false, permissions: ["CHAT_USE"] };
+  let current = user;
+  f.hub.attach(f.io.of("/recheck"), async () => ({
+    user,
+    reload: async () => current,
+  }));
+  const live = await f.listen(f.people.anna, { namespace: "/recheck" });
+  assert.deepEqual(await live.next(), { type: "connect" });
+  assert.equal(f.hub.isOnline("u1"), true);
+  current = null;
+  assert.deepEqual(await live.next(), {
+    type: "disconnect",
+    message: "io server disconnect",
+  });
+  assert.equal(f.hub.isOnline("u1"), false);
 });
 
 test("a question is copied from the sender's own attempt", async (t) => {

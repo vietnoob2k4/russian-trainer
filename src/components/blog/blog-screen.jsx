@@ -7,7 +7,9 @@ import { useRussoTheme } from "@/lib/client/theme";
 import { getBlogData, localizeBlogPost } from "@/lib/shared/blog-posts-ru";
 import { levels } from "@/lib/client/constants";
 import { pick } from "@/lib/shared/i18n";
+import { isAdminWorkspaceUser, landingPathFor } from "@/lib/shared/permissions";
 import { BlogHeader } from "./blog-header";
+import { BlogRoadmap } from "./blog-roadmap";
 import {
   BlogCardEmblem,
   BlogCtaArtwork,
@@ -43,7 +45,11 @@ export function BlogScreen({
   const [proverbPaused, setProverbPaused] = useState(false);
   const proverbRemainingRef = useRef(PROVERB_INTERVAL_MS);
   const proverbStartedAtRef = useRef(0);
-  const portalHref = user ? (user.isAdmin ? "/admin" : "/portal") : "/login";
+  const hasWorkspace = isAdminWorkspaceUser(user);
+  const portalHref = user ? landingPathFor(user) : "/login";
+  const workspaceActionLabel = hasWorkspace
+    ? pick(lang, "Mở khu quản lý →", "Открыть управление →")
+    : null;
 
   useEffect(() => {
     setProverbIdx(Math.floor(Math.random() * DAILY_PROVERBS.length));
@@ -313,17 +319,18 @@ export function BlogScreen({
                         )}
                       </a>
                       <Link className="secondary" href={portalHref}>
-                        {user
-                          ? pick(
-                              lang,
-                              "Mở Cổng người học →",
-                              "Открыть портал →",
-                            )
-                          : pick(
-                              lang,
-                              "Đến Cổng người học (Đăng nhập) →",
-                              "Перейти на портал (Вход) →",
-                            )}
+                        {workspaceActionLabel ||
+                          (user
+                            ? pick(
+                                lang,
+                                "Mở Cổng người học →",
+                                "Открыть портал →",
+                              )
+                            : pick(
+                                lang,
+                                "Đến Cổng người học (Đăng nhập) →",
+                                "Перейти на портал (Вход) →",
+                              ))}
                       </Link>
                     </div>
                     <div className="blog-hero-metrics">
@@ -821,9 +828,18 @@ export function BlogScreen({
                   </p>
                   <div className="blog-hero-actions">
                     <Link className="primary" href={portalHref}>
-                      {user
-                        ? pick(lang, "Mở Cổng người học →", "Открыть портал →")
-                        : pick(lang, "Vào làm bài đánh giá →", "Пройти тест →")}
+                      {workspaceActionLabel ||
+                        (user
+                          ? pick(
+                              lang,
+                              "Mở Cổng người học →",
+                              "Открыть портал →",
+                            )
+                          : pick(
+                              lang,
+                              "Vào làm bài đánh giá →",
+                              "Пройти тест →",
+                            ))}
                     </Link>
                     <button
                       type="button"
@@ -852,20 +868,18 @@ export function BlogScreen({
                       </h2>
                     </div>
                   </div>
-                  <div className="blog-roadmap">
-                    {cefrMilestones.map(([level, name, desc], idx) => (
-                      <div
-                        className={`blog-milestone${idx === 0 ? " highlight" : ""}`}
-                        key={level}
-                      >
-                        <span className="blog-level-badge">
-                          {isXhcn && idx === 0 ? `★ ${level}` : level}
-                        </span>
-                        <h3>{name}</h3>
-                        <p>{desc}</p>
-                      </div>
-                    ))}
-                  </div>
+                  <BlogRoadmap
+                    milestones={cefrMilestones}
+                    lang={lang}
+                    isXhcn={isXhcn}
+                    onShowPosts={(level) => {
+                      setCategory("all");
+                      setQuery("");
+                      setLevelFilter(level);
+                      setVisibleCount(PAGE_SIZE);
+                      handleSelectTab("articles");
+                    }}
+                  />
                 </section>
 
                 <section className="blog-section">
@@ -1118,13 +1132,14 @@ export function BlogScreen({
                   </p>
                   <div className="blog-hero-actions">
                     <Link className="primary" href={portalHref}>
-                      {user
-                        ? pick(lang, "Luyện từ vựng ngay →", "К тренировке →")
-                        : pick(
-                            lang,
-                            "Vào Cổng người học luyện tập →",
-                            "Войти на портал →",
-                          )}
+                      {workspaceActionLabel ||
+                        (user
+                          ? pick(lang, "Luyện từ vựng ngay →", "К тренировке →")
+                          : pick(
+                              lang,
+                              "Vào Cổng người học luyện tập →",
+                              "Войти на портал →",
+                            ))}
                     </Link>
                     <button
                       type="button"
@@ -1281,9 +1296,10 @@ export function BlogScreen({
                 </p>
               </div>
               <Link className="primary blog-cta-btn" href={portalHref}>
-                {user
-                  ? pick(lang, "Vào Cổng người học →", "В учебный портал →")
-                  : pick(lang, "Mở Cổng người học →", "Войти на портал →")}
+                {workspaceActionLabel ||
+                  (user
+                    ? pick(lang, "Vào Cổng người học →", "В учебный портал →")
+                    : pick(lang, "Mở Cổng người học →", "Войти на портал →"))}
               </Link>
             </section>
           </div>
@@ -1308,7 +1324,9 @@ export function BlogScreen({
             )}
           </span>
           <Link href={portalHref}>
-            {pick(lang, "Cổng người học →", "Учебный портал →")}
+            {hasWorkspace
+              ? pick(lang, "Khu quản lý →", "Панель управления →")
+              : pick(lang, "Cổng người học →", "Учебный портал →")}
           </Link>
         </div>
       </footer>

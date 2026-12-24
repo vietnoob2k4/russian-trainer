@@ -204,6 +204,9 @@ export function DashboardScreen() {
             <Link className="dash-focus-link" href="/library">
               {pick(lang, "Mở kho đề đã lưu →", "Открыть банк тестов →")}
             </Link>
+            <Link className="dash-focus-link" href="/feedback">
+              {pick(lang, "Góp ý & Phản ánh →", "Отзывы и обращения →")}
+            </Link>
             <Link className="dash-focus-link" href="/">
               {pick(lang, "Đọc Blog tiếng Nga →", "Читать блог →")}
             </Link>

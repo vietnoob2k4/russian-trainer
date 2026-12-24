@@ -9,6 +9,9 @@ import {
   AdminSearchCard,
   AdminSearchToggleButton,
 } from "./admin-list-chrome";
+import { AdminTableFrame } from "./admin-table-frame";
+import { MenuIcon } from "./menu-icons";
+import { useRussoTheme } from "@/lib/client/theme";
 
 const ICON_OPTIONS = [
   ["chart", "Biểu đồ", "График"],
@@ -23,137 +26,6 @@ const ICON_OPTIONS = [
   ["sliders", "Cấu hình", "Настройки"],
 ];
 
-export function ModuleSvgIcon({ name }) {
-  switch (name) {
-    case "chart":
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-        >
-          <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-        </svg>
-      );
-    case "users":
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-        >
-          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-        </svg>
-      );
-    case "shield":
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-        >
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-        </svg>
-      );
-    case "exercises":
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-        >
-          <path d="M9 11l3 3L22 4" />
-          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-        </svg>
-      );
-    case "blog":
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-        >
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-          <polyline points="14 2 14 8 20 8" />
-          <line x1="8" y1="13" x2="16" y2="13" />
-        </svg>
-      );
-    case "book":
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-        >
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-        </svg>
-      );
-    case "message":
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-        >
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-        </svg>
-      );
-    case "globe":
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-        >
-          <circle cx="12" cy="12" r="10" />
-          <line x1="2" y1="12" x2="22" y2="12" />
-          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-        </svg>
-      );
-    case "sliders":
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-        >
-          <line x1="4" y1="21" x2="4" y2="14" />
-          <line x1="4" y1="10" x2="4" y2="3" />
-          <line x1="12" y1="21" x2="12" y2="12" />
-          <line x1="12" y1="8" x2="12" y2="3" />
-          <line x1="20" y1="21" x2="20" y2="16" />
-          <line x1="20" y1="12" x2="20" y2="3" />
-        </svg>
-      );
-    default:
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-        >
-          <polygon points="12 2 2 7 12 12 22 7 12 2" />
-          <polyline points="2 17 12 22 22 17" />
-          <polyline points="2 12 12 17 22 12" />
-        </svg>
-      );
-  }
-}
-
 const emptyForm = () => ({
   id: null,
   code: "",
@@ -166,6 +38,7 @@ const emptyForm = () => ({
 });
 
 export function AdminModulesScreen() {
+  const theme = useRussoTheme();
   const { api, can, lang } = useTrainer();
   const canView = can("ROLE_VIEW");
   const canManage = can("ROLE_MANAGE");
@@ -458,7 +331,7 @@ export function AdminModulesScreen() {
             </p>
           </div>
         ) : (
-          <div className="admin-table-scroll">
+          <AdminTableFrame>
             <table className="admin-table admin-table-bordered">
               <thead>
                 <tr>
@@ -490,7 +363,7 @@ export function AdminModulesScreen() {
                     </td>
                     <td>
                       <span className="admin-icon-preview">
-                        <ModuleSvgIcon name={m.icon} />
+                        <MenuIcon name={m.icon} theme={theme} />
                         <small>{m.icon}</small>
                       </span>
                     </td>
@@ -599,7 +472,7 @@ export function AdminModulesScreen() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminTableFrame>
         )}
       </section>
 

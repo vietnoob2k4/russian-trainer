@@ -1,19 +1,29 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { LanguageSwitch } from "@/components/layout/language-switch";
+import { TopbarScene } from "@/components/layout/topbar-scene";
 import { ThemeSwitch } from "@/components/layout/theme-switch";
 import { UserAvatarBadge, UserMenu } from "@/components/layout/user-menu";
 import { AccountSecurityDialog } from "@/components/layout/account-security-dialog";
 import { useTrainer } from "@/providers/trainer-provider";
 import { useChat } from "@/providers/chat-provider";
 import { useRussoTheme } from "@/lib/client/theme";
-import { adminSections, roleName } from "@/lib/shared/permissions";
+import { SeasonArt } from "@/components/ui/season-art";
+import {
+  adminSections,
+  canUseStudyRoutes,
+  isStudyPathname,
+  landingPathFor,
+  roleName,
+} from "@/lib/shared/permissions";
 import { pick } from "@/lib/shared/i18n";
-import { ModuleSvgIcon } from "./admin-modules";
+import { MenuIcon } from "./menu-icons";
+import { MenuSearch, searchMenu } from "./menu-search";
+import { MenuEdge, useMenuSize } from "./menu-size";
 
 const FALLBACK_MODULES = [
   {
@@ -188,6 +198,14 @@ const FALLBACK_MODULES = [
         permissionCode: "CHAT_USE",
         url: "/messages",
       },
+      {
+        id: "op-user-feedback",
+        code: "USER_FEEDBACK",
+        name: "Góp ý & Phản ánh",
+        nameRu: "Отзывы и обращения",
+        permissionCode: "",
+        url: "/feedback",
+      },
     ],
   },
   {
@@ -258,11 +276,36 @@ function AdminDynamicMenu({
   chatUnread,
   onNavigate,
   lang,
+  theme,
+  mini,
+  searching,
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const queryString = searchParams.toString();
   const [collapsed, setCollapsed] = useState({});
+  // Folded to icons, the menu opens one group at a time beside its icon.
+  const [flyout, setFlyout] = useState(null);
+  const nav = useRef(null);
+
+  useEffect(() => setFlyout(null), [mini, pathname, queryString]);
+  useEffect(() => {
+    if (!flyout) return undefined;
+    const onPress = (e) => {
+      if (!nav.current?.contains(e.target)) setFlyout(null);
+    };
+    document.addEventListener("pointerdown", onPress);
+    return () => document.removeEventListener("pointerdown", onPress);
+  }, [flyout]);
+
+  function openFlyout(group, mod) {
+    const height = 58 + (mod.operations || []).length * 36;
+    const top = Math.min(
+      group.getBoundingClientRect().top,
+      window.innerHeight - height - 8,
+    );
+    setFlyout({ code: mod.code, top: Math.max(8, top) });
+  }
 
   function toggleModule(code) {
     setCollapsed((old) => ({ ...old, [code]: !old[code] }));
@@ -270,6 +313,7 @@ function AdminDynamicMenu({
 
   return (
     <nav
+      ref={nav}
       className="admin-module-nav"
       aria-label={pick(lang, "Menu phân hệ quản trị", "Меню модулей")}
     >
@@ -277,26 +321,63 @@ function AdminDynamicMenu({
         const hasActiveChild = (mod.operations || []).some((op) =>
           isOperationActive(op.url, pathname, queryString),
         );
-        const isOpen =
-          collapsed[mod.code] !== undefined ? !collapsed[mod.code] : true;
+        const isOpen = mini
+          ? flyout?.code === mod.code
+          : searching
+            ? true
+            : collapsed[mod.code] !== undefined
+              ? !collapsed[mod.code]
+              : true;
+        const name = lang === "ru" ? mod.nameRu || mod.name : mod.name;
+        const waiting = (mod.operations || []).reduce(
+          (sum, op) =>
+            sum +
+            (op.url === "/admin/posts" ? pendingCount : 0) +
+            (op.url === "/messages" ? chatUnread : 0),
+          0,
+        );
 
         return (
           <div
             key={mod.id || mod.code}
             className={`admin-module-group${hasActiveChild ? " has-active" : ""}`}
+            {...(mini && {
+              onPointerEnter: (e) =>
+                e.pointerType === "mouse" && openFlyout(e.currentTarget, mod),
+              onPointerLeave: (e) =>
+                e.pointerType === "mouse" && setFlyout(null),
+              onKeyDown: (e) => {
+                if (e.key !== "Escape") return;
+                setFlyout(null);
+                e.currentTarget.querySelector("button").focus();
+              },
+              onBlur: (e) => {
+                if (
+                  e.relatedTarget &&
+                  !e.currentTarget.contains(e.relatedTarget)
+                )
+                  setFlyout(null);
+              },
+            })}
           >
             <button
               type="button"
               className="admin-module-trigger"
               aria-expanded={isOpen}
-              onClick={() => toggleModule(mod.code)}
+              aria-label={mini ? name : undefined}
+              onClick={(e) =>
+                mini ? openFlyout(e.currentTarget, mod) : toggleModule(mod.code)
+              }
             >
               <span className="admin-module-icon" aria-hidden="true">
-                <ModuleSvgIcon name={mod.icon} />
+                <MenuIcon name={mod.icon} theme={theme} />
               </span>
-              <span className="admin-module-name">
-                {lang === "ru" ? mod.nameRu || mod.name : mod.name}
-              </span>
+              {mini && waiting > 0 && (
+                <span className="admin-nav-badge admin-module-waiting">
+                  {waiting > 99 ? "99+" : waiting}
+                </span>
+              )}
+              <span className="admin-module-name">{name}</span>
               <span
                 className={`admin-module-caret${isOpen ? " is-open" : ""}`}
                 aria-hidden="true"
@@ -306,7 +387,11 @@ function AdminDynamicMenu({
             </button>
 
             {isOpen && (
-              <div className="admin-module-ops">
+              <div
+                className="admin-module-ops"
+                style={mini ? { top: flyout.top } : undefined}
+              >
+                {mini && <strong className="admin-flyout-title">{name}</strong>}
                 {(mod.operations || []).map((op, idx) => {
                   const active = isOperationActive(
                     op.url,
@@ -364,6 +449,8 @@ export function AdminShell({ children }) {
   const trainer = useTrainer();
   const chat = useChat();
   const theme = useRussoTheme();
+  const menu = useMenuSize();
+  const [menuQuery, setMenuQuery] = useState("");
   const {
     user,
     profile,
@@ -379,14 +466,10 @@ export function AdminShell({ children }) {
   const [menuModules, setMenuModules] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const canStudyMenu =
-    !user?.isAdmin &&
-    (!user ||
-      adminSections(user).length === 0 ||
-      can("EXAM_GENERATE") ||
-      can("EXAM_SEED"));
+  const canStudyMenu = canUseStudyRoutes(user);
 
-  const visibleModules =
+  const canModerate = can("BLOG_MODERATE");
+  const visibleModules = (
     menuModules && menuModules.length > 0
       ? menuModules
       : FALLBACK_MODULES.filter(
@@ -399,27 +482,45 @@ export function AdminShell({ children }) {
               (op) =>
                 (!op.permissionCode || can(op.permissionCode)) &&
                 (!user?.isAdmin ||
-                  !/^\/(portal|practice|library|history|guide)/.test(
+                  !/^\/(portal|practice|library|history|guide|feedback)/.test(
                     op.url || "",
                   )),
             ),
           }))
-          .filter((m) => m.operations.length > 0);
+          .filter((m) => m.operations.length > 0)
+  ).map((m) =>
+    canModerate
+      ? m
+      : {
+          ...m,
+          operations: m.operations.map((op) =>
+            op.code === "BLOG_POSTS_REVIEW"
+              ? { ...op, name: "Bài viết của tôi", nameRu: "Мои статьи" }
+              : op,
+          ),
+        },
+  );
 
   useEffect(() => {
     setDrawerOpen(false);
   }, [pathname]);
 
   const loadPending = useCallback(() => {
-    if (!user?.isAdmin && !user?.permissions?.includes("BLOG_VIEW")) return;
+    // The badge is a review queue, so only for those who can review.
+    if (!user?.permissions?.includes("BLOG_MODERATE")) {
+      setPendingCount(0);
+      return;
+    }
     api("/api/admin/blog", { action: "list", status: "pending", limit: 1 })
       .then((data) => {
         if (typeof data?.statusCounts?.pending === "number") {
-          setPendingCount(data.statusCounts.pending);
+          setPendingCount(
+            data.statusCounts.pending + (data.statusCounts.revisions || 0),
+          );
         }
       })
       .catch(() => {});
-  }, [api, user?.isAdmin, user?.permissions]);
+  }, [api, user?.permissions]);
 
   const loadMenu = useCallback(() => {
     if (!user) {
@@ -451,6 +552,15 @@ export function AdminShell({ children }) {
     };
   }, [loadMenu, loadPending]);
 
+  // Folded, the menu has no box to show or clear what is being searched.
+  const query = menu.mini ? "" : menuQuery.trim();
+  const shownModules = searchMenu(visibleModules, query);
+  function openPage(url) {
+    setMenuQuery("");
+    setDrawerOpen(false);
+    trainer.navigate(url);
+  }
+
   const pageTitle =
     pathname === "/admin"
       ? pick(lang, "Thống kê", "Статистика")
@@ -465,44 +575,56 @@ export function AdminShell({ children }) {
               : pathname.startsWith("/admin/exercises")
                 ? pick(lang, "Quản lý bài tập", "Задания и тесты")
                 : pathname === "/admin/posts"
-                  ? pick(lang, "Duyệt bài viết", "Модерация статей")
+                  ? canModerate
+                    ? pick(lang, "Duyệt bài viết", "Модерация статей")
+                    : pick(lang, "Bài viết của tôi", "Мои статьи")
                   : pathname.startsWith("/admin/posts/")
-                    ? pick(lang, "Chi tiết duyệt bài", "Проверка статьи")
+                    ? pick(lang, "Bài viết", "Статья")
                     : pathname.startsWith("/admin/feedback")
                       ? pick(lang, "Góp ý bạn đọc", "Отзывы и предложения")
                       : pathname === "/profile"
                         ? pick(lang, "Thông tin cá nhân", "Личный профиль")
                         : pathname === "/messages"
                           ? pick(lang, "Tin nhắn trực tuyến", "Сообщения")
-                          : pathname === "/portal"
-                            ? pick(lang, "Trang chính", "Главная")
-                            : pathname === "/practice"
-                              ? pick(lang, "Luyện tập", "Тренировка")
-                              : pathname === "/library"
-                                ? pick(lang, "Kho đề đã lưu", "Банк тестов")
-                                : pathname === "/history"
-                                  ? pick(lang, "Lịch sử làm bài", "История")
-                                  : pathname.startsWith("/history/")
-                                    ? pick(
-                                        lang,
-                                        "Xem lại bài",
-                                        "Разбор попытки",
-                                      )
-                                    : pathname === "/guide"
+                          : pathname === "/feedback"
+                            ? pick(
+                                lang,
+                                "Góp ý & Phản ánh",
+                                "Отзывы и обращения",
+                              )
+                            : pathname === "/portal"
+                              ? pick(lang, "Trang chính", "Главная")
+                              : pathname === "/practice"
+                                ? pick(lang, "Luyện tập", "Тренировка")
+                                : pathname === "/library"
+                                  ? pick(lang, "Kho đề đã lưu", "Банк тестов")
+                                  : pathname === "/history"
+                                    ? pick(lang, "Lịch sử làm bài", "История")
+                                    : pathname.startsWith("/history/")
                                       ? pick(
                                           lang,
-                                          "Cách học hiệu quả",
-                                          "Методика",
+                                          "Xem lại bài",
+                                          "Разбор попытки",
                                         )
-                                      : pathname === "/exam"
-                                        ? pick(lang, "Làm bài", "Задание")
-                                        : pathname === "/result"
-                                          ? pick(lang, "Kết quả", "Результаты")
-                                          : pick(
-                                              lang,
-                                              "Quản trị",
-                                              "Управление",
-                                            );
+                                      : pathname === "/guide"
+                                        ? pick(
+                                            lang,
+                                            "Cách học hiệu quả",
+                                            "Методика",
+                                          )
+                                        : pathname === "/exam"
+                                          ? pick(lang, "Làm bài", "Задание")
+                                          : pathname === "/result"
+                                            ? pick(
+                                                lang,
+                                                "Kết quả",
+                                                "Результаты",
+                                              )
+                                            : pick(
+                                                lang,
+                                                "Quản trị",
+                                                "Управление",
+                                              );
 
   const displayName =
     profile?.fullName?.trim() ||
@@ -517,16 +639,19 @@ export function AdminShell({ children }) {
         ? pick(lang, "HỌC VIÊN", "УЧЕНИК")
         : pick(lang, "KHÁCH", "ГОСТЬ");
   const hasAdminArea = user?.isAdmin || adminSections(user).length > 0;
-  const workspaceBrandHref = hasAdminArea ? "/admin" : "/portal";
+  const workspaceBrandHref = hasAdminArea ? landingPathFor(user) : "/portal";
   const workspaceRootLabel = user?.isAdmin
     ? pick(lang, "Quản trị", "Управление")
     : hasAdminArea
       ? pick(lang, "Cổng công tác", "Портал")
       : pick(lang, "Không gian học tập", "Учебный портал");
   const isStudyRoute =
-    !!user?.isAdmin &&
-    !pathname.startsWith("/admin") &&
-    pathname !== "/profile";
+    !!user &&
+    ((user.isAdmin &&
+      !pathname.startsWith("/admin") &&
+      pathname !== "/profile" &&
+      pathname !== "/messages") ||
+      (!canUseStudyRoutes(user) && isStudyPathname(pathname)));
 
   return (
     <div className="admin-layout-root">
@@ -539,13 +664,14 @@ export function AdminShell({ children }) {
       )}
 
       <aside
-        className={`admin-sidebar${drawerOpen ? " open" : ""}`}
+        className={`admin-sidebar${drawerOpen ? " open" : ""}${menu.mini ? " is-mini" : ""}`}
         aria-label={pick(
           lang,
           "Điều hướng quản trị",
           "Навигация администратора",
         )}
       >
+        <MenuEdge menu={menu} lang={lang} />
         <div className="admin-sidebar-top">
           <Link
             className="admin-brand-link"
@@ -557,32 +683,48 @@ export function AdminShell({ children }) {
           </Link>
         </div>
 
+        <MenuSearch
+          query={menuQuery}
+          onQuery={setMenuQuery}
+          onSubmit={() => {
+            const first = query && shownModules[0]?.operations[0];
+            if (first?.url) openPage(first.url);
+          }}
+          mini={menu.mini}
+          onUnfold={() => {
+            setMenuQuery("");
+            menu.save({ width: menu.width, mini: false });
+          }}
+          lang={lang}
+        />
+
         <div className="admin-sidebar-scroll">
+          <p className="admin-menu-none" role="status">
+            {query &&
+              !shownModules.length &&
+              pick(
+                lang,
+                "Không tìm thấy chức năng phù hợp.",
+                "Ничего не найдено.",
+              )}
+          </p>
           <Suspense fallback={null}>
             <AdminDynamicMenu
-              modules={visibleModules}
+              modules={shownModules}
               pendingCount={pendingCount}
               chatUnread={chat?.unread || 0}
-              onNavigate={(url) => {
-                setDrawerOpen(false);
-                trainer.navigate(url);
-              }}
+              onNavigate={openPage}
               lang={lang}
+              theme={theme}
+              mini={menu.mini}
+              searching={!!query}
             />
           </Suspense>
         </div>
 
         {(theme === "christmas" || theme === "tet") && (
-          <div className="admin-sidebar-season" aria-hidden="true">
-            <img
-              src={
-                theme === "christmas"
-                  ? "/images/menu-christmas.png"
-                  : "/images/menu-tet.png"
-              }
-              alt=""
-              className="admin-sidebar-season-img"
-            />
+          <div className="admin-sidebar-season season-card" aria-hidden="true">
+            <SeasonArt theme={theme} className="admin-sidebar-season-img" />
             <div className="admin-sidebar-season-text">
               <strong>
                 {theme === "christmas"
@@ -641,6 +783,7 @@ export function AdminShell({ children }) {
 
       <div className="admin-main-shell">
         <header className="admin-topbar">
+          <TopbarScene theme={theme} />
           <div className="admin-topbar-left">
             <button
               type="button"
@@ -681,8 +824,8 @@ export function AdminShell({ children }) {
               <p>
                 {pick(
                   lang,
-                  "Đang chuyển về không gian quản trị…",
-                  "Переходим в панель администратора…",
+                  "Đang chuyển về không gian làm việc…",
+                  "Переходим в рабочую панель…",
                 )}
               </p>
             </section>

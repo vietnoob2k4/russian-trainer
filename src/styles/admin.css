@@ -284,6 +284,9 @@
 
 .admin-topbar {
   height: 64px;
+  /* Not the wrapping header of the study pages. */
+  min-height: 0;
+  flex-wrap: nowrap;
   background: linear-gradient(
     90deg,
     rgba(255, 255, 255, 0.88) 0%,
@@ -329,15 +332,25 @@
 
 .admin-breadcrumb {
   display: flex;
+  min-width: 0;
   align-items: center;
+  white-space: nowrap;
   gap: 8px;
   font-size: 13.5px;
   color: var(--adm-muted);
 }
 
 .admin-breadcrumb strong {
+  overflow: hidden;
   color: var(--adm-ink);
   font-weight: 600;
+  text-overflow: ellipsis;
+}
+@media (max-width: 950px) {
+  /* The page's own name is enough here. */
+  .admin-breadcrumb span {
+    display: none;
+  }
 }
 
 .admin-topbar-right {
@@ -1073,6 +1086,12 @@
   gap: 14px;
 }
 
+/* A long dialog scrolls; its blocks must not be squeezed to fit. */
+.admin-modal-card > *,
+.admin-perm-tree > * {
+  flex-shrink: 0;
+}
+
 .admin-modal-card.is-wide {
   width: min(620px, 100%);
 }
@@ -1598,6 +1617,7 @@
 
 /* 4 Monochrome Crimson KPI Cards (Light-to-Dark Tonal Steps) */
 .admin-kpi-gradient {
+  text-decoration: none;
   position: relative;
   overflow: hidden;
   border-radius: 15px;
@@ -1966,8 +1986,7 @@
 }
 
 .admin-bar-actions .admin-btn-primary,
-.admin-bar-actions .admin-btn-outline,
-.admin-bar-actions .admin-btn-search-toggle {
+.admin-bar-actions .admin-btn-outline {
   min-height: 32px;
   height: 32px;
   padding: 0 12px;
@@ -1978,41 +1997,10 @@
 
 .admin-bar-actions .admin-btn-primary svg,
 .admin-bar-actions .admin-btn-outline svg,
-.admin-bar-actions .admin-btn-search-toggle svg,
 .admin-search-actions-center button svg {
   width: 14px;
   height: 14px;
   flex-shrink: 0;
-}
-
-.admin-btn-search-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 13px;
-  height: 34px;
-  border-radius: 8px;
-  border: 1px solid #2563eb;
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 3px 10px -2px rgba(37, 99, 235, 0.34);
-  transition:
-    filter 140ms ease,
-    transform 120ms ease;
-}
-
-.admin-btn-search-toggle:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-
-.admin-btn-search-toggle.is-open {
-  background: linear-gradient(135deg, #475569 0%, #334155 100%);
-  border-color: #334155;
-  box-shadow: 0 3px 10px -2px rgba(51, 65, 85, 0.28);
 }
 
 .admin-search-count-badge {
@@ -2023,7 +2011,7 @@
   padding: 0 5px;
   border-radius: 999px;
   background: #ffffff;
-  color: #1d4ed8;
+  color: #9e2d22;
   font-size: 11px;
   font-weight: 800;
   line-height: 1;
@@ -2230,10 +2218,14 @@
   gap: 6px;
   font-size: 13px;
   color: var(--adm-muted);
+  white-space: nowrap;
 }
 
 .admin-sort-select select,
 .admin-pagesize-select {
+  /* The global rule makes every select full width. */
+  width: auto;
+  min-width: 0;
   height: 34px;
   padding: 0 10px;
   border-radius: 8px;
@@ -2891,6 +2883,13 @@
   .admin-topbar {
     padding: 0 16px;
   }
+  .admin-topbar-right {
+    flex: none;
+    gap: 8px;
+  }
+  .admin-mobile-menu-btn {
+    flex: none;
+  }
   .admin-main-content {
     padding: 20px 16px 88px;
   }
@@ -3450,6 +3449,10 @@
   color: #a7f3d0;
 }
 
+[data-theme="christmas"] .admin-sidebar-user-meta strong {
+  color: #fff;
+}
+
 [data-theme="christmas"] .admin-sidebar-logout {
   background: rgba(11, 56, 39, 0.72);
   border-color: rgba(246, 201, 69, 0.45);
@@ -3677,6 +3680,10 @@
   color: #ffe082;
 }
 
+[data-theme="tet"] .admin-sidebar-user-meta strong {
+  color: #fff;
+}
+
 [data-theme="tet"] .admin-sidebar-logout {
   background: rgba(125, 12, 19, 0.72);
   border-color: rgba(255, 212, 59, 0.45);
@@ -3751,11 +3758,6 @@
 .admin-sidebar-season-img {
   width: 48px;
   height: 48px;
-  object-fit: contain;
-  background: transparent;
-  flex-shrink: 0;
-  border: 0;
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.3));
 }
 
 .admin-sidebar-season-text {
@@ -3801,4 +3803,251 @@
 
 [data-theme="tet"] .admin-sidebar-season-text strong {
   color: #ffe57f;
+}
+
+/* Post editor */
+.admin-post-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.admin-field select {
+  height: 38px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--adm-line);
+  background: #ffffff;
+  color: var(--adm-ink);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.admin-post-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--adm-line);
+  border-radius: 12px;
+}
+
+.admin-post-section legend {
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.admin-post-example {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 8px;
+}
+
+.admin-post-example input {
+  height: 36px;
+  min-width: 0;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--adm-line);
+  background: #ffffff;
+  color: var(--adm-ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.admin-post-section-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+@media (max-width: 767px) {
+  .admin-post-example {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* User Feedback & Reports (/feedback) */
+.fb-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.fb-compose-card,
+.fb-history-card {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fb-card-head,
+.fb-history-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.fb-card-head h2,
+.fb-history-head h2 {
+  margin: 4px 0 0;
+  font-size: 19px;
+  color: var(--adm-ink);
+}
+
+.fb-role-hint {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--adm-muted);
+}
+
+.fb-compose-form {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.fb-two-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fb-field-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.fb-field-row small {
+  color: var(--adm-muted);
+  font-weight: 500;
+}
+
+.fb-submit-row {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+
+.fb-history-search {
+  height: 36px;
+  min-width: 210px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--adm-line);
+  background: #ffffff;
+  color: var(--adm-ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.fb-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fb-history-item {
+  border: 1px solid var(--adm-line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: var(--adm-surface-alt, #f8f9fc);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fb-history-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fb-history-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.admin-chip.is-report {
+  background: rgba(185, 28, 28, 0.12);
+  color: #b91c1c;
+}
+
+.fb-page-code {
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+
+.fb-item-title {
+  margin: 2px 0 0;
+  font-size: 15px;
+  color: var(--adm-ink);
+}
+
+.fb-item-msg {
+  margin: 0;
+  font-size: 13.8px;
+  line-height: 1.5;
+  color: var(--adm-ink);
+  white-space: pre-wrap;
+}
+
+.fb-admin-reply {
+  border-left: 3px solid var(--adm-accent);
+  background: rgba(255, 255, 255, 0.8);
+  padding: 9px 12px;
+  border-radius: 0 8px 8px 0;
+  font-size: 13px;
+}
+
+.fb-admin-reply strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--adm-accent);
+}
+
+.fb-admin-reply p {
+  margin: 0;
+  color: var(--adm-ink);
+}
+
+.fb-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--adm-muted);
+}
+
+.fb-admin-modal-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+@media (max-width: 1024px) {
+  .fb-workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .fb-two-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -1,15 +1,5 @@
 import "server-only";
-import examService from "./exam/exam-service.mjs";
-import { loadAppSettings } from "./config/app-settings.mjs";
-import { createBackend } from "./http/api-handler.mjs";
-
-// Keep database sessions and the exam encryption key across development reloads.
-const runtimeKey = Symbol.for("russo.backend.v7");
-const backend = (globalThis[runtimeKey] ??= createBackend({
-  service: examService,
-  databaseSettings: loadAppSettings(),
-  requireAccounts: true,
-}));
+import { backend } from "./backend.mjs";
 
 // Behind the hosting proxy the client address arrives in X-Forwarded-For;
 // rate limits are keyed on it so one client cannot exhaust everyone's budget.

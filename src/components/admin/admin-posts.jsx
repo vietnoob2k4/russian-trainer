@@ -13,6 +13,7 @@ import {
   AdminSearchCard,
   AdminSearchToggleButton,
 } from "./admin-list-chrome";
+import { AdminTableFrame } from "./admin-table-frame";
 
 const STATUS_TABS = [
   { id: "pending", vi: "Chờ duyệt", ru: "На проверке" },
@@ -25,7 +26,9 @@ const STATUS_TABS = [
 
 export function AdminPostsScreen() {
   const { api, can, lang } = useTrainer();
-  const [status, setStatus] = useState("pending");
+  const canModerate = can("BLOG_MODERATE");
+  const [chosenStatus, setStatus] = useState(null);
+  const status = chosenStatus ?? (canModerate ? "pending" : "all");
   const [showSearch, setShowSearch] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [filters, setFilters] = useState({
@@ -103,7 +106,14 @@ export function AdminPostsScreen() {
     );
   }
 
-  const counts = data?.statusCounts || {};
+  const statusCounts = data?.statusCounts || {};
+  const counts = {
+    ...statusCounts,
+    // The tab also lists published articles with an edit in review.
+    ...(typeof statusCounts.pending === "number"
+      ? { pending: statusCounts.pending + (statusCounts.revisions || 0) }
+      : {}),
+  };
   const rows = data?.rows || [];
   const activeFilterCount = [
     searchInput.trim() || filters.search,
@@ -116,7 +126,11 @@ export function AdminPostsScreen() {
   return (
     <div className="admin-page-stack">
       <AdminListBar
-        title={pick(lang, "Duyệt bài viết", "Модерация статей")}
+        title={
+          canModerate
+            ? pick(lang, "Duyệt bài viết", "Модерация статей")
+            : pick(lang, "Bài viết của tôi", "Мои статьи")
+        }
         badge={
           typeof counts.all === "number"
             ? `${counts.all} ${pick(lang, "bài viết", "статей")}`
@@ -130,6 +144,11 @@ export function AdminPostsScreen() {
           activeCount={activeFilterCount}
           lang={lang}
         />
+        {can("BLOG_CREATE") && (
+          <Link href="/admin/posts/new" className="admin-btn-primary">
+            {pick(lang, "+ Viết bài mới", "+ Новая статья")}
+          </Link>
+        )}
       </AdminListBar>
 
       <AdminSearchCard
@@ -263,7 +282,7 @@ export function AdminPostsScreen() {
             </p>
           </div>
         ) : (
-          <div className="admin-table-scroll">
+          <AdminTableFrame>
             <table className="admin-table">
               <thead>
                 <tr>
@@ -313,20 +332,31 @@ export function AdminPostsScreen() {
                     </td>
                     <td>
                       <PostStatusBadge status={post.status} lang={lang} />
+                      {post.pendingRevision && (
+                        <small className="admin-muted-note">
+                          {pick(
+                            lang,
+                            "Có bản sửa chờ duyệt",
+                            "Правки на проверке",
+                          )}
+                        </small>
+                      )}
                     </td>
                     <td className="admin-col-actions">
                       <Link
                         href={`/admin/posts/${encodeURIComponent(post.slug)}`}
                         className="admin-btn-outline is-sm"
                       >
-                        {pick(lang, "Xem xét", "Проверить")}
+                        {canModerate
+                          ? pick(lang, "Xem xét", "Проверить")
+                          : pick(lang, "Quản lý", "Открыть")}
                       </Link>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminTableFrame>
         )}
 
         {data && (

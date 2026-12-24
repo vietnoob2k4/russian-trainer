@@ -11,6 +11,7 @@ import {
   AdminSearchCard,
   AdminSearchToggleButton,
 } from "./admin-list-chrome";
+import { AdminTableFrame } from "./admin-table-frame";
 
 const emptyOp = (defaultMod = "") => ({
   id: null,
@@ -374,7 +375,7 @@ export function AdminOperationsScreen() {
             </p>
           </div>
         ) : (
-          <div className="admin-table-scroll">
+          <AdminTableFrame>
             <table className="admin-table admin-table-bordered">
               <thead>
                 <tr>
@@ -488,7 +489,7 @@ export function AdminOperationsScreen() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminTableFrame>
         )}
       </section>
 

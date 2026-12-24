@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTrainer } from "@/providers/trainer-provider";
 import { useChat } from "@/providers/chat-provider";
 import { formatDate } from "@/lib/client/constants";
+import { chatDay, chatTime } from "@/lib/client/chat-dates";
 import { exerciseTypeLabel, pick } from "@/lib/shared/i18n";
 import { roleName } from "@/lib/shared/permissions";
+import { ChatAvatar } from "./chat-avatar";
 
 /**
  * Puts the newest page into what is already shown. Ids sort by time: messages
@@ -55,13 +57,24 @@ function QuestionCard({ question: q }) {
   );
 }
 
-export function ChatThread({ person, onBack }) {
+function dayLabel(value, lang) {
+  const day = chatDay(value, lang);
+  if (day === chatDay(Date.now(), lang))
+    return pick(lang, "Hôm nay", "Сегодня");
+  if (day === chatDay(Date.now() - 86400000, lang))
+    return pick(lang, "Hôm qua", "Вчера");
+  return day;
+}
+
+/** One conversation. `actions` go to the end of the heading. */
+export function ChatThread({ person, onBack, actions }) {
   const { api, user, lang } = useTrainer();
   const {
     subscribe,
     connections,
     markRead,
     applyMessage,
+    setActive,
     attachment,
     setAttachment,
   } = useChat();
@@ -107,6 +120,11 @@ export function ChatThread({ person, onBack }) {
     [subscribe, id],
   );
 
+  useEffect(() => {
+    setActive(id);
+    return () => setActive(null);
+  }, [id, setActive]);
+
   const unread = person.conversation?.unread || 0;
   useEffect(() => {
     if (unread) markRead(id);
@@ -120,6 +138,16 @@ export function ChatThread({ person, onBack }) {
       heightBefore.current = null;
     } else if (pinned.current) element.scrollTop = element.scrollHeight;
   }, [messages]);
+
+  // The on-screen keyboard makes the log shorter; the end stays in view.
+  useEffect(() => {
+    const element = log.current;
+    const observer = new ResizeObserver(() => {
+      if (pinned.current) element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   async function loadOlder() {
     setSending(true);
@@ -172,19 +200,22 @@ export function ChatThread({ person, onBack }) {
     <div className="chat-thread">
       <div className="chat-heading">
         <button
-          className="secondary chat-back"
+          type="button"
+          className="chat-back"
           aria-label={pick(lang, "Về danh sách", "К списку")}
           onClick={onBack}
         >
           ←
         </button>
-        <div>
+        <ChatAvatar person={person} />
+        <div className="chat-heading-text">
           <h2>{person.username}</h2>
-          <p className="tiny">
+          <p>
             {person.roles.map((r) => roleName(r, lang)).join(", ")}
             {person.online && ` · ${pick(lang, "đang online", "в сети")}`}
           </p>
         </div>
+        {actions}
       </div>
       <div
         className="chat-log"
@@ -208,26 +239,43 @@ export function ChatThread({ person, onBack }) {
           </button>
         )}
         {!loaded && !error && (
-          <p role="status">{pick(lang, "Đang tải…", "Загрузка…")}</p>
-        )}
-        {loaded && !messages.length && (
-          <p className="tiny">
-            {pick(
-              lang,
-              "Chưa có tin nhắn nào. Hãy gửi lời chào!",
-              "Сообщений пока нет. Напишите первым!",
-            )}
+          <p className="chat-hint" role="status">
+            {pick(lang, "Đang tải…", "Загрузка…")}
           </p>
         )}
-        {messages.map((m) => (
-          <article
-            key={m.id}
-            className={`chat-message ${m.from === user.id ? "own" : ""}`}
-          >
-            {m.question && <QuestionCard question={m.question} />}
-            <p>{m.text}</p>
-            <time dateTime={m.createdAt}>{formatDate(m.createdAt, lang)}</time>
-          </article>
+        {loaded && !messages.length && (
+          <div className="chat-empty">
+            <span className="chat-hero" aria-hidden="true" />
+            <p>
+              {pick(
+                lang,
+                "Chưa có tin nhắn nào. Hãy gửi lời chào!",
+                "Сообщений пока нет. Напишите первым!",
+              )}
+            </p>
+          </div>
+        )}
+        {messages.map((m, i) => (
+          <Fragment key={m.id}>
+            {(i === 0 ||
+              chatDay(messages[i - 1].createdAt) !== chatDay(m.createdAt)) && (
+              <p className="chat-day">
+                <span>{dayLabel(m.createdAt, lang)}</span>
+              </p>
+            )}
+            <article
+              className={`chat-message ${m.from === user.id ? "own" : ""}`}
+            >
+              {m.question && <QuestionCard question={m.question} />}
+              <p>{m.text}</p>
+              <time
+                dateTime={m.createdAt}
+                title={formatDate(m.createdAt, lang)}
+              >
+                {chatTime(m.createdAt, lang)}
+              </time>
+            </article>
+          </Fragment>
         ))}
       </div>
       {error && (
@@ -274,8 +322,15 @@ export function ChatThread({ person, onBack }) {
                 send(e);
             }}
           />
-          <button className="primary" disabled={sending || !text.trim()}>
-            {pick(lang, "Gửi", "Отправить")}
+          <button
+            className="chat-send"
+            aria-label={pick(lang, "Gửi", "Отправить")}
+            title={pick(lang, "Gửi (Enter)", "Отправить (Enter)")}
+            disabled={sending || !text.trim()}
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M3.4 20.4 21.6 12 3.4 3.6l-.1 6.6L15 12 3.3 13.8z" />
+            </svg>
           </button>
         </form>
       ) : (

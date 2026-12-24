@@ -5,6 +5,7 @@ import { UserAvatarBadge } from "@/components/layout/user-menu";
 import { modules, roleName } from "@/lib/shared/permissions";
 import { pick } from "@/lib/shared/i18n";
 import { UserStatusBadge } from "./admin-status-badge";
+import { AdminTableFrame } from "./admin-table-frame";
 
 export function RolePermissionsDialog({ role, onClose, onSaved, api, lang }) {
   const [selected, setSelected] = useState(
@@ -406,7 +407,7 @@ export function UserRoleDialog({
           </div>
         )}
 
-        <div className="admin-table-scroll">
+        <AdminTableFrame>
           <table className="admin-table admin-table-bordered">
             <thead>
               <tr>
@@ -466,7 +467,7 @@ export function UserRoleDialog({
               )}
             </tbody>
           </table>
-        </div>
+        </AdminTableFrame>
       </div>
     </div>
   );

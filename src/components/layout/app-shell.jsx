@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useTrainer } from "@/providers/trainer-provider";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { CyrillicKeyboard } from "@/components/exam/cyrillic-keyboard";
+import { canUseStudyRoutes } from "@/lib/shared/permissions";
 import { AdminShell } from "@/components/admin/admin-shell";
 
 export function AppShell({ children }) {
@@ -28,7 +29,7 @@ export function AppShell({ children }) {
   return (
     <>
       <AdminShell>{children}</AdminShell>
-      {!trainer.user?.isAdmin && <CyrillicKeyboard />}
+      {canUseStudyRoutes(trainer.user) && <CyrillicKeyboard />}
     </>
   );
 }

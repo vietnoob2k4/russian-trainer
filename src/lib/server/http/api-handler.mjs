@@ -1,4 +1,4 @@
-import { hasSameOrigin } from "./request-origin.mjs";
+import { handshakeRequest, hasSameOrigin } from "./request-origin.mjs";
 import {
   createHash,
   createHmac,
@@ -8,6 +8,8 @@ import {
 import { accountCookie, accountToken } from "../auth/accounts.mjs";
 import { handleAdmin } from "../admin/admin.mjs";
 import { handleChat } from "../chat/chat.mjs";
+import { createAssistant, handleAssistant } from "../assistant/assistant.mjs";
+import { createTranslator } from "../assistant/translator.mjs";
 import { createChatHub } from "../chat/chat-hub.mjs";
 import { hasPermissions } from "../../shared/permissions.js";
 import { connectDatabase, CLUSTER, DATABASE } from "../db/database.mjs";
@@ -27,6 +29,9 @@ const AUTH_GLOBAL_LIMIT = 200;
 const CONNECT_LIMIT = 6;
 const CHAT_LIMIT = 30;
 const FEEDBACK_LIMIT = 10;
+const ASSISTANT_LIMIT = 40;
+// Each translation is a paid call.
+const TRANSLATION_LIMIT = 15;
 const AVATAR_LIMIT = 10;
 const AUTH_PATHS = [
   "/api/auth/setup",
@@ -111,6 +116,8 @@ export function createBackend({
   const sessions = new Map();
   const attempts = new Map();
   const chatHub = createChatHub();
+  const assistant = createAssistant({ now });
+  const translator = createTranslator({ env });
   // Exam tokens are stored with drafts, so the sealing key has to survive a
   // restart whenever stable key material is configured.
   const secretSource = env.EXAM_SECRET || databaseSettings?.password;
@@ -380,16 +387,35 @@ export function createBackend({
       if (url.pathname === "/api/blog")
         return handleBlog(request, url, connection?.blog);
       if (url.pathname === "/api/feedback") {
+        if (!connection?.feedback)
+          return json(
+            { error: "Hệ thống chưa kết nối được cơ sở dữ liệu." },
+            503,
+          );
+        if (request.method === "GET") {
+          if (!user) return authRequired();
+          try {
+            const offset = Math.trunc(Number(url.searchParams.get("offset")));
+            return json(
+              await connection.feedback.listMine(user, {
+                state: url.searchParams.get("state") || "all",
+                search: String(url.searchParams.get("search") || "").slice(
+                  0,
+                  120,
+                ),
+                offset: offset > 0 && offset <= 100000 ? offset : 0,
+                limit: url.searchParams.get("limit") || 20,
+              }),
+            );
+          } catch (error) {
+            return failure(error, "Không tải được danh sách góp ý của bạn.");
+          }
+        }
         if (request.method !== "POST") return methodNotAllowed();
         if (rateLimited(`feedback:${remoteAddress}`, FEEDBACK_LIMIT))
           return json(
             { error: "Bạn gửi góp ý quá nhanh. Hãy chờ một lát rồi thử lại." },
             429,
-          );
-        if (!connection?.feedback)
-          return json(
-            { error: "Hệ thống chưa kết nối được cơ sở dữ liệu." },
-            503,
           );
         const { body, response } = await readForm(
           request,
@@ -402,6 +428,19 @@ export function createBackend({
           return failure(error, "Không lưu được góp ý. Hãy thử lại.");
         }
       }
+      if (url.pathname === "/api/assistant")
+        return handleAssistant(request, {
+          assistant,
+          translator,
+          connection,
+          user,
+          mayTranslate: !!user || !requireAccounts,
+          rateLimited: (translating) =>
+            rateLimited(
+              `${translating ? "translate" : "assistant"}:${user?.id || remoteAddress}`,
+              translating ? TRANSLATION_LIMIT : ASSISTANT_LIMIT,
+            ),
+        });
       if (url.pathname === "/api/speech/tts") {
         return service.fetch(request, env);
       }
@@ -574,12 +613,10 @@ export function createBackend({
       }
       if (url.pathname.startsWith("/api/chat/")) {
         if (!user) return authRequired();
-        const token = accountToken(request);
         return handleChat(request, {
           connection,
           user,
           hub: chatHub,
-          reloadUser: () => connection.accounts.getUser(token),
           rateLimited: () => rateLimited(`chat:${user.id}`, CHAT_LIMIT),
         });
       }
@@ -717,6 +754,17 @@ export function createBackend({
               EXAM_STORE: user ? connection.forUser(user.id) : connection.store,
             }
           : {}),
+      });
+    },
+    /** Lets signed-in users of this site receive chat events through `io`. */
+    attachChat(io) {
+      chatHub.attach(io, async (incoming) => {
+        const request = handshakeRequest(incoming);
+        if (!hasSameOrigin(request, env)) return null;
+        const connection = await ensureConfiguredConnection();
+        if (!connection) throw new Error("Database unavailable");
+        const reload = () => connection.accounts.getUser(accountToken(request));
+        return { user: await reload(), reload };
       });
     },
     async getBlogStore() {

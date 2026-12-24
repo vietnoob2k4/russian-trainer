@@ -41,9 +41,71 @@ function statusFilter(status) {
       ],
     };
   }
+  // Changes to a published article wait for review next to new articles.
+  if (status === "pending") {
+    return {
+      $or: [
+        { status: "pending" },
+        {
+          status: "published",
+          "pendingRevision.submittedAt": { $exists: true },
+        },
+      ],
+    };
+  }
   if (BLOG_STATUSES.includes(status)) return { status };
   return null;
 }
+
+const STALE_POST =
+  "Bài viết vừa được cập nhật ở nơi khác. Hãy tải lại trước khi thao tác.";
+
+/** What a reviewer applies when approving a change to a published article. */
+const REVISION_FIELDS = [
+  "titleVi",
+  "titleRu",
+  "excerptVi",
+  "excerptRu",
+  "sectionsVi",
+  "sectionsRu",
+  "previewRu",
+  "category",
+  "categoryLabel",
+  "categoryLabelRu",
+  "level",
+];
+
+/** The fields a signed-in writer may set; ownership and status never pass. */
+const contentOf = (body, actor) =>
+  Object.fromEntries(
+    [
+      "titleVi",
+      "titleRu",
+      "excerptVi",
+      "excerptRu",
+      "sectionsVi",
+      "sectionsRu",
+      "previewRu",
+      "category",
+      "level",
+      "readTimeVi",
+      "readTimeRu",
+      ...(actor.canModerate ? ["date", "featured"] : []),
+    ]
+      .filter((key) => body[key] !== undefined)
+      .map((key) => [key, body[key]]),
+  );
+
+const mayManage = (actor, doc) =>
+  !actor || actor.canModerate || (!!actor.id && doc.authorId === actor.id);
+
+const versionOf = (doc) =>
+  Number.isInteger(doc.version) && doc.version >= 1 ? doc.version : 1;
+
+const versionFilter = (version) =>
+  version === 1
+    ? { $or: [{ version: 1 }, { version: { $exists: false } }] }
+    : { version };
 
 const slugify = (input) =>
   String(input || "")
@@ -252,6 +314,22 @@ const toPublicDoc = (doc) =>
         updatedAt: doc.updatedAt,
       }
     : null;
+
+/** What any visitor may read: no review notes and no unapproved edit. */
+const toReaderDoc = (doc) => {
+  const post = toPublicDoc(doc);
+  if (!post) return null;
+  for (const key of [
+    "authorId",
+    "reviewedBy",
+    "rejectionReason",
+    "hiddenReason",
+    "reviewHistory",
+    "pendingRevision",
+  ])
+    delete post[key];
+  return post;
+};
 
 const blogAiSchema = {
   type: "object",
@@ -467,7 +545,7 @@ export function createBlogStore(db) {
           (categoryCounts[item.category] || 0) + 1;
       }
       return {
-        posts: rows.map(toPublicDoc),
+        posts: rows.map(toReaderDoc),
         total,
         categoryCounts,
         hasMore: safeOffset + rows.length < total,
@@ -481,16 +559,18 @@ export function createBlogStore(db) {
         ? { slug: clean }
         : { $and: [{ slug: clean }, publishedFilter()] };
       const doc = await collection.findOne(query);
-      return toPublicDoc(doc);
+      return includeUnpublished ? toPublicDoc(doc) : toReaderDoc(doc);
     },
 
     async countDocuments(query = {}) {
       return collection.countDocuments(query);
     },
 
-    async getStatusCounts() {
+    async getStatusCounts(authorId = null) {
       const all = await collection
-        .find({}, { projection: { status: 1, published: 1 } })
+        .find(authorId ? { authorId } : {}, {
+          projection: { status: 1, published: 1, pendingRevision: 1 },
+        })
         .toArray();
       const counts = {
         draft: 0,
@@ -498,12 +578,15 @@ export function createBlogStore(db) {
         published: 0,
         rejected: 0,
         hidden: 0,
+        // Published articles with an edit in review; also in `published`.
+        revisions: 0,
         all: all.length,
         total: all.length,
       };
       for (const item of all) {
         const st = resolveBlogStatus(item);
         counts[st] = (counts[st] || 0) + 1;
+        if (st === "published" && item.pendingRevision) counts.revisions++;
       }
       return counts;
     },
@@ -512,6 +595,7 @@ export function createBlogStore(db) {
       search = "",
       category = "",
       author = "",
+      authorId = null,
       state = "all",
       status = "",
       dateFrom = "",
@@ -519,7 +603,7 @@ export function createBlogStore(db) {
       offset = 0,
       limit = 20,
     } = {}) {
-      const clauses = [];
+      const clauses = authorId ? [{ authorId }] : [];
       const targetStatus = status || state;
       const sf = statusFilter(targetStatus);
       if (sf) clauses.push(sf);
@@ -570,7 +654,7 @@ export function createBlogStore(db) {
           .limit(safeLimit)
           .toArray(),
         collection.countDocuments(query),
-        this.getStatusCounts(),
+        this.getStatusCounts(authorId),
       ]);
       return {
         rows: rows.map(toPublicDoc),
@@ -660,17 +744,21 @@ export function createBlogStore(db) {
           pendingRevision: null,
         };
       } else if (action === "reject") {
-        if (currentStatus !== "pending") {
+        const isRevision =
+          currentStatus === "published" && !!existing.pendingRevision;
+        if (currentStatus !== "pending" && !isRevision) {
           throw fail(
             "Chỉ có thể từ chối bài viết đang ở trạng thái chờ duyệt.",
             409,
           );
         }
-        nextStatus = "rejected";
+        // A rejected change leaves the published article as it was.
+        nextStatus = isRevision ? "published" : "rejected";
         patch = {
-          status: "rejected",
-          published: false,
+          status: nextStatus,
+          published: isRevision,
           rejectionReason: cleanReason,
+          pendingRevision: null,
         };
       } else if (action === "hide") {
         if (currentStatus !== "published") {
@@ -724,17 +812,39 @@ export function createBlogStore(db) {
       return toPublicDoc({ ...existing, ...updateSet });
     },
 
-    async createPost(body) {
-      const data = validatePostPayload(body);
+    async createPost(body, actor = null) {
       const now = new Date();
+      let input = body;
+      if (actor) {
+        const status = actor.canModerate
+          ? ["draft", "pending"].includes(body.status)
+            ? body.status
+            : "published"
+          : body.status === "pending"
+            ? "pending"
+            : "draft";
+        input = {
+          ...contentOf(body, actor),
+          slug: body.slug,
+          source: body.source === "ai" ? "ai" : "admin",
+          status,
+          authorId: actor.id,
+          authorName: actor.name,
+          submittedAt: status === "pending" ? now : null,
+        };
+      }
+      const data = validatePostPayload(input);
       let slug = data.slug;
-      if (await collection.findOne({ slug })) {
+      // `/admin/posts/new` is the page for writing an article.
+      if (slug === "new" || (await collection.findOne({ slug }))) {
         slug = `${data.slug.slice(0, 82)}-${Math.random().toString(36).slice(2, 7)}`;
       }
       const doc = {
         _id: slug,
         ...data,
         slug,
+        publishedAt:
+          data.publishedAt || (data.status === "published" ? now : null),
         createdAt: now,
         updatedAt: now,
       };
@@ -742,24 +852,97 @@ export function createBlogStore(db) {
       return toPublicDoc(doc);
     },
 
-    async updatePost(idOrSlug, body) {
+    /**
+     * Without `actor` the change is applied as is. Authors who cannot moderate
+     * reach only their own articles, and nothing they write goes public before
+     * approval: edits to a published article wait in `pendingRevision`.
+     */
+    async updatePost(idOrSlug, body, actor = null) {
       const existing = await collection.findOne({
         $or: [{ _id: idOrSlug }, { slug: idOrSlug }],
       });
-      if (!existing) throw fail("Không tìm thấy bài viết.", 404);
-      const next = validatePostPayload(body, existing);
-      const set = {
-        ...next,
+      if (!existing || !mayManage(actor, existing))
+        throw fail("Không tìm thấy bài viết.", 404);
+      const version = versionOf(existing);
+      if (
+        body.expectedVersion !== undefined &&
+        body.expectedVersion !== null &&
+        Number(body.expectedVersion) !== version
+      )
+        throw fail(STALE_POST, 409);
+
+      const now = new Date();
+      const current = resolveBlogStatus(existing);
+      let set;
+      if (!actor) {
+        set = validatePostPayload(body, existing);
+      } else if (actor.canModerate) {
+        if (existing.pendingRevision)
+          throw fail(
+            "Bài viết đang có bản sửa chờ duyệt. Hãy duyệt hoặc từ chối bản sửa trước.",
+            409,
+          );
+        set = validatePostPayload(
+          {
+            ...contentOf(body, actor),
+            ...(["draft", "published"].includes(body.status)
+              ? { status: body.status }
+              : {}),
+          },
+          existing,
+        );
+      } else {
+        const next = validatePostPayload(contentOf(body, actor), {
+          ...existing,
+          ...(existing.pendingRevision || {}),
+        });
+        if (current === "published") {
+          set = {
+            pendingRevision: {
+              ...Object.fromEntries(REVISION_FIELDS.map((k) => [k, next[k]])),
+              submittedAt: now,
+            },
+            submittedAt: now,
+            rejectionReason: null,
+          };
+        } else {
+          const status = ["draft", "pending"].includes(body.status)
+            ? body.status
+            : current === "pending"
+              ? "pending"
+              : "draft";
+          set = {
+            ...next,
+            status,
+            published: false,
+            pendingRevision: null,
+            ...(status === "pending"
+              ? { submittedAt: now, rejectionReason: null, hiddenReason: null }
+              : {}),
+          };
+        }
+      }
+      if (set.status === "published" && !existing.publishedAt)
+        set.publishedAt = now;
+      set = {
+        ...set,
         slug: existing.slug,
-        updatedAt: new Date(),
+        // A reviewer approves one version; any later edit has to be seen again.
+        version: version + 1,
+        updatedAt: now,
       };
-      await collection.updateOne({ _id: existing._id }, { $set: set });
+      const result = await collection.updateOne(
+        { _id: existing._id, ...versionFilter(version) },
+        { $set: set },
+      );
+      if (!result.matchedCount) throw fail(STALE_POST, 409);
       return toPublicDoc({ ...existing, ...set });
     },
 
-    async deletePost(idOrSlug) {
+    async deletePost(idOrSlug, actor = null) {
       const result = await collection.deleteOne({
         $or: [{ _id: idOrSlug }, { slug: idOrSlug }],
+        ...(actor && !actor.canModerate ? { authorId: actor.id } : {}),
       });
       if (!result.deletedCount) throw fail("Không tìm thấy bài viết.", 404);
       return { deleted: true };
@@ -768,6 +951,7 @@ export function createBlogStore(db) {
     async generatePostWithAi(
       env,
       { topic = "", category = "grammar", level = "A2" } = {},
+      actor = null,
     ) {
       if (!env.OPENAI_API_KEY)
         throw fail("Chưa cấu hình OpenAI API key để tạo bài viết AI.", 503);
@@ -787,11 +971,10 @@ export function createBlogStore(db) {
         },
         blogAiSchema,
       );
-      return this.createPost({
-        ...generated,
-        source: "ai",
-        published: true,
-      });
+      return this.createPost(
+        { ...generated, source: "ai", published: true },
+        actor,
+      );
     },
   };
 }

@@ -89,22 +89,15 @@ async function main() {
     }
   }
 
-  const nextBin = path.join(
-    process.cwd(),
-    "node_modules",
-    ".bin",
-    process.platform === "win32" ? "next.cmd" : "next",
-  );
-
   const child = spawn(
-    nextBin,
-    ["dev", "--webpack", "--hostname", host, "--port", String(port)],
+    process.execPath,
+    [path.join(process.cwd(), "server.mjs"), "--dev"],
     {
       stdio: "inherit",
-      // Node refuses to spawn .cmd shims directly on Windows.
-      shell: process.platform === "win32",
       env: {
         ...process.env,
+        HOST: host,
+        PORT: String(port),
         WATCHPACK_POLLING: process.env.WATCHPACK_POLLING || "500",
       },
     },

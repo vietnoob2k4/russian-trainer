@@ -65,7 +65,7 @@ async function questionOf(store, reference) {
 
 export async function handleChat(
   request,
-  { connection, user, hub, reloadUser, rateLimited },
+  { connection, user, hub, rateLimited },
 ) {
   if (!hasPermissions(user, ["CHAT_USE"]))
     return json(
@@ -77,14 +77,6 @@ export async function handleChat(
     );
   const { accounts, chat } = connection;
   const action = new URL(request.url).pathname.slice("/api/chat/".length);
-  if (action === "events") {
-    if (request.method !== "GET")
-      return json({ error: "Phương thức không hỗ trợ." }, 405);
-    return (
-      hub.open(user, reloadUser, request.signal) ||
-      json({ error: "Bạn đang mở quá nhiều cửa sổ." }, 429)
-    );
-  }
   if (request.method !== "POST")
     return json({ error: "Phương thức không hỗ trợ." }, 405);
   try {
@@ -104,7 +96,7 @@ export async function handleChat(
     }
     if (action === "read") {
       await chat.markRead(user.id, otherId);
-      hub.send(user.id, { type: "read", with: otherId });
+      hub.send(user.id, "read", { with: otherId });
       return json({ read: true });
     }
     if (action === "send") {
@@ -120,8 +112,8 @@ export async function handleChat(
         ? await questionOf(connection.forUser(user.id), body.question)
         : undefined;
       const message = await chat.send(user.id, otherId, { text, question });
-      hub.send(otherId, { type: "message", with: user.id, message });
-      hub.send(user.id, { type: "message", with: otherId, message });
+      hub.send(otherId, "message", { with: user.id, message });
+      hub.send(user.id, "message", { with: otherId, message });
       return json({ message });
     }
     throw fail("Không tìm thấy chức năng.", 404);

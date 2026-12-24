@@ -1,0 +1,525 @@
+/*
+ * Phones: the last layer, on top of every page's own styles.
+ * The menu becomes a drawer at 767px, so that is where this starts.
+ */
+@media (max-width: 767px) {
+  /* Top bar: room for the page's name. The language switch shows only the
+     language it would change to. */
+  .admin-topbar {
+    gap: 10px;
+    padding: 0 12px;
+  }
+  .admin-topbar-left {
+    flex: 1;
+    gap: 10px;
+  }
+  .admin-breadcrumb {
+    font-size: 15px;
+  }
+  .admin-mobile-menu-btn {
+    width: 42px;
+    height: 42px;
+  }
+  .admin-topbar .lang-switch .active,
+  .admin-topbar .theme-caret,
+  .admin-topbar .user-menu-caret {
+    display: none;
+  }
+  .admin-topbar .lang-switch button {
+    min-width: 42px;
+    padding: 5px 9px;
+  }
+  .admin-topbar .lang-switch button::before {
+    content: "⇄ ";
+  }
+
+  .admin-main-content {
+    padding: 14px 12px 88px;
+  }
+  .admin-page-stack {
+    gap: 14px;
+  }
+  .admin-sidebar {
+    width: min(300px, 84vw);
+    overscroll-behavior: contain;
+  }
+
+  /* List pages: heading, tabs on one line that scrolls sideways, footer. */
+  .admin-list-bar {
+    gap: 12px;
+    padding: 12px 12px 12px 16px;
+  }
+  .admin-list-crumb-root,
+  .admin-list-crumb-sep {
+    display: none;
+  }
+  .admin-list-bar-title {
+    font-size: 18px;
+  }
+  .admin-bar-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+  .admin-bar-actions > :is(button, a) {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .admin-bar-actions .admin-btn-primary,
+  .admin-bar-actions .admin-btn-outline,
+  .admin-search-actions-center button {
+    height: 40px;
+    min-height: 40px;
+  }
+  .admin-search-actions-center button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .admin-underline-tabs,
+  .admin-status-tabs,
+  .admin-review-lang-tabs {
+    flex-wrap: nowrap;
+    width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .admin-underline-tabs::-webkit-scrollbar,
+  .admin-status-tabs::-webkit-scrollbar,
+  .admin-review-lang-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .admin-underline-tab,
+  .admin-status-tab {
+    flex: none;
+    min-height: 44px;
+  }
+  .admin-underline-tab.active::after,
+  .admin-underline-tab.is-indigo.active::after {
+    bottom: 0;
+  }
+  .admin-panel-top-right {
+    width: 100%;
+    margin-left: 0;
+    padding-bottom: 10px;
+  }
+  .admin-panel-top-right .admin-sort-select,
+  .admin-panel-top-right .admin-sort-select select {
+    flex: 1;
+  }
+  .admin-sort-select select,
+  .admin-pagesize-select {
+    height: 40px;
+  }
+  .admin-table-footer,
+  .admin-footer-meta {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .pagination {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    width: 100%;
+    margin: 8px 0;
+  }
+  .pagination button {
+    padding-inline: 14px;
+    white-space: nowrap;
+  }
+  .admin-panel-card {
+    padding: 12px;
+  }
+  .admin-panel-card h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+  .fb-compose-card,
+  .fb-history-card {
+    padding: 16px;
+  }
+
+  /* Tables: a card per row, each value beside the name of its column. */
+  .admin-table-scroll {
+    overflow: visible;
+  }
+  .admin-table,
+  .admin-table tbody {
+    display: block;
+  }
+  .admin-table thead {
+    display: none;
+  }
+  .admin-table tbody {
+    display: grid;
+    gap: 12px;
+  }
+  .admin-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--adm-line);
+    border-radius: 12px;
+    background: var(--adm-card);
+  }
+  .admin-table tbody td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .admin-table tbody td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 3px;
+    color: var(--adm-muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  /* The row number says nothing here; what the row is about heads the card. */
+  .admin-table tbody td.admin-col-stt,
+  .admin-table tbody td[data-empty] {
+    display: none;
+  }
+  .admin-table tbody td:not(.admin-col-stt):first-child,
+  .admin-table tbody td.admin-col-stt + td {
+    grid-column: 1 / -1;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--adm-line);
+    font-size: 15px;
+  }
+  .admin-table tbody td.admin-col-actions,
+  .admin-table tbody td[colspan] {
+    grid-column: 1 / -1;
+  }
+  .admin-table tbody td:not(.admin-col-stt):first-child::before,
+  .admin-table tbody td.admin-col-stt + td::before,
+  .admin-table tbody td.admin-col-actions::before,
+  .admin-table tbody td[colspan]::before {
+    display: none;
+  }
+  .admin-table .admin-chip {
+    white-space: normal;
+  }
+  .admin-table tbody td.admin-col-actions > *,
+  .admin-table .admin-row-menu-wrap {
+    display: block;
+    width: 100%;
+  }
+  .admin-table tbody td.admin-col-actions :is(button, a) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 40px;
+  }
+  .admin-table .admin-row-menu button {
+    justify-content: flex-start;
+  }
+  /* A long list of roles takes a line; the next short values move up. */
+  .admin-table tbody tr {
+    grid-auto-flow: dense;
+  }
+  .admin-table tbody td:has(.admin-role-tags > :nth-child(3)) {
+    grid-column: 1 / -1;
+  }
+  .admin-table .admin-row-menu {
+    left: 0;
+  }
+
+  /* Overview: two figures side by side. */
+  .admin-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .admin-kpi-gradient {
+    flex-direction: column;
+    gap: 8px;
+    padding: 13px;
+  }
+  .admin-kpi-glass-icon {
+    width: 34px;
+    height: 34px;
+  }
+  .admin-kpi-grad-value {
+    font-size: 24px;
+  }
+
+  /* Forms and dialogs */
+  .admin-filter-bar input,
+  .admin-filter-bar select,
+  .admin-field input:not([type="checkbox"], [type="radio"]),
+  .admin-field select,
+  .admin-inline-form input,
+  .admin-the-tim-kiem .admin-horiz-field input,
+  .admin-the-tim-kiem .admin-horiz-field select {
+    height: 44px;
+  }
+  .admin-layout-root :is(input, select, textarea) {
+    font-weight: 500;
+  }
+  .admin-layout-root :is(input, textarea)::placeholder {
+    font-weight: 400;
+  }
+  .admin-inline-form {
+    flex-wrap: wrap;
+  }
+  .admin-modal-backdrop {
+    align-items: end;
+    padding: 0;
+  }
+  .admin-modal-card,
+  .admin-modal-card.is-wide {
+    width: 100%;
+    max-height: 92dvh;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+    border-radius: 20px 20px 0 0;
+    overscroll-behavior: contain;
+  }
+  .admin-perm-tree {
+    max-height: none;
+    overflow: visible;
+  }
+  .admin-perm-op-item {
+    min-height: 44px;
+  }
+  .admin-inline-actions > button {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 40px;
+  }
+  .admin-modal-actions > :is(button, a) {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 44px;
+  }
+  /* Save and Cancel stay in reach while a long dialog scrolls. */
+  .admin-modal-card > .admin-modal-actions {
+    position: sticky;
+    z-index: 1;
+    bottom: calc(-18px - env(safe-area-inset-bottom, 0px));
+    margin: 0 -16px calc(-18px - env(safe-area-inset-bottom, 0px));
+    padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--adm-line);
+    background: inherit;
+  }
+  .admin-modal-card .admin-btn-text-danger {
+    white-space: nowrap;
+  }
+  .admin-detail-banner {
+    flex-wrap: wrap;
+  }
+  .admin-detail-identity {
+    flex: 1 1 200px;
+  }
+  .fb-history-search {
+    flex: 1 1 100%;
+    height: 44px;
+  }
+
+  /* Learners' pages */
+  .dash-card-head {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .dash-card-head h2 {
+    font-size: 17px;
+  }
+  .dash-card-head > :is(a, button) {
+    flex: none;
+    padding-inline: 12px;
+  }
+  .dash-saved-row {
+    flex-direction: row;
+    align-items: center;
+  }
+  .dash-saved-row > :is(a, button) {
+    flex: none;
+    padding-inline: 14px;
+  }
+  .dash-focus-actions {
+    gap: 0 18px;
+  }
+  .dash-focus-link {
+    padding-block: 9px;
+  }
+  .result-actions:not(.pagination) > button {
+    flex: 1 1 auto;
+  }
+  .score-ring small {
+    max-width: 66px;
+    font-size: 11px;
+    line-height: 1.25;
+    text-align: center;
+  }
+  .history-row {
+    gap: 12px;
+  }
+  .history-actions {
+    flex-direction: row;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .history-actions button {
+    min-height: 40px;
+    margin: 0;
+    padding-inline: 14px;
+  }
+
+  /* Blog: the pronunciation chip gets a line of its own. */
+  .blog-phrase-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  /* The field being typed in scrolls to between the bar and the keyboard. */
+  :root:has(.cyrillic-keyboard) {
+    scroll-padding: 64px 0 300px;
+  }
+
+  /* Login: the form starts higher, its button is in view. */
+  .auth-art {
+    height: 96px;
+  }
+  .auth-login-form {
+    margin-top: 16px;
+  }
+  .auth-recovery-tabs {
+    margin-top: 14px;
+  }
+  .auth-recovery-tabs button {
+    min-height: 40px;
+  }
+  .auth-submit-btn {
+    margin-top: 16px;
+    font-size: 16px;
+  }
+
+  /* Small controls keep their look; a finger gets a larger area around them. */
+  .admin-link-action,
+  .admin-colored-link,
+  .admin-btn-link,
+  .admin-btn-text-danger,
+  .profile-swatch {
+    position: relative;
+  }
+  .admin-link-action::after,
+  .admin-colored-link::after,
+  .admin-btn-link::after,
+  .admin-btn-text-danger::after,
+  .profile-swatch::after,
+  .profile-avatar-cam::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+  .profile-swatch::after {
+    inset: -8px -5px;
+  }
+}
+
+/* Phones held either way. */
+@media (max-width: 767px), (max-height: 480px) {
+  /* The round buttons cover less and step aside while reading on. */
+  .assistant-launcher .doll {
+    width: 62px;
+  }
+  .assistant-spot,
+  .chat-launcher,
+  .keyboard-toggle {
+    transition:
+      transform 0.25s ease,
+      opacity 0.2s ease;
+  }
+  :root[data-scrolling-down]
+    :is(.assistant-spot, .chat-launcher, .keyboard-toggle):not(
+      :focus-visible,
+      :has(:focus-visible)
+    ) {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(96px);
+  }
+}
+
+/* A phone on its side: the chat boxes use its whole height. */
+@media (max-height: 480px) {
+  .assistant-widget,
+  .assistant-widget.is-moved {
+    top: 8px;
+    bottom: 8px;
+    height: auto;
+  }
+  .assistant-widget:not(.is-moved) {
+    right: auto;
+    left: calc(var(--assistant-left) + 84px);
+    width: min(400px, calc(100vw - var(--assistant-left) - 100px));
+  }
+  .assistant-note {
+    display: none;
+  }
+  .assistant-widget .chat-heading {
+    height: 56px;
+  }
+  .assistant-widget .chat-heading .doll {
+    width: 40px;
+  }
+  .assistant-modes {
+    padding-block: 3px;
+  }
+  .chat-widget,
+  body:has(.keyboard-toggle) .chat-widget {
+    top: 8px;
+    right: 164px;
+    bottom: 8px;
+    left: auto;
+    width: min(420px, calc(100vw - 180px));
+    height: auto;
+  }
+  .chat {
+    height: calc(100dvh - 64px);
+  }
+  .chat :is(.chat-banner, .chat-heading) {
+    height: 56px;
+  }
+  /* The keyboard is a low sheet: every row in view, the question above it. */
+  .cyrillic-keyboard {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 68dvh;
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+    border-radius: 16px 16px 0 0;
+  }
+  .cyrillic-keyboard .keyboard-heading button {
+    min-height: 32px;
+    height: 32px;
+    line-height: 1;
+  }
+  :root:has(.cyrillic-keyboard) {
+    scroll-padding: 64px 0 226px;
+  }
+  body:has(.cyrillic-keyboard) .answer-input {
+    min-height: 0;
+    height: 54px;
+    padding-block: 12px;
+  }
+  .cyrillic-keyboard .tiny {
+    margin: 0;
+  }
+  .cyrillic-keyboard .keyboard-row {
+    margin-top: 4px;
+  }
+  .cyrillic-keyboard .cyrillic-key {
+    min-height: 36px;
+    height: 36px;
+    padding: 0;
+    line-height: 1;
+  }
+  .cyrillic-keyboard ~ .keyboard-toggle,
+  body:has(.cyrillic-keyboard) .chat-launcher {
+    display: none;
+  }
+}

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   adminSections,
   allPermissions,
+  canUseStudyRoutes,
   hasPermissions,
 } from "../../shared/permissions.js";
 
@@ -288,6 +289,17 @@ const DEFAULT_OPERATIONS = [
     isShow: true,
   },
   {
+    _id: "op-user-feedback",
+    moduleId: "mod-communication",
+    code: "USER_FEEDBACK",
+    name: "Góp ý & Phản ánh",
+    nameRu: "Отзывы и обращения",
+    permissionCode: "",
+    url: "/feedback",
+    order: 2,
+    isShow: true,
+  },
+  {
     _id: "op-profile-view",
     moduleId: "mod-system",
     code: "ADMIN_PROFILE",
@@ -386,6 +398,34 @@ export function createMenuStore(db, now = Date.now) {
               await modulesCol.updateOne(
                 { _id: "mod-content" },
                 { $set: { _feedbackOpAdded: true } },
+              );
+            }
+          }
+          // One-time upgrade adding Góp ý & Phản ánh (/feedback) under COMMUNICATION
+          const commMod =
+            (await modulesCol.findOne({ code: "COMMUNICATION" })) ||
+            (await modulesCol.findOne({ code: "SYSTEM_PROFILE" }));
+          if (commMod && !commMod._userFeedbackOpAdded) {
+            const userFeedbackOp = DEFAULT_OPERATIONS.find(
+              (o) => o._id === "op-user-feedback",
+            );
+            if (userFeedbackOp) {
+              const ts = new Date(now());
+              await opsCol.updateOne(
+                { _id: userFeedbackOp._id },
+                {
+                  $setOnInsert: {
+                    ...userFeedbackOp,
+                    moduleId: String(commMod._id),
+                    createdAt: ts,
+                    updatedAt: ts,
+                  },
+                },
+                { upsert: true },
+              );
+              await modulesCol.updateOne(
+                { _id: commMod._id },
+                { $set: { _userFeedbackOpAdded: true } },
               );
             }
           }
@@ -834,11 +874,7 @@ export function createMenuStore(db, now = Date.now) {
           (a.name || "").localeCompare(b.name || "", "vi"),
       );
 
-    const canStudyMenu =
-      !user?.isAdmin &&
-      (adminSections(user).length === 0 ||
-        hasPermissions(user, ["EXAM_GENERATE"]) ||
-        hasPermissions(user, ["EXAM_SEED"]));
+    const canStudyMenu = canUseStudyRoutes(user);
     const modById = new Map(allMods.map((m) => [String(m._id), m]));
 
     const opsByMod = new Map();
@@ -849,7 +885,7 @@ export function createMenuStore(db, now = Date.now) {
       if (isLearningItem && !canStudyMenu) continue;
       if (
         user?.isAdmin &&
-        /^\/(portal|practice|library|history|guide)/.test(op.url || "")
+        /^\/(portal|practice|library|history|guide|feedback)/.test(op.url || "")
       ) {
         continue;
       }

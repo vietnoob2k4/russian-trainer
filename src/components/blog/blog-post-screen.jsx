@@ -6,6 +6,7 @@ import { useTrainer } from "@/providers/trainer-provider";
 import { useRussoTheme } from "@/lib/client/theme";
 import { getBlogData, localizeBlogPost } from "@/lib/shared/blog-posts-ru";
 import { pick } from "@/lib/shared/i18n";
+import { isAdminWorkspaceUser, landingPathFor } from "@/lib/shared/permissions";
 import { BlogHeader } from "./blog-header";
 import { speakRussian } from "@/lib/client/speech";
 import { BlogCtaArtwork } from "./blog-artwork";
@@ -15,7 +16,8 @@ export function BlogPostScreen({ post, related: initialRelated = [] }) {
   const theme = useRussoTheme();
   const isXhcn = theme === "red-gold";
   const [activeSection, setActiveSection] = useState(0);
-  const portalHref = user ? (user.isAdmin ? "/admin" : "/portal") : "/login";
+  const hasWorkspace = isAdminWorkspaceUser(user);
+  const portalHref = user ? landingPathFor(user) : "/login";
   const localized = localizeBlogPost(post, lang);
   const { posts } = getBlogData(lang);
   const related = initialRelated.length
@@ -117,13 +119,15 @@ export function BlogPostScreen({ post, related: initialRelated = [] }) {
               )}
             </p>
             <Link className="blog-mini-btn" href={portalHref}>
-              {user
-                ? pick(lang, "Vào luyện tập →", "К упражнениям →")
-                : pick(
-                    lang,
-                    `Làm bài tập ${localized.level} →`,
-                    `Тест уровня ${localized.level} →`,
-                  )}
+              {hasWorkspace
+                ? pick(lang, "Mở khu quản lý →", "Открыть управление →")
+                : user
+                  ? pick(lang, "Vào luyện tập →", "К упражнениям →")
+                  : pick(
+                      lang,
+                      `Làm bài tập ${localized.level} →`,
+                      `Тест уровня ${localized.level} →`,
+                    )}
             </Link>
           </div>
 
@@ -285,9 +289,15 @@ export function BlogPostScreen({ post, related: initialRelated = [] }) {
               </p>
             </div>
             <Link className="primary blog-cta-btn" href={portalHref}>
-              {user
-                ? pick(lang, "Vào luyện tập →", "К упражнениям →")
-                : pick(lang, "Đăng nhập Cổng người học →", "Войти на портал →")}
+              {hasWorkspace
+                ? pick(lang, "Mở khu quản lý →", "Открыть управление →")
+                : user
+                  ? pick(lang, "Vào luyện tập →", "К упражнениям →")
+                  : pick(
+                      lang,
+                      "Đăng nhập Cổng người học →",
+                      "Войти на портал →",
+                    )}
             </Link>
           </section>
 
@@ -322,7 +332,9 @@ export function BlogPostScreen({ post, related: initialRelated = [] }) {
             {pick(lang, "← Quay lại Blog tiếng Nga", "← Назад в блог")}
           </Link>
           <Link href={portalHref}>
-            {pick(lang, "Cổng người học →", "Учебный портал →")}
+            {hasWorkspace
+              ? pick(lang, "Khu quản lý →", "Панель управления →")
+              : pick(lang, "Cổng người học →", "Учебный портал →")}
           </Link>
         </div>
       </footer>

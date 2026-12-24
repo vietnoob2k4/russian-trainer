@@ -9,6 +9,7 @@ import { roleName } from "@/lib/shared/permissions";
 import { formatDate } from "@/lib/client/constants";
 import { pick } from "@/lib/shared/i18n";
 import { UserStatusBadge } from "./admin-status-badge";
+import { AdminTableFrame } from "./admin-table-frame";
 
 const POST_SEGMENTS = [
   {
@@ -208,7 +209,7 @@ function GrowthChart({ series, lang }) {
   );
 }
 
-function StatusDonut({ breakdown, lang }) {
+export function StatusDonut({ breakdown, lang }) {
   const total =
     breakdown?.total ??
     breakdown?.all ??
@@ -329,7 +330,7 @@ function StatusDonut({ breakdown, lang }) {
 
 export function AdminOverviewScreen() {
   const router = useRouter();
-  const { api, lang, busy, can } = useTrainer();
+  const { api, user, lang, busy, can } = useTrainer();
   const [range, setRange] = useState("month");
   const [viewMode, setViewMode] = useState("ALL");
   const [quickFilter, setQuickFilter] = useState("");
@@ -635,6 +636,11 @@ export function AdminOverviewScreen() {
           {can("CHAT_USE") && (
             <Link href="/messages" className="admin-quick-pill">
               {pick(lang, "Tin nhắn trực tuyến →", "Сообщения →")}
+            </Link>
+          )}
+          {!user?.isAdmin && (
+            <Link href="/feedback" className="admin-quick-pill">
+              {pick(lang, "Góp ý & Phản ánh →", "Отзывы и обращения →")}
             </Link>
           )}
           <Link href="/" className="admin-quick-pill">
@@ -1029,7 +1035,7 @@ export function AdminOverviewScreen() {
                             )}
                       </p>
                     ) : (
-                      <div className="admin-table-scroll">
+                      <AdminTableFrame>
                         <table className="admin-table">
                           <thead>
                             <tr>
@@ -1076,7 +1082,7 @@ export function AdminOverviewScreen() {
                             ))}
                           </tbody>
                         </table>
-                      </div>
+                      </AdminTableFrame>
                     )}
                   </div>
                 </article>

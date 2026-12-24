@@ -14,4 +14,5 @@ ENV NODE_ENV=production
 RUN npm run build && npm prune --omit=dev
 
 EXPOSE 10000
-CMD ["sh", "-c", "npx next start --hostname 0.0.0.0 --port ${PORT:-10000}"]
+ENV HOST=0.0.0.0 PORT=10000
+CMD ["node", "server.mjs"]

@@ -59,10 +59,24 @@ Thêm quyền mới: khai báo mã trong `permissions.js`, gắn vào thao tác 
 
 Trang `/messages` cho hai tài khoản nhắn tin riêng với nhau. Trong kết quả hoặc lịch sử bài làm, nút **Hỏi giáo viên về câu này** gửi kèm câu hỏi, câu trả lời và đáp án; server tự lấy nội dung từ bài đã nộp của người gửi.
 
+- Nút tin nhắn ở góc phải màn hình mở khung chat nhỏ trên mọi trang (trừ `/messages`); nút mở rộng dẫn sang trang chat với đúng cuộc trò chuyện đang mở.
+- Màu và ảnh của chat theo chủ đề nằm ở các biến `--chat-*` đầu file `src/styles/chat.css`. Mỗi chủ đề có bốn ảnh PNG trong `public/images/chat/`: `doll`, `hero`, `corner`, `pattern`.
 - `CHAT_USE` cho phép nhắn tin; `CHAT_ANYONE` cho phép nhắn bất kỳ ai và được học viên nhắn tới. Một trong hai người phải có `CHAT_ANYONE`, nên mặc định học viên nhắn được với giáo viên và người quản lý nhưng không nhắn được cho nhau. Muốn mở cho học viên, cấp `CHAT_ANYONE` cho vai trò của họ.
 - Chỉ hai người trong cuộc đọc được tin nhắn qua app, admin cũng không xem được. API nhận ID người kia chứ không nhận ID hội thoại. Tin nhắn không được mã hóa trong MongoDB: ai có quyền truy cập DB vẫn đọc được.
-- Tin mới, trạng thái online và số tin chưa đọc đến qua Server-Sent Events (`/api/chat/events`). Tab đang ẩn ngắt kết nối và tải lại khi mở ra. Danh sách kết nối nằm trong bộ nhớ của một tiến trình; nếu chạy nhiều tiến trình thì cần kênh chung như Redis hoặc MongoDB change streams.
+- Tin mới, trạng thái online và số tin chưa đọc đến qua Socket.IO (`/socket.io`, ưu tiên WebSocket, tự chuyển sang long polling khi bị chặn). Gửi tin và tải lịch sử vẫn qua `/api/chat/*`. Tab đang ẩn ngắt kết nối và tải lại khi mở ra. Danh sách kết nối nằm trong bộ nhớ của một tiến trình; nếu chạy nhiều tiến trình thì cần adapter của Socket.IO (Redis hoặc MongoDB).
 - Mỗi tin tối đa 2000 ký tự, mỗi tài khoản gửi tối đa 30 tin/phút. Dữ liệu nằm ở `chat_conversations` và `chat_messages`.
+
+### Trợ lý Masha
+
+Búp bê matryoshka ở góc trái màn hình là chatbot tư vấn, có trên mọi trang trừ trang đăng nhập và lúc đang làm bài. Khách đọc blog cũng dùng được.
+
+- Có hai chế độ, đổi bằng nút ở đầu khung: **Hỏi đáp** và **Dịch**.
+- **Hỏi đáp** dùng mô hình túi từ (bag-of-words) với trọng số TF-IDF và độ giống cosine, chạy ngay trên server (`src/lib/server/assistant/`), không gọi OpenAI và không lưu câu hỏi. Câu nào không đủ giống thì Masha nói là chưa biết, không đoán.
+- Nguồn trả lời: các chủ đề và sổ câu trong `knowledge.mjs`, bài viết đã đăng trên blog (cập nhật sau tối đa 5 phút), khung trình độ CEFR và kết quả làm bài của chính người hỏi.
+- Muốn dạy thêm: thêm một chủ đề hoặc thêm câu hỏi mẫu vào `ask` của chủ đề có sẵn trong `knowledge.mjs`, thêm vài cách hỏi vào `tests/assistant.test.mjs` rồi chạy `npm test`.
+- Mỗi người hỏi tối đa 40 câu/phút, mỗi câu tối đa 400 ký tự.
+- **Dịch** (`translator.mjs`) dịch Nga → Việt và Việt → Nga, tự nhận ra chiều dịch theo bảng chữ cái. Chế độ này gửi đoạn cần dịch tới OpenAI (`OPENAI_API_KEY`, `store: false`) nên có tính phí; không có khóa thì nút **Dịch** bị ẩn. Cần đăng nhập, tối đa 15 lần/phút và 1000 ký tự mỗi lần. 500 bản dịch gần nhất được giữ trong bộ nhớ để không gọi lại, không lưu vào database.
+- Ảnh `public/images/chat/*-doll.png` là dải 7 khung hình 240×272 (bình thường, chớp mắt, nói, cười, ba khung suy nghĩ); hoạt ảnh nằm trong `src/styles/assistant.css`.
 
 ## Bàn phím Cyrillic
 
@@ -110,7 +124,7 @@ Không gọi AI ra đề khi dùng kho đề có nghĩa là luyện lại kiến
 
 Giữ cấu hình hiện tại trong `.env.local`:
 
-- `OPENAI_API_KEY`: dùng khi nhấn nút tạo đề mới hoặc chấm câu mở chưa có kết quả.
+- `OPENAI_API_KEY`: dùng khi nhấn nút tạo đề mới, chấm câu mở chưa có kết quả hoặc dùng chế độ dịch của Masha.
 - `OPENAI_MODEL`: mặc định `gpt-4.1-mini`.
 
 Đề đã lưu và trắc nghiệm vẫn dùng được khi không có khóa AI. Câu mở chưa có kết quả chấm vẫn cần AI. `store: false` được dùng cho yêu cầu OpenAI. Không đặt khóa API trong frontend hoặc MongoDB.
@@ -188,6 +202,7 @@ src/
     globals.css                # CSS dùng chung
     themes.css                 # Giao diện sáng / đỏ vàng
     responsive.css             # Bố cục điện thoại / máy tính bảng cho toàn site
+    phone.css                  # Lớp cuối cho điện thoại (dọc ≤767px, ngang cao ≤480px); bảng quản trị thành thẻ nhờ AdminTableFrame
   providers/
     trainer-provider.jsx       # React context & trạng thái phiên học
     chat-provider.jsx          # Kết nối tin nhắn trực tiếp & số chưa đọc
@@ -206,7 +221,8 @@ src/
       permissions.js           # Danh mục module/quyền và vai trò có sẵn
     client/                    # Hằng số giao diện và hook phân trang
     server/
-      runtime.mjs              # Ranh giới server-only, singleton backend
+      backend.mjs              # Backend dùng chung trong tiến trình
+      runtime.mjs              # Ranh giới server-only cho các route
       config/app-settings.mjs  # Đọc cấu hình DB riêng ở server
       db/database.mjs          # Repository MongoDB
       http/
@@ -215,7 +231,8 @@ src/
       auth/accounts.mjs        # Tài khoản, băm mật khẩu, phiên & tạm khóa
       auth/roles.mjs           # Vai trò và quyền của tài khoản
       admin/admin.mjs          # Nghiệp vụ và API quản trị
-      chat/                    # Tin nhắn: lưu trữ, API và luồng SSE
+      assistant/               # Trợ lý Masha: túi từ, kiến thức, trả lời
+      chat/                    # Tin nhắn: lưu trữ, API và Socket.IO
       ai/openai-client.mjs     # OpenAI Responses và schema
       exam/
         exam-service.mjs       # Các thao tác đề và lịch sử
@@ -230,9 +247,9 @@ src/
 tests/                         # Kiểm thử nghiệp vụ với MongoDB/AI mô phỏng
 ```
 
-Layout và các page là Server Components; phần tương tác dùng Client Components. Các trang dùng Next Router, không còn thay giao diện bằng `innerHTML`. API dùng chuẩn Request/Response của Route Handlers, Node.js runtime; MongoDB, đáp án và cấu hình AI chỉ được import từ phía server. Các endpoint `/api/...` cũ được giữ tương thích. Không còn server HTTP tự viết hoặc bước nhúng HTML/CSS/JS thành Worker.
+Layout và các page là Server Components; phần tương tác dùng Client Components. Các trang dùng Next Router, không còn thay giao diện bằng `innerHTML`. API dùng chuẩn Request/Response của Route Handlers, Node.js runtime; MongoDB, đáp án và cấu hình AI chỉ được import từ phía server. Các endpoint `/api/...` cũ được giữ tương thích. `server.mjs` chạy Next.js và Socket.IO trên cùng một cổng, nên hãy dùng các lệnh `npm` ở trên: chạy thẳng `next dev` hoặc `next start` sẽ không có tin nhắn trực tiếp.
 
-`runtime.mjs` giữ một backend trong mỗi tiến trình để các route dùng chung connection pool DB và khóa mã hóa, kể cả khi tải lại module trong development. Bản này dành cho một tiến trình Node.js lâu dài.
+`backend.mjs` giữ một backend trong mỗi tiến trình để các route dùng chung connection pool DB và khóa mã hóa, kể cả khi tải lại module trong development. Bản này dành cho một tiến trình Node.js lâu dài.
 
 ## Triển khai lên Render (Blueprint)
 

@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
 import { useRussoTheme } from "@/lib/client/theme";
+import { SeasonArt } from "@/components/ui/season-art";
 import { speakRussian } from "@/lib/client/speech";
 import { DAILY_VOCAB } from "@/lib/shared/blog-daily-vocab";
 import { pick } from "@/lib/shared/i18n";
+import { isAdminWorkspaceUser } from "@/lib/shared/permissions";
 import { BlogMiniCalendar } from "./blog-calendar";
 
 const CATEGORY_COLORS = {
@@ -531,7 +533,7 @@ export function BlogStickyLeft({
   activeTab = "articles",
   onSelectTab,
 }) {
-  const { lang } = useTrainer();
+  const { user, lang } = useTrainer();
   const theme = useRussoTheme();
   const [wordIndex, setWordIndex] = useState(0);
 
@@ -578,7 +580,7 @@ export function BlogStickyLeft({
   if (isXhcn) {
     return (
       <aside
-        className="blog-side-rail"
+        className="blog-side-rail is-left"
         aria-label={pick(
           lang,
           "Điều hướng nhanh tạp chí",
@@ -647,26 +649,20 @@ export function BlogStickyLeft({
             🔊 {speakHint}
           </span>
         </button>
+
+        <BlogFeedbackWidget isXhcn={isXhcn} user={user} />
       </aside>
     );
   }
 
   return (
     <aside
-      className="blog-side-rail"
+      className="blog-side-rail is-left"
       aria-label={pick(lang, "Điều hướng nhanh blog", "Быстрая навигация")}
     >
       {(theme === "christmas" || theme === "tet") && (
-        <div className="blog-rail-season-card" aria-hidden="true">
-          <img
-            src={
-              theme === "christmas"
-                ? "/images/menu-christmas.png"
-                : "/images/menu-tet.png"
-            }
-            alt=""
-            className="blog-rail-season-img"
-          />
+        <div className="blog-rail-season-card season-card" aria-hidden="true">
+          <SeasonArt theme={theme} className="blog-rail-season-img" />
           <span className="blog-rail-season-label">
             {theme === "christmas"
               ? pick(lang, "Giáng sinh an lành", "С Рождеством!")
@@ -737,6 +733,8 @@ export function BlogStickyLeft({
           🔊 {speakHint}
         </div>
       </button>
+
+      <BlogFeedbackWidget isXhcn={isXhcn} user={user} />
     </aside>
   );
 }
@@ -757,6 +755,12 @@ function BlogFeedbackWidget({ isXhcn, user }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
+  const formRef = useRef(null);
+
+  // The rail scrolls on its own, so bring the whole form into sight.
+  useEffect(() => {
+    if (open) formRef.current?.scrollIntoView({ block: "nearest" });
+  }, [open]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -894,7 +898,11 @@ function BlogFeedbackWidget({ isXhcn, user }) {
           </div>
         </div>
       ) : (
-        <form className="blog-feedback-form" onSubmit={handleSubmit}>
+        <form
+          ref={formRef}
+          className="blog-feedback-form"
+          onSubmit={handleSubmit}
+        >
           <select
             aria-label={pick(lang, "Loại góp ý", "Категория отзыва")}
             value={category}
@@ -979,9 +987,12 @@ export function BlogStickyRight({
   onSelectDate,
 }) {
   const { lang } = useTrainer();
-  const ctaText = user
-    ? pick(lang, "Vào luyện tập →", "К практике →")
-    : pick(lang, "Luyện ngay →", "Начать сейчас →");
+  const hasWorkspace = isAdminWorkspaceUser(user);
+  const ctaText = hasWorkspace
+    ? pick(lang, "Mở khu quản lý →", "Открыть управление →")
+    : user
+      ? pick(lang, "Vào luyện tập →", "К практике →")
+      : pick(lang, "Luyện ngay →", "Начать сейчас →");
 
   if (isXhcn) {
     return (
@@ -1056,8 +1067,6 @@ export function BlogStickyRight({
             )}
           </span>
         </button>
-
-        <BlogFeedbackWidget isXhcn={isXhcn} user={user} />
       </aside>
     );
   }
@@ -1084,9 +1093,11 @@ export function BlogStickyRight({
           )}
         </p>
         <Link className="blog-rail-cta-pill" href={portalHref}>
-          {user
-            ? pick(lang, "Vào bài tập →", "К заданиям →")
-            : pick(lang, "Làm bài ngay →", "Начать тест →")}
+          {hasWorkspace
+            ? pick(lang, "Mở khu quản lý →", "Открыть управление →")
+            : user
+              ? pick(lang, "Vào bài tập →", "К заданиям →")
+              : pick(lang, "Làm bài ngay →", "Начать тест →")}
         </Link>
       </div>
 
@@ -1120,8 +1131,6 @@ export function BlogStickyRight({
           )}
         </div>
       </button>
-
-      <BlogFeedbackWidget isXhcn={isXhcn} user={user} />
     </aside>
   );
 }

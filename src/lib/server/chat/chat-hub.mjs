@@ -1,100 +1,78 @@
 import { canMessage, hasPermissions } from "../../shared/permissions.js";
 
-const HEARTBEAT_MS = 25000;
-const MAX_STREAMS_PER_USER = 10;
-const MAX_QUEUED_EVENTS = 200;
-const encoder = new TextEncoder();
+const RECHECK_MS = 25000;
+const MAX_SOCKETS_PER_USER = 10;
 
 /**
- * Open Server-Sent Events streams of this process. Everything pushed here is
- * also stored or can be fetched, so a missed event only costs a refresh.
+ * Live Socket.IO connections of this process. They only carry events from the
+ * server; everything sent here is also stored or can be fetched, so a missed
+ * event only costs a refresh.
  */
-export function createChatHub() {
-  const streams = new Map();
+export function createChatHub({ recheckMs = RECHECK_MS } = {}) {
+  const online = new Map();
 
-  function write(stream, text) {
-    try {
-      // A reader that stopped reading must not pile up events in memory.
-      if (stream.controller.desiredSize < -MAX_QUEUED_EVENTS)
-        return stream.close();
-      stream.controller.enqueue(encoder.encode(text));
-    } catch {
-      stream.close();
-    }
+  function announce(user, isOnline) {
+    for (const own of online.values())
+      for (const socket of own)
+        if (canMessage(socket.data.user, user))
+          socket.emit("presence", { id: user.id, online: isOnline });
   }
-  const emit = (stream, event) =>
-    write(stream, `data: ${JSON.stringify(event)}\n\n`);
 
-  function announce(user, online) {
-    for (const own of streams.values())
-      for (const stream of own)
-        if (canMessage(stream.user, user))
-          emit(stream, { type: "presence", id: user.id, online });
+  function add(socket) {
+    const { user, reload } = socket.data;
+    const own = online.get(user.id) || new Set();
+    if (own.size >= MAX_SOCKETS_PER_USER) return socket.disconnect(true);
+    if (!own.size) {
+      online.set(user.id, own);
+      announce(user, true);
+    }
+    own.add(socket);
+    // A socket outlives the session that was allowed to open it.
+    const timer = setInterval(async () => {
+      try {
+        const current = await reload();
+        if (hasPermissions(current, ["CHAT_USE"])) socket.data.user = current;
+        else socket.disconnect(true);
+      } catch {
+        /* Database hiccup: keep the socket and ask again next time. */
+      }
+    }, recheckMs);
+    timer.unref?.();
+    socket.on("disconnect", () => {
+      clearInterval(timer);
+      own.delete(socket);
+      if (own.size) return;
+      online.delete(user.id);
+      announce(socket.data.user, false);
+    });
   }
 
   return {
-    isOnline: (userId) => streams.has(userId),
-    send(userId, event) {
-      for (const stream of streams.get(userId) || []) emit(stream, event);
+    isOnline: (userId) => online.has(userId),
+    send(userId, type, payload) {
+      for (const socket of online.get(userId) || []) socket.emit(type, payload);
     },
     /**
-     * `reload` resolves to the user behind the session, or null once it ended:
-     * a stream outlives the request that was authorized to open it.
+     * `authenticate` gets the handshake request and resolves to the user and a
+     * `reload` function that resolves to null once their session has ended.
      */
-    open(user, reload, signal) {
-      const own = streams.get(user.id) || new Set();
-      if (own.size >= MAX_STREAMS_PER_USER) return null;
-      const stream = { user, controller: null, close: null };
-      let timer;
-      stream.close = () => {
-        if (!own.delete(stream)) return;
-        clearInterval(timer);
-        signal?.removeEventListener("abort", stream.close);
-        if (!own.size) {
-          streams.delete(user.id);
-          announce(stream.user, false);
-        }
+    attach(io, authenticate) {
+      io.use(async (socket, next) => {
         try {
-          stream.controller.close();
+          const session = await authenticate(socket.request);
+          if (!hasPermissions(session?.user, ["CHAT_USE"]))
+            return next(new Error("FORBIDDEN"));
+          Object.assign(socket.data, session);
+          next();
         } catch {
-          /* The client is already gone. */
+          next(new Error("UNAVAILABLE"));
         }
-      };
-      const body = new ReadableStream({
-        start(controller) {
-          stream.controller = controller;
-          own.add(stream);
-          streams.set(user.id, own);
-          emit(stream, { type: "ready" });
-          if (own.size === 1) announce(user, true);
-          timer = setInterval(async () => {
-            try {
-              const current = await reload();
-              if (!hasPermissions(current, ["CHAT_USE"])) return stream.close();
-              stream.user = current;
-            } catch {
-              /* Database hiccup: keep the stream and ask again next time. */
-            }
-            write(stream, ": ping\n\n");
-          }, HEARTBEAT_MS);
-          timer.unref?.();
-          signal?.addEventListener("abort", stream.close);
-          if (signal?.aborted) stream.close();
-        },
-        cancel: () => stream.close(),
       });
-      return new Response(body, {
-        headers: {
-          "Content-Type": "text/event-stream; charset=utf-8",
-          // no-transform keeps compression from holding events back.
-          "Cache-Control": "no-cache, no-transform",
-          "X-Accel-Buffering": "no",
-        },
-      });
+      io.on("connection", add);
     },
     close() {
-      for (const own of [...streams.values()])
-        for (const stream of [...own]) stream.close();
+      for (const own of [...online.values()])
+        for (const socket of [...own]) socket.disconnect(true);
     },
   };
 }

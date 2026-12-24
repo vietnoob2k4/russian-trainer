@@ -3,6 +3,16 @@ const isLoopback = (hostname) =>
   hostname === "[::1]" ||
   hostname.startsWith("127.");
 
+/** A Fetch request with the public URL and headers of a Socket.IO handshake. */
+export function handshakeRequest({ headers, url, socket }) {
+  const forwarded = headers["x-forwarded-proto"]?.split(",")[0].trim();
+  const protocol = forwarded || (socket?.encrypted ? "https" : "http");
+  const kept = ["origin", "host", "cookie"].filter((name) => headers[name]);
+  return new Request(new URL(url, `${protocol}://${headers.host}`), {
+    headers: Object.fromEntries(kept.map((name) => [name, headers[name]])),
+  });
+}
+
 export function hasSameOrigin(request, env = process.env) {
   const origin = request.headers.get("origin");
   if (!origin) return true;

@@ -14,6 +14,7 @@ import {
   AdminSearchCard,
   AdminSearchToggleButton,
 } from "./admin-list-chrome";
+import { AdminTableFrame } from "./admin-table-frame";
 
 const LEVEL_OPTIONS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
@@ -53,7 +54,7 @@ export function AdminUsersScreen() {
   const [createForm, setCreateForm] = useState({
     username: "",
     password: "",
-    roles: ["student"],
+    roles: [],
   });
   const [createError, setCreateError] = useState("");
   const [createBusy, setCreateBusy] = useState(false);
@@ -216,7 +217,7 @@ export function AdminUsersScreen() {
         roles: createForm.roles,
       });
       setCreateOpen(false);
-      setCreateForm({ username: "", password: "", roles: ["student"] });
+      setCreateForm({ username: "", password: "", roles: [] });
       setBanner(
         pick(
           lang,
@@ -527,7 +528,7 @@ export function AdminUsersScreen() {
             </p>
           </div>
         ) : (
-          <div className="admin-table-scroll">
+          <AdminTableFrame>
             <table className="admin-table admin-table-bordered admin-table-interactive">
               <thead>
                 <tr>
@@ -659,7 +660,7 @@ export function AdminUsersScreen() {
                 })}
               </tbody>
             </table>
-          </div>
+          </AdminTableFrame>
         )}
 
         {data && (
@@ -774,7 +775,6 @@ export function AdminUsersScreen() {
                       onChange={() =>
                         setCreateForm((p) => {
                           const has = p.roles.includes(role.code);
-                          if (has && p.roles.length <= 1) return p;
                           return {
                             ...p,
                             roles: has
@@ -788,6 +788,15 @@ export function AdminUsersScreen() {
                   </label>
                 ))}
               </div>
+              {!createForm.roles.length && (
+                <small className="admin-muted-note">
+                  {pick(
+                    lang,
+                    "Chọn ít nhất một vai trò. Vai trò quyết định menu của tài khoản.",
+                    "Выберите хотя бы одну роль: от неё зависит меню аккаунта.",
+                  )}
+                </small>
+              )}
             </div>
             <div className="admin-modal-actions">
               <button
@@ -801,7 +810,7 @@ export function AdminUsersScreen() {
               <button
                 type="submit"
                 className="admin-btn-primary"
-                disabled={createBusy}
+                disabled={createBusy || !createForm.roles.length}
               >
                 {createBusy
                   ? pick(lang, "Đang tạo…", "Создаём…")

@@ -744,4 +744,64 @@ test("modules, operations, dynamic menu, and user-role assignments work cohesive
   ).json();
   assert.ok(fbExport.csv.startsWith("\uFEFF"));
   assert.match(fbExport.filename, /^russo-feedback-/);
+
+  // Student, teacher, and blogger all receive the /feedback menu item; admin sees /admin/feedback instead
+  f.rows.accounts[0].roles.push({
+    code: "blogger",
+    name: "Blogger",
+    permissions: ["BLOG_VIEW", "CHAT_USE"],
+    active: true,
+  });
+  await f.accounts.manageUser(
+    {
+      action: "create",
+      username: "fb_blogger",
+      password: "password123",
+      roles: ["blogger"],
+    },
+    f.admin,
+  );
+  const bloggerCookie = `russo.account=${await f.accounts.createSession(
+    await f.accounts.login({ username: "fb_blogger", password: "password123" }),
+  )}`;
+  await f.accounts.manageUser(
+    {
+      action: "create",
+      username: "fb_teacher",
+      password: "password123",
+      roles: ["teacher"],
+    },
+    f.admin,
+  );
+  const teacherCookie = `russo.account=${await f.accounts.createSession(
+    await f.accounts.login({ username: "fb_teacher", password: "password123" }),
+  )}`;
+  await f.accounts.manageUser(
+    {
+      action: "create",
+      username: "fb_student",
+      password: "password123",
+      roles: ["student"],
+    },
+    f.admin,
+  );
+  const studentCookie = `russo.account=${await f.accounts.createSession(
+    await f.accounts.login({ username: "fb_student", password: "password123" }),
+  )}`;
+
+  for (const cookie of [bloggerCookie, teacherCookie, studentCookie]) {
+    const res = await (
+      await f.app.fetch(request("/api/menu", { action: "list" }, cookie))
+    ).json();
+    const urls = (res.modules || []).flatMap((m) =>
+      (m.operations || []).map((o) => o.url),
+    );
+    assert.ok(urls.includes("/feedback"), "Expected /feedback in menu");
+  }
+  const adminMenuUrls = (
+    await (await f.call("menu", {})).json()
+  ).modules.flatMap((m) => (m.operations || []).map((o) => o.url));
+  assert.ok(!adminMenuUrls.includes("/feedback"));
+  assert.ok(adminMenuUrls.includes("/admin/feedback"));
+  assert.ok(adminMenuUrls.includes("/messages"));
 });

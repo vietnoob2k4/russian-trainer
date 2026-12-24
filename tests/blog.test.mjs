@@ -259,6 +259,7 @@ test("/api/blog works publicly without login while /api/admin/blog enforces admi
       const generated = await genRes.json();
       assert.equal(generated.post.slug, "ai-phan-biet-kto-chto");
       assert.equal(generated.post.source, "ai");
+      assert.equal(generated.post.status, "draft");
     } finally {
       globalThis.fetch = origFetch;
     }
@@ -470,6 +471,131 @@ test("/api/feedback accepts public feedback and /api/admin/feedback manages it",
       }),
     );
     assert.equal(delRes.status, 200);
+
+    // Unauthenticated GET /api/feedback is rejected; authenticated GET returns only sender's own items + admin reply
+    const unauthGet = await backend.fetch(
+      new Request("http://localhost:4173/api/feedback", { method: "GET" }),
+    );
+    assert.equal(unauthGet.status, 401);
+
+    fake.rows.accounts[0].roles.push({
+      code: "blogger",
+      name: "Blogger",
+      permissions: ["BLOG_VIEW", "BLOG_CREATE", "CHAT_USE"],
+      active: true,
+    });
+    await accounts.manageUser(
+      {
+        action: "create",
+        username: "student_fb",
+        password: "password123",
+        roles: ["student"],
+      },
+      adminUser,
+    );
+    const studentUser = await accounts.login({
+      username: "student_fb",
+      password: "password123",
+    });
+    const studentCookie = `russo.account=${await accounts.createSession(studentUser)}`;
+
+    await accounts.manageUser(
+      {
+        action: "create",
+        username: "blogger_fb",
+        password: "password123",
+        roles: ["blogger"],
+      },
+      adminUser,
+    );
+    const bloggerUser = await accounts.login({
+      username: "blogger_fb",
+      password: "password123",
+    });
+    const bloggerCookie = `russo.account=${await accounts.createSession(bloggerUser)}`;
+
+    const stSubmit = await backend.fetch(
+      new Request("http://localhost:4173/api/feedback", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "http://localhost:4173",
+          cookie: studentCookie,
+        },
+        body: JSON.stringify({
+          kind: "report",
+          category: "exam",
+          title: "Câu 12 bị thiếu đáp án",
+          message: "Bài luyện A2 câu 12 thiếu lựa chọn đúng.",
+          page: "/practice",
+        }),
+      }),
+    );
+    assert.equal(stSubmit.status, 200);
+    const stData = await stSubmit.json();
+    assert.equal(stData.feedback.kind, "report");
+    assert.equal(stData.feedback.senderRole, "Người làm bài");
+
+    const bgSubmit = await backend.fetch(
+      new Request("http://localhost:4173/api/feedback", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "http://localhost:4173",
+          cookie: bloggerCookie,
+        },
+        body: JSON.stringify({
+          kind: "feedback",
+          category: "report",
+          title: "Đề xuất nút xem trước bài blog",
+          message: "Nên thêm nút xem trước bài viết trước khi gửi duyệt.",
+          page: "/admin/posts",
+        }),
+      }),
+    );
+    assert.equal(bgSubmit.status, 200);
+    const bgData = await bgSubmit.json();
+    assert.equal(bgData.feedback.senderRole, "Blogger");
+
+    await backend.fetch(
+      new Request("http://localhost:4173/api/admin/feedback", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "http://localhost:4173",
+          cookie: adminCookie,
+        },
+        body: JSON.stringify({
+          action: "update",
+          id: stData.feedback.id,
+          status: "done",
+          adminReply: "Đã cập nhật lại câu hỏi số 12.",
+        }),
+      }),
+    );
+
+    const stMine = await (
+      await backend.fetch(
+        new Request("http://localhost:4173/api/feedback?state=done", {
+          method: "GET",
+          headers: { cookie: studentCookie },
+        }),
+      )
+    ).json();
+    assert.equal(stMine.total, 1);
+    assert.equal(stMine.rows[0].title, "Câu 12 bị thiếu đáp án");
+    assert.equal(stMine.rows[0].adminReply, "Đã cập nhật lại câu hỏi số 12.");
+
+    const bgMine = await (
+      await backend.fetch(
+        new Request("http://localhost:4173/api/feedback", {
+          method: "GET",
+          headers: { cookie: bloggerCookie },
+        }),
+      )
+    ).json();
+    assert.equal(bgMine.total, 1);
+    assert.equal(bgMine.rows[0].page, "/admin/posts");
   } finally {
     await backend.close();
   }

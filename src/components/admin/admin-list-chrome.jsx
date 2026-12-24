@@ -57,7 +57,7 @@ export function AdminSearchToggleButton({
     <button
       type="button"
       aria-expanded={!!open}
-      className={`admin-btn-search-toggle${open ? " is-open" : ""}`}
+      className={open ? "admin-btn-outline" : "admin-btn-primary"}
       onClick={onToggle}
     >
       <svg
@@ -120,7 +120,7 @@ export function AdminSearchCard({
       >
         <div className="admin-search-grid-3">{children}</div>
         <div className="admin-search-actions-center">
-          <button type="submit" className="admin-btn-search-toggle">
+          <button type="submit" className="admin-btn-primary">
             <svg
               viewBox="0 0 24 24"
               fill="none"

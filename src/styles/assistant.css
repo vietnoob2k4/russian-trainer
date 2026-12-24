@@ -1,0 +1,486 @@
+/* Masha, the matryoshka who answers questions. Her picture is a strip of
+   seven frames: calm, blinking, talking, happy and three of thinking. */
+:root {
+  --assistant-left: 24px;
+}
+/* Beside the menu, where there is one. */
+@media (min-width: 768px) {
+  body:has(.admin-sidebar) {
+    --assistant-left: calc(var(--menu-width, 244px) + 18px);
+  }
+}
+
+.doll {
+  display: block;
+  flex: none;
+  aspect-ratio: 240 / 272;
+  background: var(--chat-doll) 0 0 / 700% 100% no-repeat;
+  /* Heavy at the bottom: she rocks and always comes back up. */
+  transform-origin: 50% 94%;
+}
+.doll-talk {
+  background-position-x: 33.333%;
+}
+.doll-think {
+  background-position-x: 100%;
+}
+
+.assistant-spot {
+  position: fixed;
+  bottom: 14px;
+  left: var(--assistant-left);
+  z-index: 58;
+}
+.assistant-launcher {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 46px 46px 30px 30px;
+  background: none;
+  -webkit-tap-highlight-color: transparent;
+  /* She can be dragged, by a finger too. */
+  touch-action: none;
+  user-select: none;
+}
+.assistant-launcher.is-dragging {
+  cursor: grabbing;
+}
+/* Where she was dropped: a share of the free width and height. */
+.assistant-spot.is-moved {
+  top: calc(var(--spot-y) * 100%);
+  left: calc(var(--spot-x) * 100%);
+  width: max-content;
+  height: max-content;
+  translate: calc(var(--spot-x) * -100%) calc(var(--spot-y) * -100%);
+}
+.assistant-launcher .doll {
+  position: relative;
+  width: 92px;
+  filter: drop-shadow(0 5px 7px rgba(60, 24, 16, 0.22));
+}
+/* Her shadow on the ground. */
+.assistant-launcher::before {
+  content: "";
+  position: absolute;
+  right: 14%;
+  bottom: -1px;
+  left: 14%;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(40, 14, 8, 0.38), transparent);
+}
+.assistant-launcher:focus-visible {
+  outline: 3px solid var(--chat-ring);
+  outline-offset: 3px;
+}
+.assistant-hello {
+  position: absolute;
+  bottom: 74px;
+  left: 78px;
+  width: max-content;
+  max-width: 210px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--chat-banner-line);
+  border-radius: 18px 18px 18px 4px;
+  background: var(--chat-surface);
+  box-shadow: 0 10px 28px rgba(60, 24, 16, 0.2);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.is-moved.on-right .assistant-hello {
+  right: 78px;
+  left: auto;
+  border-radius: 18px 18px 4px;
+}
+.is-moved.on-top .assistant-hello {
+  top: 24px;
+  bottom: auto;
+}
+
+/* Her panel shares the looks of the small chat. */
+.assistant-widget > .chat-heading,
+.assistant-widget > .chat-form,
+.assistant-widget > .error {
+  flex: none;
+}
+.assistant-widget .chat-heading {
+  height: 78px;
+}
+.assistant-widget .chat-heading .doll {
+  width: 58px;
+}
+.assistant-widget .chat-log {
+  position: relative;
+}
+.assistant-widget .chat-message {
+  max-width: 90%;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.assistant-widget .error {
+  margin: 8px 12px;
+}
+/* Answering questions or translating. */
+.assistant-modes {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--chat-surface);
+}
+.assistant-modes button {
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.assistant-modes button[aria-pressed="true"] {
+  background: var(--chat-own);
+  color: var(--chat-own-ink);
+}
+.assistant-direction {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.assistant-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+.assistant-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--chat-wall);
+  color: var(--red-dark);
+  font-size: 13px;
+  font-weight: 600;
+}
+.assistant-tools button:hover {
+  background: var(--soft);
+}
+.assistant-tools svg {
+  width: 17px;
+  height: 17px;
+}
+.assistant-links {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 5px;
+  padding: 0;
+  list-style: none;
+}
+.assistant-links a {
+  display: block;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--chat-ring);
+  border-radius: 10px;
+  background: var(--chat-wall);
+  color: var(--red-dark);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.assistant-links a:hover {
+  text-decoration: underline;
+}
+.assistant-links small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.assistant-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.assistant-suggestions button {
+  padding: 7px 13px;
+  border: 1.5px solid var(--chat-ring);
+  border-radius: 999px;
+  background: var(--chat-surface);
+  color: var(--red-dark);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+}
+.assistant-suggestions button:hover {
+  background: var(--soft);
+}
+.assistant-note {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.35;
+  text-align: center;
+}
+.assistant-typing {
+  display: flex;
+  gap: 5px;
+  align-self: flex-start;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 18px 5px;
+  background: var(--chat-surface);
+}
+.assistant-typing i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--chat-ring);
+}
+
+/* What she would cover can be scrolled clear of her. */
+body:has(.assistant-launcher) .admin-main-content:not(:has(> .chat)) {
+  padding-bottom: 124px;
+}
+body:has(.assistant-launcher) .chat .chat-people ul {
+  padding-bottom: 124px;
+}
+
+@media (min-width: 701px) {
+  .assistant-widget {
+    right: auto;
+    bottom: 130px;
+    left: var(--assistant-left);
+    width: 390px;
+    height: min(600px, calc(100dvh - 150px));
+  }
+  /* Beside her, wherever she stands (she is 92 by 104). */
+  .assistant-widget.is-moved {
+    bottom: clamp(
+      12px,
+      (1 - var(--spot-y)) * (100% - 104px),
+      100% - min(600px, 100dvh - 150px) - 12px
+    );
+    left: min(var(--spot-x) * (100% - 92px) + 104px, 100% - 402px);
+  }
+  .assistant-widget.is-moved.on-right {
+    left: max(12px, var(--spot-x) * (100% - 92px) - 402px);
+  }
+}
+/* Beside or above the open Cyrillic keyboard, which types into her too. */
+@media (min-width: 1080px) {
+  body:has(.cyrillic-keyboard) .assistant-widget {
+    right: auto;
+    bottom: 130px;
+    left: min(var(--assistant-left), calc(100vw - 1048px));
+    height: min(600px, calc(100dvh - 150px));
+  }
+}
+@media (max-width: 1079px) {
+  body:has(.cyrillic-keyboard) .assistant-spot {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  :root {
+    --assistant-left: 10px;
+  }
+  body:has(.admin-review-actions-bar) .assistant-spot {
+    bottom: 84px;
+  }
+}
+@media (max-width: 700px) {
+  .assistant-spot {
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .assistant-launcher .doll {
+    width: 72px;
+  }
+  .assistant-hello {
+    bottom: 58px;
+    left: 62px;
+    max-width: 190px;
+  }
+  .is-moved.on-right .assistant-hello {
+    right: 62px;
+  }
+  /* An open panel, a conversation or the blog calendar needs this corner. */
+  body:has(.chat-widget, .chat-open, .blog-cal-comment) .assistant-spot {
+    display: none;
+  }
+}
+
+/* She is alive: rocks, blinks and hops now and then, scratches her head while
+   thinking and moves her mouth while answering. */
+@media (prefers-reduced-motion: no-preference) {
+  .doll-idle {
+    animation:
+      doll-blink 4.7s step-end infinite,
+      doll-rock 13s ease-in-out infinite;
+  }
+  .doll-think {
+    animation:
+      doll-dots 0.9s step-end infinite,
+      doll-ponder 1.8s ease-in-out infinite;
+  }
+  .doll-talk {
+    animation:
+      doll-mouth 0.34s step-end infinite,
+      doll-nod 0.68s ease-in-out infinite;
+  }
+  .assistant-launcher:hover .doll-idle,
+  .assistant-launcher:focus-visible .doll-idle {
+    background-position-x: 50%;
+    animation: doll-hop 0.75s ease-in-out infinite;
+  }
+  .assistant-launcher:active .doll {
+    animation: none;
+    transform: scale(1.06, 0.9);
+  }
+  .assistant-launcher.is-dragging .doll {
+    animation: none;
+    transform: rotate(-6deg) scale(1.06);
+  }
+  .assistant-hello {
+    animation: chat-open 0.25s ease-out;
+  }
+  .assistant-widget .chat-message,
+  .assistant-suggestions {
+    animation: chat-open 0.22s ease-out;
+  }
+  .assistant-typing i {
+    animation: assistant-dot 0.9s ease-in-out infinite;
+  }
+  .assistant-typing i:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .assistant-typing i:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+@keyframes doll-blink {
+  0%,
+  59%,
+  97% {
+    background-position-x: 0;
+  }
+  56%,
+  94% {
+    background-position-x: 16.667%;
+  }
+}
+@keyframes doll-dots {
+  0% {
+    background-position-x: 66.667%;
+  }
+  33% {
+    background-position-x: 83.333%;
+  }
+  66% {
+    background-position-x: 100%;
+  }
+}
+@keyframes doll-mouth {
+  0% {
+    background-position-x: 33.333%;
+  }
+  50% {
+    background-position-x: 0;
+  }
+}
+/* Two pushes that die away, then a hop. */
+@keyframes doll-rock {
+  0%,
+  30%,
+  62%,
+  84%,
+  100% {
+    transform: none;
+  }
+  5% {
+    transform: rotate(-9deg);
+  }
+  11% {
+    transform: rotate(7deg);
+  }
+  17% {
+    transform: rotate(-4.5deg);
+  }
+  23% {
+    transform: rotate(2.5deg);
+  }
+  40% {
+    transform: rotate(5deg);
+  }
+  48% {
+    transform: rotate(-4deg);
+  }
+  55% {
+    transform: rotate(2deg);
+  }
+  74% {
+    transform: scale(1.05, 0.94);
+  }
+  77% {
+    transform: translateY(-11px) scale(0.97, 1.04);
+  }
+  80% {
+    transform: scale(1.05, 0.95);
+  }
+}
+@keyframes doll-ponder {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes doll-nod {
+  0%,
+  100% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(1.5deg) scale(0.99, 1.02);
+  }
+}
+@keyframes doll-hop {
+  0%,
+  100% {
+    transform: scale(1.04, 0.95);
+  }
+  40% {
+    transform: translateY(-9px) rotate(-4deg);
+  }
+  70% {
+    transform: translateY(-4px) rotate(4deg);
+  }
+}
+@keyframes assistant-dot {
+  0%,
+  60%,
+  100% {
+    transform: none;
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-5px);
+    opacity: 1;
+  }
+}

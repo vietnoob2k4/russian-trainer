@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  // The badge sat on top of the assistant; build and runtime errors still show.
+  devIndicators: false,
   serverExternalPackages: ["mongodb"],
   async headers() {
     return [

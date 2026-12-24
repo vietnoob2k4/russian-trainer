@@ -18,6 +18,7 @@ import {
   AdminSearchCard,
   AdminSearchToggleButton,
 } from "./admin-list-chrome";
+import { AdminTableFrame } from "./admin-table-frame";
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
@@ -763,7 +764,7 @@ export function AdminExercisesScreen() {
             </p>
           </div>
         ) : section === "exams" ? (
-          <div className="admin-table-scroll">
+          <AdminTableFrame>
             <table className="admin-table admin-table-bordered">
               <thead>
                 <tr>
@@ -883,9 +884,9 @@ export function AdminExercisesScreen() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminTableFrame>
         ) : (
-          <div className="admin-table-scroll">
+          <AdminTableFrame>
             <table className="admin-table admin-table-bordered">
               <thead>
                 <tr>
@@ -985,7 +986,7 @@ export function AdminExercisesScreen() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminTableFrame>
         )}
 
         {data && (

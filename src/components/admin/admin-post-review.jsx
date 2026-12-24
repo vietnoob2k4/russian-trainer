@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTrainer } from "@/providers/trainer-provider";
 import { formatDate } from "@/lib/client/constants";
 import { pick } from "@/lib/shared/i18n";
 import { PostStatusBadge } from "./admin-status-badge";
 
 export function AdminPostReviewScreen({ slug }) {
+  const router = useRouter();
   const { api, can, lang } = useTrainer();
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [post, setPost] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -67,6 +70,20 @@ export function AdminPostReviewScreen({ slug }) {
     }
   }
 
+  async function handleDelete() {
+    setSubmitting(true);
+    setActionError("");
+    try {
+      await api("/api/admin/blog", { action: "delete", id: post.slug });
+      window.dispatchEvent(new CustomEvent("russo-admin-pending-refresh"));
+      router.push("/admin/posts");
+    } catch (err) {
+      setConfirmDelete(false);
+      setActionError(err.message);
+      setSubmitting(false);
+    }
+  }
+
   async function handleReasonSubmit(e) {
     e.preventDefault();
     if (!post || !reasonModal) return;
@@ -96,7 +113,13 @@ export function AdminPostReviewScreen({ slug }) {
       setReason("");
       setActionMessage(
         reasonModal === "reject"
-          ? pick(lang, "✓ Đã từ chối bài viết.", "✓ Статья отклонена.")
+          ? post.status === "published"
+            ? pick(
+                lang,
+                "✓ Đã từ chối bản sửa. Bài đang xuất bản được giữ nguyên.",
+                "✓ Правки отклонены. Опубликованная статья не изменилась.",
+              )
+            : pick(lang, "✓ Đã từ chối bài viết.", "✓ Статья отклонена.")
           : pick(
               lang,
               "✓ Đã ẩn bài viết khỏi trang công khai.",
@@ -131,7 +154,7 @@ export function AdminPostReviewScreen({ slug }) {
     return (
       <div className="admin-page-stack">
         <Link href="/admin/posts" className="admin-link-action">
-          ← {pick(lang, "Quay lại danh sách duyệt", "Назад к списку")}
+          ← {pick(lang, "Quay lại danh sách", "Назад к списку")}
         </Link>
         <div className="admin-alert is-error" role="alert">
           <span>{loadError}</span>
@@ -165,14 +188,19 @@ export function AdminPostReviewScreen({ slug }) {
   const canModerate = can("BLOG_MODERATE");
   const canApprove =
     canModerate && (post.status === "pending" || !!post.pendingRevision);
-  const canReject = canModerate && post.status === "pending";
+  const canReject =
+    canModerate &&
+    (post.status === "pending" || (post.status === "published" && !!rev));
+  // A moderator settles the author's waiting edit before changing the article.
+  const canEdit = can("BLOG_UPDATE") && (!canModerate || !rev);
+  const canDelete = can("BLOG_DELETE");
   const canHide = canModerate && post.status === "published";
 
   return (
     <div className="admin-page-stack admin-review-page">
       <div className="admin-review-topbar">
         <Link href="/admin/posts" className="admin-link-action">
-          ← {pick(lang, "Duyệt bài viết", "К списку статей")}
+          ← {pick(lang, "Danh sách bài viết", "К списку статей")}
         </Link>
         <div className="admin-review-badges">
           <PostStatusBadge status={post.status} lang={lang} />
@@ -344,7 +372,7 @@ export function AdminPostReviewScreen({ slug }) {
             )}
           </section>
 
-          {canModerate && (canApprove || canReject || canHide) && (
+          {(canApprove || canReject || canHide || canEdit || canDelete) && (
             <div className="admin-review-actions-bar">
               {canApprove && (
                 <button
@@ -390,10 +418,68 @@ export function AdminPostReviewScreen({ slug }) {
                   {pick(lang, "Ẩn bài viết", "Скрыть статью")}
                 </button>
               )}
+              {canEdit && (
+                <Link
+                  href={`/admin/posts/${encodeURIComponent(post.slug)}/edit`}
+                  className="admin-btn-outline"
+                >
+                  {pick(lang, "Sửa bài viết", "Редактировать")}
+                </Link>
+              )}
+              {canDelete && (
+                <button
+                  type="button"
+                  className="admin-btn-text-danger"
+                  disabled={submitting}
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  {pick(lang, "Xóa bài viết", "Удалить статью")}
+                </button>
+              )}
             </div>
           )}
         </aside>
       </div>
+
+      {confirmDelete && (
+        <div className="admin-modal-backdrop" role="presentation">
+          <div
+            className="admin-modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-modal-title"
+          >
+            <h3 id="delete-modal-title">
+              {pick(lang, "Xóa bài viết?", "Удалить статью?")}
+            </h3>
+            <p>
+              {pick(
+                lang,
+                `"${post.titleVi}" sẽ bị xóa vĩnh viễn.`,
+                `«${post.titleRu || post.titleVi}» будет удалена навсегда.`,
+              )}
+            </p>
+            <div className="admin-modal-actions">
+              <button
+                type="button"
+                className="admin-btn-outline"
+                disabled={submitting}
+                onClick={() => setConfirmDelete(false)}
+              >
+                {pick(lang, "Hủy", "Отмена")}
+              </button>
+              <button
+                type="button"
+                className="admin-btn-primary"
+                disabled={submitting}
+                onClick={handleDelete}
+              >
+                {pick(lang, "Xóa", "Удалить")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {reasonModal && (
         <div className="admin-modal-backdrop" role="presentation">

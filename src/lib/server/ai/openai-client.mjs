@@ -37,7 +37,17 @@ export const gradeSchema = object({
     }),
   },
 });
-export async function ai(env, instructions, input, schema) {
+/** `reason` lets a caller word the failure for its own page. */
+const refusal = (reason, message) =>
+  Object.assign(new Error(message), { reason });
+
+export async function ai(
+  env,
+  instructions,
+  input,
+  schema,
+  { timeoutMs = 90000 } = {},
+) {
   const res = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: {
@@ -59,7 +69,7 @@ export async function ai(env, instructions, input, schema) {
       },
       max_output_tokens: 6500,
     }),
-    signal: AbortSignal.timeout(90000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
     const failure = await res.json().catch(() => ({}));
@@ -71,13 +81,18 @@ export async function ai(env, instructions, input, schema) {
         failure.error?.code,
       )
     )
-      throw new Error(
+      throw refusal(
+        "quota",
         "Tài khoản OpenAI API đã hết credit hoặc đạt hạn mức chi tiêu. Kiểm tra mục Billing của OpenAI Platform; trong lúc đó bạn có thể chọn Bộ bài mẫu.",
       );
     if (res.status === 429)
-      throw new Error("AI đang giới hạn tốc độ. Hãy chờ một lúc rồi thử lại.");
+      throw refusal(
+        "busy",
+        "AI đang giới hạn tốc độ. Hãy chờ một lúc rồi thử lại.",
+      );
     if (res.status === 401)
-      throw new Error(
+      throw refusal(
+        "key",
         "Khóa kết nối AI không hợp lệ hoặc đã hết hạn. Bạn vẫn có thể làm bài mẫu.",
       );
     throw new Error(

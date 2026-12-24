@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { io } from "socket.io-client";
 import { useTrainer } from "@/providers/trainer-provider";
 
 const ChatContext = createContext(null);
@@ -27,6 +28,10 @@ export function ChatProvider({ children }) {
   // Grows with every (re)connection, when messages may have been missed.
   const [connections, setConnections] = useState(0);
   const [attachment, setAttachment] = useState(null);
+  // The open conversation, shared by the chat page and the floating chat.
+  const [selected, setSelected] = useState(null);
+  // The open floating panel: "chat", "assistant" or null. One at a time.
+  const [panel, setPanel] = useState(null);
   const listeners = useRef(new Set());
   const active = useRef(null);
 
@@ -92,55 +97,61 @@ export function ChatProvider({ children }) {
 
   useEffect(() => {
     if (!enabled || !userId) return;
-    let source;
     let retry;
-    function disconnect() {
+    const socket = io({
+      autoConnect: false,
+      forceNew: true,
+      transports: ["websocket", "polling"],
+      tryAllTransports: true,
+      reconnectionDelayMax: RETRY_MS,
+    });
+    // Lost connections come back by themselves, but not ones that the server
+    // refused or ended. Asking for the list also finds out whether the session
+    // is over, and keeps it usable while there is no live connection.
+    const recover = () => {
+      void refresh();
       clearTimeout(retry);
-      source?.close();
-      source = null;
-    }
-    function connect() {
-      disconnect();
-      source = new EventSource("/api/chat/events");
-      source.onmessage = ({ data }) => {
-        const event = JSON.parse(data);
-        outdated.current = true;
-        if (event.type === "ready") {
-          setConnections((n) => n + 1);
-          void refresh();
-        } else if (event.type === "message") {
-          applyMessage(event.with, event.message);
-          if (!known.current.has(event.with)) void refresh();
-        } else if (event.type === "read") {
-          patchConversation(event.with, (c) => c && { ...c, unread: 0 });
-        } else if (event.type === "presence") {
-          setPeople((old) =>
-            old?.map((person) =>
-              person.id === event.id
-                ? { ...person, online: event.online }
-                : person,
-            ),
-          );
-        }
-      };
-      source.onerror = () => {
-        // The browser reconnects by itself unless the server refused; asking
-        // for the list then also finds out whether the session has ended.
-        if (source?.readyState !== EventSource.CLOSED) return;
-        void refresh();
-        clearTimeout(retry);
-        retry = setTimeout(connect, RETRY_MS);
-      };
-    }
-    // Browsers allow only six HTTP/1.1 connections per site, so hidden tabs
-    // give theirs up and catch up when they are shown again.
-    const follow = () => (document.hidden ? disconnect() : connect());
+      if (!socket.active) retry = setTimeout(() => socket.connect(), RETRY_MS);
+    };
+    socket.on("connect", () => {
+      setConnections((n) => n + 1);
+      void refresh();
+    });
+    socket.on("connect_error", recover);
+    socket.on("disconnect", (reason) => {
+      if (reason === "io server disconnect") recover();
+    });
+    socket.onAny(() => {
+      outdated.current = true;
+    });
+    socket.on("message", ({ with: id, message }) => {
+      applyMessage(id, message);
+      if (!known.current.has(id)) void refresh();
+    });
+    socket.on("read", ({ with: id }) =>
+      patchConversation(id, (c) => c && { ...c, unread: 0 }),
+    );
+    socket.on("presence", ({ id, online }) =>
+      setPeople((old) =>
+        old?.map((person) =>
+          person.id === id ? { ...person, online } : person,
+        ),
+      ),
+    );
+    // Someone with only hidden tabs is not online, and an open conversation
+    // there must not count as read. The tab catches up when it is shown again.
+    const disconnect = () => {
+      clearTimeout(retry);
+      socket.disconnect();
+    };
+    const follow = () => (document.hidden ? disconnect() : socket.connect());
     follow();
     document.addEventListener("visibilitychange", follow);
     return () => {
       document.removeEventListener("visibilitychange", follow);
       disconnect();
       setPeople(null);
+      setSelected(null);
       setAttachment(null);
     };
   }, [enabled, userId, applyMessage, patchConversation, refresh]);
@@ -165,6 +176,11 @@ export function ChatProvider({ children }) {
           (sum, person) => sum + (person.conversation?.unread || 0),
           0,
         ),
+        selected,
+        setSelected,
+        panel,
+        setPanel,
+        person: people?.find((person) => person.id === selected),
         attachment,
         setAttachment,
         askAbout(question) {

@@ -18,7 +18,8 @@
 
 /* The calendar is also used on the dashboard, outside .blog-shell where the
    blog palette is defined; without these the selected day is white on white. */
-.shell .blog-mini-cal {
+.shell .blog-mini-cal,
+.admin-layout-root .blog-mini-cal {
   --blog-surface: white;
   --blog-surface-soft: var(--bg);
   --blog-ink: var(--ink);

@@ -10,11 +10,14 @@ import {
   AdminSearchCard,
   AdminSearchToggleButton,
 } from "./admin-list-chrome";
+import { AdminTableFrame } from "./admin-table-frame";
 
 const CATEGORY_LABELS = {
   lesson: ["Nội dung bài học", "Урок и материал"],
+  exam: ["Đề thi & Bài tập", "Тесты и задания"],
   feature: ["Tính năng hệ thống", "Функционал"],
   bug: ["Báo lỗi kỹ thuật", "Ошибка"],
+  report: ["Phản ánh / Khiếu nại", "Обращение / жалоба"],
   other: ["Góp ý khác", "Другое"],
 };
 
@@ -41,6 +44,7 @@ export function AdminFeedbackScreen() {
 
   const [openMenuId, setOpenMenuId] = useState(null);
   const [detailTarget, setDetailTarget] = useState(null);
+  const [replyNote, setReplyNote] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [busyAction, setBusyAction] = useState(false);
 
@@ -97,16 +101,19 @@ export function AdminFeedbackScreen() {
     loadFeedback();
   }, [loadFeedback]);
 
-  async function toggleStatus(row) {
+  async function toggleStatus(row, adminReplyText) {
     setBusyAction(true);
     setError("");
     setBanner("");
     const nextStatus = row.status === "done" ? "new" : "done";
     try {
-      await api("/api/admin/feedback", {
+      const updated = await api("/api/admin/feedback", {
         action: "update",
         id: row.id,
         status: nextStatus,
+        ...(typeof adminReplyText === "string" && adminReplyText.trim()
+          ? { adminReply: adminReplyText.trim() }
+          : {}),
       });
       setBanner(
         nextStatus === "done"
@@ -118,7 +125,15 @@ export function AdminFeedbackScreen() {
           : pick(lang, "Đã mở lại trạng thái mới.", "Возвращено в новые."),
       );
       if (detailTarget?.id === row.id) {
-        setDetailTarget((old) => (old ? { ...old, status: nextStatus } : old));
+        setDetailTarget(
+          updated?.feedback || {
+            ...row,
+            status: nextStatus,
+            ...(adminReplyText?.trim()
+              ? { adminReply: adminReplyText.trim() }
+              : {}),
+          },
+        );
       }
       await loadFeedback();
     } catch (err) {
@@ -387,7 +402,7 @@ export function AdminFeedbackScreen() {
             </p>
           </div>
         ) : (
-          <div className="admin-table-scroll">
+          <AdminTableFrame>
             <table className="admin-table admin-table-bordered">
               <thead>
                 <tr>
@@ -473,6 +488,7 @@ export function AdminFeedbackScreen() {
                                 onClick={() => {
                                   setOpenMenuId(null);
                                   setDetailTarget(row);
+                                  setReplyNote(row.adminReply || "");
                                 }}
                               >
                                 {pick(lang, "Xem chi tiết", "Подробнее")}
@@ -521,7 +537,7 @@ export function AdminFeedbackScreen() {
                 })}
               </tbody>
             </table>
-          </div>
+          </AdminTableFrame>
         )}
 
         {data && (
@@ -596,6 +612,9 @@ export function AdminFeedbackScreen() {
                   {detailTarget.username
                     ? `@${detailTarget.username}`
                     : pick(lang, "Khách vãng lai", "Гость")}
+                  {detailTarget.senderRole
+                    ? ` · ${detailTarget.senderRole}`
+                    : ""}
                 </strong>
                 <span className="admin-detail-sub">
                   <b>
@@ -628,24 +647,68 @@ export function AdminFeedbackScreen() {
                 <span>{pick(lang, "Mã góp ý", "ID")}</span>
                 <strong>{detailTarget.id}</strong>
               </div>
+              {detailTarget.title && (
+                <div className="admin-detail-cell is-full">
+                  <span>{pick(lang, "Tiêu đề", "Заголовок")}</span>
+                  <strong>{detailTarget.title}</strong>
+                </div>
+              )}
               <div className="admin-detail-cell is-full">
                 <span>{pick(lang, "Nội dung góp ý", "Текст сообщения")}</span>
                 <strong>{detailTarget.message}</strong>
               </div>
+              {detailTarget.adminReply && (
+                <div className="admin-detail-cell is-full">
+                  <span>
+                    {pick(
+                      lang,
+                      "Phản hồi đã gửi lại người dùng",
+                      "Отправленный ответ",
+                    )}
+                  </span>
+                  <strong>{detailTarget.adminReply}</strong>
+                </div>
+              )}
             </dl>
 
             {canManage && (
-              <div className="admin-modal-actions">
-                <button
-                  type="button"
-                  className="admin-btn-primary"
-                  disabled={busyAction}
-                  onClick={() => toggleStatus(detailTarget)}
-                >
-                  {detailTarget.status === "done"
-                    ? pick(lang, "Mở lại trạng thái mới", "Вернуть в новые")
-                    : pick(lang, "Đánh dấu đã xử lý", "Отметить выполненным")}
-                </button>
+              <div className="fb-admin-modal-reply">
+                <label className="admin-field">
+                  <span>
+                    {pick(
+                      lang,
+                      "Ghi chú phản hồi cho người gửi (tùy chọn)",
+                      "Ответ пользователю (необязательно)",
+                    )}
+                  </span>
+                  <textarea
+                    rows={3}
+                    maxLength={500}
+                    value={replyNote}
+                    onChange={(e) => setReplyNote(e.target.value)}
+                    placeholder={pick(
+                      lang,
+                      "Nhập lời phản hồi để học viên / giảng viên / blogger theo dõi…",
+                      "Напишите ответ автору обращения…",
+                    )}
+                  />
+                </label>
+                <div className="admin-modal-actions">
+                  <button
+                    type="button"
+                    className="admin-btn-primary"
+                    disabled={busyAction}
+                    onClick={() => toggleStatus(detailTarget, replyNote)}
+                  >
+                    {detailTarget.status === "done"
+                      ? pick(lang, "Mở lại trạng thái mới", "Вернуть в новые")
+                      : pick(
+                          lang,
+                          "Lưu & đánh dấu đã xử lý",
+                          "Сохранить и закрыть",
+                        )}
+                  </button>
+                </div>
               </div>
             )}
           </div>

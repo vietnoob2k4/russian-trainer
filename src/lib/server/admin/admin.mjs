@@ -1,6 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { exerciseTypes, isChoice } from "../../shared/exercise-types.js";
-import { adminSections, hasPermissions } from "../../shared/permissions.js";
+import {
+  adminSections,
+  hasPermissions,
+  usesBlogOverview,
+} from "../../shared/permissions.js";
 import { questionContentOf, questionRevisionId } from "../db/question-hash.mjs";
 import { bank as QUESTION_BANK } from "../banks/question-bank.mjs";
 import { skillsBank } from "../banks/skills-bank.mjs";
@@ -261,6 +265,26 @@ export function createAdminStore(db, now = Date.now) {
   }
 
   return {
+    async blogOverview(user) {
+      const { rows, statusCounts } = await blogStore.listAdmin({
+        limit: 6,
+        authorId: hasPermissions(user, ["BLOG_MODERATE"]) ? null : user.id,
+      });
+      return {
+        scope: "blog",
+        postStatusBreakdown: statusCounts,
+        recentPosts: rows.map((p) => ({
+          slug: p.slug,
+          titleVi: p.titleVi,
+          titleRu: p.titleRu,
+          authorName: p.authorName,
+          status: p.status,
+          submittedAt: p.submittedAt,
+          date: p.date,
+        })),
+      };
+    },
+
     async overview(body = {}, users = []) {
       const { range, timezone, fromDate, toDate, keys } = resolveDateRange(
         body,
@@ -411,7 +435,7 @@ export function createAdminStore(db, now = Date.now) {
           totalUsers: users.length,
           activeUsers30d,
           trackedActiveCount,
-          pendingPosts: statusCounts.pending,
+          pendingPosts: statusCounts.pending + statusCounts.revisions,
           publishedPosts: statusCounts.published,
           publishedInRange,
           newUsersInRange,
@@ -459,7 +483,11 @@ export function createAdminStore(db, now = Date.now) {
           ]
             .map(csvCell)
             .join(","),
-          ["Bai viet cho duyet (hien tai)", statusCounts.pending, ""]
+          [
+            "Bai viet cho duyet (hien tai)",
+            statusCounts.pending + statusCounts.revisions,
+            "",
+          ]
             .map(csvCell)
             .join(","),
           [
@@ -1344,14 +1372,27 @@ export function createAdminStore(db, now = Date.now) {
     },
     async blog(body, env = {}, actor = null) {
       const action = body.action || "list";
-      if (action === "seed") return blogStore.upsertSeed();
-      if (action === "generate")
-        return { post: await blogStore.generatePostWithAi(env, body) };
-      if (action === "create")
-        return { post: await blogStore.createPost(body) };
+      // Whoever cannot moderate works on their own articles only.
+      const canModerate = hasPermissions(actor, ["BLOG_MODERATE"]);
+      const writer = { id: actor.id, name: actor.username, canModerate };
+      if (action === "seed") {
+        if (!canModerate)
+          throw fail("Tài khoản của bạn chưa được cấp quyền này.", 403);
+        return blogStore.upsertSeed();
+      }
+      if (action === "create" || action === "generate") {
+        const profile = await profiles.findOne({ userId: actor.id });
+        writer.name = profile?.fullName?.trim() || actor.username;
+        return {
+          post:
+            action === "create"
+              ? await blogStore.createPost(body, writer)
+              : await blogStore.generatePostWithAi(env, body, writer),
+        };
+      }
       if (action === "update")
-        return { post: await blogStore.updatePost(idOf(body), body) };
-      if (action === "delete") return blogStore.deletePost(idOf(body));
+        return { post: await blogStore.updatePost(idOf(body), body, writer) };
+      if (action === "delete") return blogStore.deletePost(idOf(body), writer);
       if (["approve", "reject", "hide"].includes(action)) {
         return {
           post: await blogStore.moderatePost({
@@ -1368,7 +1409,8 @@ export function createAdminStore(db, now = Date.now) {
         const post = await blogStore.getBySlug(idOf(body), {
           includeUnpublished: true,
         });
-        if (!post) throw fail("Không tìm thấy bài viết.", 404);
+        if (!post || (!canModerate && post.authorId !== actor.id))
+          throw fail("Không tìm thấy bài viết.", 404);
         return { post };
       }
       if (action !== "list") throw fail("Thao tác bài viết không hợp lệ.");
@@ -1376,6 +1418,7 @@ export function createAdminStore(db, now = Date.now) {
         search: body.search,
         category: body.category,
         author: body.author,
+        authorId: canModerate ? null : actor.id,
         status: body.status,
         state: body.state,
         dateFrom: body.dateFrom,
@@ -1387,7 +1430,11 @@ export function createAdminStore(db, now = Date.now) {
     async feedback(body) {
       const action = body.action || "list";
       if (action === "update") {
-        return feedbackStore.updateStatus(idOf(body), body.status);
+        return feedbackStore.updateStatus(
+          idOf(body),
+          body.status,
+          body.adminReply,
+        );
       }
       if (action === "delete") {
         return feedbackStore.remove(idOf(body));
@@ -1405,11 +1452,14 @@ export function createAdminStore(db, now = Date.now) {
           [
             "STT",
             "Phan loai",
+            "Tieu de",
             "Noi dung",
             "Nguoi gui",
+            "Vai tro",
             "Lien he",
             "Trang gui",
             "Trang thai",
+            "Phan hoi quan tri",
             "Ngay gui",
           ]
             .map(csvCell)
@@ -1418,11 +1468,14 @@ export function createAdminStore(db, now = Date.now) {
             [
               idx + 1,
               r.category || "",
+              r.title || "",
               r.message || "",
               r.username || "",
+              r.senderRole || "",
               r.contact || "",
               r.page || "",
               r.status === "done" ? "Da xu ly" : "Moi",
+              r.adminReply || "",
               r.createdAt ? new Date(r.createdAt).toISOString() : "",
             ]
               .map(csvCell)
@@ -1618,6 +1671,12 @@ export async function handleAdmin(request, connection, user, env) {
     const users = await accounts.listUsers();
     switch (section) {
       case "overview":
+        // The system report holds account data and is not for blog staff.
+        if (usesBlogOverview(user)) {
+          if (action !== "list")
+            throw fail("Tài khoản của bạn chưa được cấp quyền này.", 403);
+          return json(await connection.admin.blogOverview(user));
+        }
         return json({
           ...(await (connection.admin?.overview(body, users) || {})),
           userCount: users.length,

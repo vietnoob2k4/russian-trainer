@@ -9,18 +9,12 @@ import {
   useState,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { adminSections, hasPermissions } from "@/lib/shared/permissions";
-
-function landingPathFor(u) {
-  if (!u) return "/portal";
-  if (u.isAdmin) return "/admin";
-  const sections = adminSections(u);
-  if (!sections.length) return "/portal";
-  if (hasPermissions(u, ["OVERVIEW_VIEW"])) return "/admin";
-  if (hasPermissions(u, ["BLOG_VIEW"])) return "/admin/posts";
-  if (hasPermissions(u, ["EXAM_VIEW"])) return "/admin/exercises";
-  return "/admin";
-}
+import {
+  canUseStudyRoutes,
+  hasPermissions,
+  isStudyPathname,
+  landingPathFor,
+} from "@/lib/shared/permissions";
 import { defaultSettings } from "@/lib/client/constants";
 import {
   DEFAULT_LANG,
@@ -419,13 +413,16 @@ export function TrainerProvider({ children }) {
     } else if (!needsAuth && pathname === "/login") {
       router.replace(landingPathFor(user));
     } else if (
-      user?.isAdmin &&
+      user &&
       !isPublicBlog &&
-      !pathname.startsWith("/admin") &&
-      pathname !== "/profile" &&
-      pathname !== "/login"
+      pathname !== "/login" &&
+      ((user.isAdmin &&
+        !pathname.startsWith("/admin") &&
+        pathname !== "/profile" &&
+        pathname !== "/messages") ||
+        (!canUseStudyRoutes(user) && isStudyPathname(pathname)))
     ) {
-      router.replace("/admin");
+      router.replace(landingPathFor(user));
     }
   }, [status, needsAuth, isPublicBlog, pathname, router, user]);
 

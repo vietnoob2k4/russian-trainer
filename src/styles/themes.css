@@ -112,10 +112,6 @@
 }
 .blog-rail-season-img {
   width: 84%;
-  aspect-ratio: 1 / 1;
-  object-fit: contain;
-  background: transparent;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.28));
 }
 .blog-rail-season-label {
   font-size: 11px;
@@ -1178,16 +1174,14 @@
 
 [data-theme="christmas"] .panel,
 [data-theme="christmas"] .dash-hero-copy,
-[data-theme="christmas"] .dash-card,
-[data-theme="christmas"] .chat {
+[data-theme="christmas"] .dash-card {
   background: #ffffff;
   border-color: #cce3d8;
 }
 
 [data-theme="christmas"] .panel-header,
 [data-theme="christmas"] .form-bottom,
-[data-theme="christmas"] .user-menu-header,
-[data-theme="christmas"] .chat-people {
+[data-theme="christmas"] .user-menu-header {
   background: #f2faf5;
   border-color: #cce3d8;
 }
@@ -1276,9 +1270,7 @@
 }
 
 [data-theme="christmas"] .user-menu-item:hover:not(:disabled),
-[data-theme="christmas"] .theme-dropdown-option:hover,
-[data-theme="christmas"] .chat-person:hover,
-[data-theme="christmas"] .chat-person[aria-current] {
+[data-theme="christmas"] .theme-dropdown-option:hover {
   background: #e3f4eb;
 }
 
@@ -1476,16 +1468,14 @@
 
 [data-theme="tet"] .panel,
 [data-theme="tet"] .dash-hero-copy,
-[data-theme="tet"] .dash-card,
-[data-theme="tet"] .chat {
+[data-theme="tet"] .dash-card {
   background: #fffdf8;
   border-color: #f3d299;
 }
 
 [data-theme="tet"] .panel-header,
 [data-theme="tet"] .form-bottom,
-[data-theme="tet"] .user-menu-header,
-[data-theme="tet"] .chat-people {
+[data-theme="tet"] .user-menu-header {
   background: #fff5d9;
   border-color: #f3d299;
 }
@@ -1574,8 +1564,6 @@
 }
 
 [data-theme="tet"] .user-menu-item:hover:not(:disabled),
-[data-theme="tet"] .theme-dropdown-option:hover,
-[data-theme="tet"] .chat-person:hover,
-[data-theme="tet"] .chat-person[aria-current] {
+[data-theme="tet"] .theme-dropdown-option:hover {
   background: #ffedd0;
 }

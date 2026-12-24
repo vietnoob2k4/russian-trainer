@@ -11,6 +11,7 @@ import {
   AdminSearchCard,
   AdminSearchToggleButton,
 } from "./admin-list-chrome";
+import { AdminTableFrame } from "./admin-table-frame";
 
 export function AdminRolesScreen() {
   const { api, can, lang } = useTrainer();
@@ -318,7 +319,7 @@ export function AdminRolesScreen() {
             {pick(lang, "Đang tải danh sách vai trò…", "Загрузка ролей…")}
           </div>
         ) : (
-          <div className="admin-table-scroll">
+          <AdminTableFrame>
             <table className="admin-table admin-table-bordered">
               <thead>
                 <tr>
@@ -481,7 +482,7 @@ export function AdminRolesScreen() {
                 })}
               </tbody>
             </table>
-          </div>
+          </AdminTableFrame>
         )}
       </section>
 

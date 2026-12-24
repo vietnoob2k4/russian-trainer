@@ -8,6 +8,7 @@ import { ThemeSwitch } from "@/components/layout/theme-switch";
 import { useRussoTheme } from "@/lib/client/theme";
 import { LanguageSwitch } from "@/components/layout/language-switch";
 import { pick } from "@/lib/shared/i18n";
+import { isAdminWorkspaceUser, landingPathFor } from "@/lib/shared/permissions";
 
 export function BlogHeader({
   showBackToBlog = false,
@@ -43,11 +44,14 @@ export function BlogHeader({
     return () => window.removeEventListener("scroll", onScroll);
   }, [showBackToBlog]);
 
-  const portalHref = user ? (user.isAdmin ? "/admin" : "/portal") : "/login";
+  const hasWorkspace = isAdminWorkspaceUser(user);
+  const portalHref = user ? landingPathFor(user) : "/login";
   const portalLabel = user
     ? user.isAdmin
       ? pick(lang, "Khu quản trị", "Админ-панель")
-      : pick(lang, "Cổng người học", "Портал")
+      : hasWorkspace
+        ? pick(lang, "Khu quản lý", "Кабинет управления")
+        : pick(lang, "Cổng người học", "Портал")
     : pick(lang, "Cổng người học", "Вход для учеников");
 
   return (

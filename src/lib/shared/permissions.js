@@ -147,6 +147,8 @@ export const allPermissions = modules.flatMap((module) =>
 
 export const ADMIN_ROLE = "admin";
 export const ADMIN_PERMISSIONS = [
+  "CHAT_USE",
+  "CHAT_ANYONE",
   "OVERVIEW_VIEW",
   "USER_VIEW",
   "USER_CREATE",
@@ -167,7 +169,7 @@ export const ADMIN_PERMISSIONS = [
   "ATTEMPT_VIEW",
   "SETTINGS_VIEW",
 ];
-/** `admin` holds explicit operational permissions; no study or exam taking. */
+/** `admin` holds explicit operational and communication permissions; no study or exam taking. */
 export const builtInRoles = {
   admin: {
     name: ["Quản trị viên", "Администратор"],
@@ -200,6 +202,59 @@ export const adminSections = (user) =>
   modules.filter(
     ({ section, view }) => section && hasPermissions(user, [view]),
   );
+
+const STUDY_PATHS = [
+  "/portal",
+  "/practice",
+  "/library",
+  "/history",
+  "/guide",
+  "/exam",
+  "/result",
+];
+
+/**
+ * Whether the overview of `user` covers only the blog: they work on articles
+ * but may not see accounts, which the system-wide overview reports on.
+ */
+export const usesBlogOverview = (user) =>
+  !user?.isAdmin &&
+  hasPermissions(user, ["OVERVIEW_VIEW", "BLOG_VIEW"]) &&
+  !hasPermissions(user, ["USER_VIEW"]);
+
+/** Whether `user` belongs to any admin/management workspace (not a plain learner). */
+export const isAdminWorkspaceUser = (user) =>
+  !!user?.isAdmin || adminSections(user).length > 0;
+
+/**
+ * Whether `user` may open learner study/practice routes. Pure learners and
+ * teachers with exam-authoring rights can study; admins and non-study staff
+ * (e.g. bloggers, moderators, feedback managers) stay in the management shell.
+ */
+export const canUseStudyRoutes = (user) =>
+  !user?.isAdmin &&
+  (!user ||
+    adminSections(user).length === 0 ||
+    hasPermissions(user, ["EXAM_GENERATE"]) ||
+    hasPermissions(user, ["EXAM_SEED"]));
+
+export const isStudyPathname = (pathname = "") =>
+  STUDY_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
+/** Default authenticated home route for each account role. */
+export function landingPathFor(user) {
+  if (!user) return "/portal";
+  if (user.isAdmin) return "/admin";
+  const sections = adminSections(user);
+  if (!sections.length) return "/portal";
+  if (hasPermissions(user, ["OVERVIEW_VIEW"])) return "/admin";
+  if (hasPermissions(user, ["BLOG_VIEW"])) return "/admin/posts";
+  if (hasPermissions(user, ["EXAM_VIEW"])) return "/admin/exercises";
+  if (hasPermissions(user, ["USER_VIEW"])) return "/admin/users";
+  if (hasPermissions(user, ["ROLE_VIEW"])) return "/admin/roles";
+  if (hasPermissions(user, ["FEEDBACK_VIEW"])) return "/admin/feedback";
+  return "/admin";
+}
 
 /**
  * Whether `from` may write to `to`. One of the two has to hold CHAT_ANYONE, so

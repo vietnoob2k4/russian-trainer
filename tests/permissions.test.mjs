@@ -9,8 +9,13 @@ import {
   ADMIN_PERMISSIONS,
   adminSections,
   allPermissions,
+  canUseStudyRoutes,
+  isAdminWorkspaceUser,
+  isStudyPathname,
+  landingPathFor,
   modules,
   normalizePermissions,
+  usesBlogOverview,
 } from "../src/lib/shared/permissions.js";
 import { fakeDatabase } from "./helpers/fake-database.mjs";
 
@@ -168,8 +173,8 @@ test("each admin action needs its own permission", async (t) => {
   );
   assert.ok(viewerCodes.includes("USER_LIST"));
   assert.ok(!viewerCodes.includes("MODULE_MANAGE"));
-  // Built-in admin holds all management permissions (exams, questions, roles, modules, operations, feedback, attempts, settings, menu)
-  // while remaining blocked from study & chat endpoints.
+  // Built-in admin holds all management and chat permissions (exams, questions, roles, modules, operations, feedback, attempts, settings, menu)
+  // while remaining blocked from study endpoints.
   for (const section of [
     "exams",
     "questions",
@@ -419,4 +424,172 @@ test("accounts saved before roles existed keep their rights", async (t) => {
     learner: ["CHAT_USE"],
     author: ["EXAM_GENERATE", "EXAM_SEED", "CHAT_USE", "CHAT_ANYONE"],
   });
+});
+
+test("role routing keeps bloggers and non-study staff out of learner routes", () => {
+  const admin = { isAdmin: true, permissions: ADMIN_PERMISSIONS };
+  const bloggerWithOverview = {
+    isAdmin: false,
+    permissions: ["CHAT_USE", "OVERVIEW_VIEW", "BLOG_VIEW", "BLOG_CREATE"],
+  };
+  const bloggerPostsOnly = {
+    isAdmin: false,
+    permissions: ["CHAT_USE", "BLOG_VIEW", "BLOG_CREATE"],
+  };
+  const lecturer = {
+    isAdmin: false,
+    permissions: ["EXAM_GENERATE", "EXAM_SEED", "EXAM_VIEW", "CHAT_USE"],
+  };
+  const student = {
+    isAdmin: false,
+    permissions: ["CHAT_USE"],
+  };
+
+  assert.equal(isAdminWorkspaceUser(admin), true);
+  assert.equal(canUseStudyRoutes(admin), false);
+  assert.equal(landingPathFor(admin), "/admin");
+
+  assert.equal(isAdminWorkspaceUser(bloggerWithOverview), true);
+  assert.equal(canUseStudyRoutes(bloggerWithOverview), false);
+  assert.equal(landingPathFor(bloggerWithOverview), "/admin");
+
+  assert.equal(isAdminWorkspaceUser(bloggerPostsOnly), true);
+  assert.equal(canUseStudyRoutes(bloggerPostsOnly), false);
+  assert.equal(landingPathFor(bloggerPostsOnly), "/admin/posts");
+
+  assert.equal(isAdminWorkspaceUser(lecturer), true);
+  assert.equal(canUseStudyRoutes(lecturer), true);
+  assert.equal(landingPathFor(lecturer), "/admin/exercises");
+
+  assert.equal(isAdminWorkspaceUser(student), false);
+  assert.equal(canUseStudyRoutes(student), true);
+  assert.equal(landingPathFor(student), "/portal");
+
+  assert.equal(isStudyPathname("/portal"), true);
+  assert.equal(isStudyPathname("/history/attempt-1"), true);
+  assert.equal(isStudyPathname("/admin/posts"), false);
+  assert.equal(isStudyPathname("/messages"), false);
+});
+
+test("blog staff get a blog-only overview without account data", async (t) => {
+  const f = await fixture(t);
+  const blogger = await f.member("blogger", ["OVERVIEW_VIEW", "BLOG_VIEW"]);
+  const res = await f.call("overview", {}, blogger.cookie);
+  assert.equal(res.status, 200);
+  const { body } = res;
+  assert.equal(body.scope, "blog");
+  assert.ok(Array.isArray(body.recentPosts));
+  assert.equal(typeof body.postStatusBreakdown.total, "number");
+  for (const key of ["kpis", "recentUsers", "growthSeries", "userCount"])
+    assert.ok(!(key in body), key);
+  assert.equal(
+    (await f.call("overview", { action: "export" }, blogger.cookie)).status,
+    403,
+  );
+  assert.ok((await f.call("overview")).body.kpis);
+
+  const permissions = ["OVERVIEW_VIEW", "BLOG_VIEW"];
+  assert.equal(usesBlogOverview({ permissions }), true);
+  assert.equal(usesBlogOverview({ permissions, isAdmin: true }), false);
+  assert.equal(
+    usesBlogOverview({ permissions: [...permissions, "USER_VIEW"] }),
+    false,
+  );
+  assert.equal(usesBlogOverview({ permissions: ["OVERVIEW_VIEW"] }), false);
+});
+
+test("bloggers manage only their own articles and moderators approve them", async (t) => {
+  const f = await fixture(t);
+  const rights = ["BLOG_CREATE", "BLOG_UPDATE", "BLOG_DELETE"];
+  const a = await f.member("writer-a", ["OVERVIEW_VIEW", ...rights]);
+  const b = await f.member("writer-b", rights);
+  const blog = (body, who) =>
+    f.call("blog", body, who?.cookie ?? f.adminCookie);
+  const draft = {
+    titleVi: "Bài của A",
+    excerptVi: "Mô tả",
+    sectionsVi: [{ heading: "Mục 1", paragraphs: ["Nội dung cũ"] }],
+  };
+
+  // Status and ownership sent by a blogger are ignored.
+  const made = await blog(
+    { action: "create", ...draft, status: "published", authorId: b.id },
+    a,
+  );
+  assert.equal(made.status, 200);
+  assert.equal(made.body.post.status, "draft");
+  assert.equal(made.body.post.authorId, a.id);
+  const id = made.body.post.slug;
+
+  for (const body of [
+    { action: "detail", id },
+    { action: "update", id, titleVi: "Chiếm bài" },
+    { action: "delete", id },
+  ])
+    assert.equal((await blog(body, b)).status, 404, body.action);
+  const listB = (await blog({ action: "list" }, b)).body;
+  assert.equal(listB.total, 0);
+  assert.equal(listB.statusCounts.all, 0);
+  assert.equal((await blog({ action: "list" }, a)).body.total, 1);
+  assert.equal(
+    (await f.call("overview", {}, a.cookie)).body.postStatusBreakdown.total,
+    1,
+  );
+  assert.equal((await blog({ action: "seed" }, a)).status, 403);
+
+  const sent = await blog({ action: "update", id, status: "pending" }, a);
+  assert.equal(sent.body.post.status, "pending");
+  assert.equal((await blog({ action: "approve", id }, a)).status, 403);
+  // An edit after the moderator opened the article makes the approval stale.
+  await blog({ action: "update", id, excerptVi: "Mô tả mới" }, a);
+  assert.equal(
+    (
+      await blog({
+        action: "approve",
+        id,
+        expectedVersion: sent.body.post.version,
+      })
+    ).status,
+    409,
+  );
+  assert.equal(
+    (await blog({ action: "approve", id })).body.post.status,
+    "published",
+  );
+
+  // Edits to a published article wait for approval without touching it.
+  const edit = (text) =>
+    blog(
+      {
+        action: "update",
+        id,
+        sectionsVi: [{ heading: "Mục 1", paragraphs: [text] }],
+      },
+      a,
+    );
+  const textOf = (post) => post.sectionsVi[0].paragraphs[0];
+  const edited = (await edit("Bản sửa 1")).body.post;
+  assert.equal(edited.status, "published");
+  assert.equal(textOf(edited), "Nội dung cũ");
+  const queue = (await blog({ action: "list", status: "pending" })).body;
+  assert.equal(queue.total, 1);
+  assert.equal(queue.statusCounts.revisions, 1);
+  assert.equal(
+    (await blog({ action: "update", id, titleVi: "Admin sửa" })).status,
+    409,
+  );
+  const rejected = (
+    await blog({ action: "reject", id, reason: "Cần viết rõ hơn nhé" })
+  ).body.post;
+  assert.equal(rejected.status, "published");
+  assert.equal(rejected.pendingRevision, null);
+  assert.equal(textOf(rejected), "Nội dung cũ");
+  await edit("Bản sửa 2");
+  const approved = (await blog({ action: "approve", id })).body.post;
+  assert.equal(textOf(approved), "Bản sửa 2");
+
+  assert.equal((await blog({ action: "delete", id }, a)).status, 200);
+  const byAdmin = await blog({ action: "create", ...draft });
+  assert.equal(byAdmin.body.post.status, "published");
+  assert.ok(byAdmin.body.post.publishedAt);
 });

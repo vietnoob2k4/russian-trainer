@@ -1,0 +1,273 @@
+/* The menu of the signed-in pages: its width, folded state and edge. Below
+   768px it is a drawer, so none of this applies there. */
+.admin-menu-edge,
+.admin-menu-fold {
+  display: none;
+}
+.admin-sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(150, 120, 110, 0.55) transparent;
+}
+/* Follows the colours of the menu it is in. */
+.admin-menu-search {
+  position: relative;
+  flex-shrink: 0;
+  margin: 0 0 12px;
+  color: inherit;
+}
+.admin-menu-search svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  opacity: 0.75;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.admin-menu-search input {
+  width: 100%;
+  height: 38px;
+  padding: 0 34px 0 36px;
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  border-radius: 11px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+}
+.admin-layout-root .admin-menu-search input::placeholder {
+  color: inherit;
+  opacity: 0.75;
+}
+.admin-menu-search input:focus {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+.admin-menu-search > button {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+}
+.admin-menu-none {
+  margin: 0;
+  font-size: 13px;
+}
+.admin-menu-none:not(:empty) {
+  padding: 6px 10px;
+}
+button.admin-menu-search {
+  width: 38px;
+  height: 38px;
+  align-self: center;
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  border-radius: 11px;
+  background: none;
+}
+button.admin-menu-search svg {
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+}
+.admin-module-icon {
+  width: 28px;
+  height: 28px;
+}
+.admin-module-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (min-width: 768px) {
+  .admin-sidebar {
+    --flyout: #fffaf9;
+    width: var(--menu-width, 244px);
+    /* The edge and the flyout reach over the page and its top bar. */
+    z-index: 41;
+    transition: width 180ms ease;
+  }
+  [data-theme="red-gold"] .admin-sidebar {
+    --flyout: #8f111d;
+  }
+  [data-theme="christmas"] .admin-sidebar {
+    --flyout: #114b36;
+  }
+  [data-theme="tet"] .admin-sidebar {
+    --flyout: #a5151c;
+  }
+  .is-sizing-menu .admin-sidebar {
+    transition: none;
+  }
+  .is-sizing-menu,
+  .is-sizing-menu * {
+    cursor: col-resize !important;
+    user-select: none;
+  }
+
+  .admin-menu-edge {
+    position: absolute;
+    top: 0;
+    right: -6px;
+    bottom: 0;
+    z-index: 1;
+    display: block;
+    width: 11px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .admin-menu-edge::after {
+    content: "";
+    position: absolute;
+    inset: 0 4px;
+    background: var(--adm-red);
+    opacity: 0;
+    transition: opacity 140ms ease;
+  }
+  .admin-menu-edge:hover::after,
+  .admin-menu-edge:focus-visible::after,
+  .is-sizing-menu .admin-menu-edge::after {
+    opacity: 1;
+  }
+  .admin-menu-edge:focus-visible {
+    outline: none;
+  }
+  .admin-menu-fold {
+    position: absolute;
+    top: 72px;
+    right: -14px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid var(--adm-line);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(40, 14, 8, 0.2);
+    color: var(--adm-red);
+  }
+  .admin-menu-fold:hover {
+    background: var(--adm-red);
+    color: #fff;
+  }
+  .admin-menu-fold svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  /* Icons only. */
+  .admin-sidebar.is-mini {
+    padding: 18px 10px;
+  }
+  .is-mini .admin-sidebar-top {
+    padding: 4px 0 26px;
+    text-align: center;
+  }
+  .is-mini
+    :is(
+      .brand-logo-wordmark,
+      .admin-role-chip,
+      .admin-module-name,
+      .admin-module-caret,
+      .admin-sidebar-season-text,
+      .admin-sidebar-user-meta
+    ) {
+    display: none;
+  }
+  .is-mini .admin-brand-link .brand-logo {
+    --brand-symbol-size: 32px;
+  }
+  .is-mini .admin-sidebar-scroll {
+    margin-right: 0;
+    padding-right: 0;
+    scrollbar-width: none;
+  }
+  .is-mini .admin-module-nav {
+    padding: 2px 0;
+  }
+  .is-mini .admin-module-trigger {
+    position: relative;
+    justify-content: center;
+    padding: 6px 0;
+  }
+  .is-mini .admin-module-trigger:hover {
+    transform: none;
+  }
+  .is-mini .admin-module-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+  }
+  .is-mini .admin-module-icon svg {
+    width: 23px;
+    height: 23px;
+  }
+  .admin-module-waiting {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    font-size: 10px;
+  }
+  /* Fixed to the menu, whose blur makes it the containing block, so the
+     scrolling list does not clip it. The padding bridges the gap to it. */
+  .is-mini .admin-module-ops {
+    position: fixed;
+    left: calc(100% - 12px);
+    /* Over the edge, or crossing it would close the flyout. */
+    z-index: 3;
+    width: 262px;
+    margin: 0;
+    padding: 0 0 0 20px;
+    border: 0;
+    isolation: isolate;
+  }
+  .is-mini .admin-module-ops::before {
+    content: "";
+    position: absolute;
+    inset: -8px -10px -8px 12px;
+    z-index: -1;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 14px;
+    background: var(--flyout);
+    box-shadow: 0 14px 34px rgba(40, 14, 8, 0.28);
+  }
+  .is-mini .admin-op-link:hover {
+    transform: none;
+  }
+  .admin-flyout-title {
+    padding: 4px 11px 8px;
+    font-size: 13px;
+  }
+  .is-mini .admin-sidebar-season {
+    justify-content: center;
+    margin: 4px 0 10px;
+    padding: 4px;
+  }
+  .is-mini .admin-sidebar-season-img {
+    width: 44px;
+    height: 44px;
+  }
+  .is-mini .admin-sidebar-account {
+    flex-direction: column;
+    padding: 6px 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-sidebar {
+    transition: none;
+  }
+}
