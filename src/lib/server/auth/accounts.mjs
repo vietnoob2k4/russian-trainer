@@ -18,6 +18,7 @@ import {
 
 const derive = promisify(scrypt);
 const SESSION_MS = 12 * 60 * 60 * 1000;
+const ACTIVITY_THROTTLE_MS = 5 * 60 * 1000;
 const RESET_REQUEST_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_FAILED_LOGINS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
@@ -123,7 +124,11 @@ function clearRecovery(user) {
 
 // The initial two accounts are installed atomically. Subsequent account edits
 // use a revision check so concurrent admins cannot overwrite one another.
-export function createAccountStore(db, now = Date.now) {
+export function createAccountStore(
+  db,
+  now = Date.now,
+  { lockout = process.env.NODE_ENV !== "development" } = {},
+) {
   const accounts = db.collection("accounts");
   const sessions = db.collection("account_sessions");
   const resetRequests = db.collection("password_reset_requests");
@@ -177,6 +182,7 @@ export function createAccountStore(db, now = Date.now) {
   }
 
   function assertNotLocked(entry) {
+    if (!lockout) return;
     const left = lockEnd(entry) - now();
     if (left > 0)
       throw fail(
@@ -194,6 +200,7 @@ export function createAccountStore(db, now = Date.now) {
 
   /** Counts a wrong password and always throws the answer for the client. */
   async function rejectLogin(username, userId) {
+    if (!lockout) throw fail("Tên đăng nhập hoặc mật khẩu không đúng.", 401);
     let entry;
     if (userId) {
       entry = await mutate(({ users }) => {
@@ -265,6 +272,33 @@ export function createAccountStore(db, now = Date.now) {
       }
       return authenticatedUser(users[0], { users });
     },
+    async ensureDevAdmin(rawUsername, rawPassword) {
+      const username = usernameOf(rawUsername);
+      if (!/^[a-z0-9_.-]{3,40}$/.test(username)) return { created: false };
+      if (
+        typeof rawPassword !== "string" ||
+        rawPassword.length < 8 ||
+        rawPassword.length > 128
+      )
+        return { created: false };
+      const existing = await accounts.findOne({ _id: "installation" });
+      if (!existing || existing.users.some((u) => u.username === username)) {
+        return { created: false };
+      }
+      const passwordFields = await createPasswordFields(rawPassword);
+      return mutate((installation) => {
+        if (installation.users.some((u) => u.username === username))
+          return { created: false };
+        installation.users.push({
+          id: randomUUID(),
+          username,
+          ...roleFields(["admin"]),
+          ...passwordFields,
+          createdAt: new Date(now()),
+        });
+        return { created: true, username };
+      });
+    },
     async login(body) {
       const username = usernameOf(body?.username);
       const password = body?.password;
@@ -280,8 +314,20 @@ export function createAccountStore(db, now = Date.now) {
       if (user.failedLogins || user.lockedUntil)
         await mutate(({ users }) => {
           const current = users.find((u) => u.id === user.id);
-          if (current) clearLockout(current);
+          if (current) {
+            clearLockout(current);
+            current.lastActiveAt = new Date(now());
+          }
         });
+      else if (
+        !user.lastActiveAt ||
+        now() - new Date(user.lastActiveAt).getTime() >= ACTIVITY_THROTTLE_MS
+      ) {
+        await mutate(({ users }) => {
+          const current = users.find((u) => u.id === user.id);
+          if (current) current.lastActiveAt = new Date(now());
+        }).catch(() => {});
+      }
       return authenticatedUser(user, installation);
     },
     async createSession(user) {
@@ -307,19 +353,33 @@ export function createAccountStore(db, now = Date.now) {
       if (!session || session.expiresAt.getTime() <= now()) return null;
       const installation = await accounts.findOne({ _id: "installation" });
       const user = installation?.users.find((u) => u.id === session.userId);
-      return user &&
-        !user.disabled &&
-        (user.sessionVersion || 0) === (session.version || 0)
-        ? publicUser(user, installation)
-        : null;
+      if (
+        !user ||
+        user.disabled ||
+        (user.sessionVersion || 0) !== (session.version || 0)
+      ) {
+        return null;
+      }
+      if (
+        !user.lastActiveAt ||
+        now() - new Date(user.lastActiveAt).getTime() >= ACTIVITY_THROTTLE_MS
+      ) {
+        void mutate(({ users }) => {
+          const current = users.find((u) => u.id === user.id);
+          if (current) current.lastActiveAt = new Date(now());
+        }).catch(() => {});
+      }
+      return publicUser(user, installation);
     },
     async listUsers() {
       const installation = await accounts.findOne({ _id: "installation" });
       return (installation?.users || []).map((u) => ({
         ...publicUser(u, installation),
         disabled: !!u.disabled,
-        lockedUntil: lockEnd(u) > now() ? new Date(lockEnd(u)) : null,
+        lockedUntil:
+          lockout && lockEnd(u) > now() ? new Date(lockEnd(u)) : null,
         hasRecoveryCode: !!u.recoveryHash,
+        lastActiveAt: u.lastActiveAt || null,
         createdAt: u.createdAt || installation.createdAt,
       }));
     },
@@ -467,7 +527,13 @@ export function createAccountStore(db, now = Date.now) {
         const access = accessOf(installation, affected, {
           includeInactive: true,
         });
-        if (target?.id !== actor.id && !covers(current, access))
+        // Admins may assign existing valid roles when managing users, while
+        // non-admin user managers cannot touch accounts/roles stronger than theirs.
+        if (
+          target?.id !== actor.id &&
+          !current.isAdmin &&
+          !covers(current, access)
+        )
           throw fail(
             "Bạn không thể thao tác trên tài khoản hoặc vai trò có quyền cao hơn mình.",
             403,

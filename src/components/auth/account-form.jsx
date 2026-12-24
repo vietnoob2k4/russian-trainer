@@ -5,60 +5,84 @@ import { useTrainer } from "@/providers/trainer-provider";
 import { pick } from "@/lib/shared/i18n";
 
 const skillPills = [
-  [
-    "Đọc hiểu",
-    "Чтение",
-    <svg
-      key="read"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-    >
-      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" />
-      <path d="M8 7h8M8 11h8" />
-    </svg>,
-  ],
-  [
-    "Nghe hiểu",
-    "Аудирование",
-    <svg
-      key="listen"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-    >
-      <path d="M4 13a8 8 0 0 1 16 0v5a2 2 0 0 1-2 2h-2v-6h4M4 18a2 2 0 0 0 2 2h2v-6H4z" />
-    </svg>,
-  ],
-  [
-    "Luyện nói",
-    "Говорение",
-    <svg
-      key="speak"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-    >
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8" />
-    </svg>,
-  ],
-  [
-    "Viết câu",
-    "Письмо",
-    <svg
-      key="write"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-    >
-      <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
-    </svg>,
-  ],
+  {
+    key: "read",
+    viLabel: "Đọc hiểu",
+    ruLabel: "Чтение",
+    icon: (
+      <svg
+        key="read"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" />
+        <path d="M8 7h8M8 11h8" />
+      </svg>
+    ),
+  },
+  {
+    key: "listen",
+    viLabel: "Nghe hiểu",
+    ruLabel: "Аудирование",
+    icon: (
+      <svg
+        key="listen"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M4 13a8 8 0 0 1 16 0v5a2 2 0 0 1-2 2h-2v-6h4M4 18a2 2 0 0 0 2 2h2v-6H4z" />
+      </svg>
+    ),
+  },
+  {
+    key: "speak",
+    viLabel: "Luyện nói",
+    ruLabel: "Говорение",
+    icon: (
+      <svg
+        key="speak"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <rect x="9" y="3" width="6" height="11" rx="3" />
+        <path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8" />
+      </svg>
+    ),
+  },
+  {
+    key: "write",
+    viLabel: "Viết câu",
+    ruLabel: "Письмо",
+    icon: (
+      <svg
+        key="write"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+      </svg>
+    ),
+  },
 ];
 
 const recoveryModes = [
@@ -684,10 +708,12 @@ export function AccountForm() {
           className="auth-skills"
           aria-label={pick(lang, "4 kỹ năng luyện tập", "4 навыка практики")}
         >
-          {skillPills.map(([viLabel, ruLabel, icon]) => (
-            <li key={viLabel}>
-              {icon}
-              <span>{pick(lang, viLabel, ruLabel)}</span>
+          {skillPills.map((skill) => (
+            <li key={skill.key} className={`auth-skill-card is-${skill.key}`}>
+              <span className="auth-skill-icon">{skill.icon}</span>
+              <span className="auth-skill-title">
+                {pick(lang, skill.viLabel, skill.ruLabel)}
+              </span>
             </li>
           ))}
         </ul>

@@ -15,7 +15,7 @@ export function BlogPostScreen({ post, related: initialRelated = [] }) {
   const theme = useRussoTheme();
   const isXhcn = theme === "red-gold";
   const [activeSection, setActiveSection] = useState(0);
-  const portalHref = user ? "/portal" : "/login";
+  const portalHref = user ? (user.isAdmin ? "/admin" : "/portal") : "/login";
   const localized = localizeBlogPost(post, lang);
   const { posts } = getBlogData(lang);
   const related = initialRelated.length

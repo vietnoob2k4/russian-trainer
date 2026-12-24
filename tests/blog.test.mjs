@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createBlogStore } from "../src/lib/server/blog/blog-store.mjs";
+import { createFeedbackStore } from "../src/lib/server/blog/feedback-store.mjs";
 import { createAdminStore } from "../src/lib/server/admin/admin.mjs";
 import { createAccountStore } from "../src/lib/server/auth/accounts.mjs";
 import { createBackend } from "../src/lib/server/http/api-handler.mjs";
@@ -122,7 +123,8 @@ test("/api/blog works publicly without login while /api/admin/blog enforces admi
     assert.equal(singleRes.status, 200);
     assert.equal((await singleRes.json()).post.slug, pubBody.posts[0].slug);
 
-    // Admin login + AI article generation via /api/admin/blog
+    // Admin login: admin holds full blog view/moderate/create/update/delete permissions;
+    // non-privileged accounts (student1) receive 403 on /api/admin/blog.
     const loginRes = await backend.fetch(
       new Request("http://localhost:4173/api/auth/login", {
         method: "POST",
@@ -130,7 +132,75 @@ test("/api/blog works publicly without login while /api/admin/blog enforces admi
         body: JSON.stringify({ username: "teacher1", password: "password123" }),
       }),
     );
-    const cookie = loginRes.headers.get("set-cookie").split(";")[0];
+    const adminCookie = loginRes.headers.get("set-cookie").split(";")[0];
+
+    const studentLoginRes = await backend.fetch(
+      new Request("http://localhost:4173/api/auth/login", {
+        method: "POST",
+        headers: { origin: "http://localhost:4173" },
+        body: JSON.stringify({ username: "student1", password: "password123" }),
+      }),
+    );
+    const studentCookie = studentLoginRes.headers
+      .get("set-cookie")
+      .split(";")[0];
+
+    assert.equal(
+      (
+        await backend.fetch(
+          new Request("http://localhost:4173/api/admin/blog", {
+            method: "POST",
+            headers: { origin: "http://localhost:4173", cookie: adminCookie },
+            body: JSON.stringify({ action: "list" }),
+          }),
+        )
+      ).status,
+      200,
+    );
+
+    // Seed an editor role holding BLOG_CREATE / BLOG_UPDATE / BLOG_DELETE for authoring.
+    fake.rows.accounts[0].roles = [
+      {
+        code: "editor",
+        name: "Editor",
+        permissions: ["BLOG_VIEW", "BLOG_CREATE", "BLOG_UPDATE", "BLOG_DELETE"],
+        active: true,
+      },
+    ];
+    const adminAccount = await accounts.login({
+      username: "teacher1",
+      password: "password123",
+    });
+    await accounts.manageUser(
+      {
+        action: "create",
+        username: "editor1",
+        password: "password123",
+        roles: ["editor"],
+      },
+      adminAccount,
+    );
+    const editorLogin = await backend.fetch(
+      new Request("http://localhost:4173/api/auth/login", {
+        method: "POST",
+        headers: { origin: "http://localhost:4173" },
+        body: JSON.stringify({ username: "editor1", password: "password123" }),
+      }),
+    );
+    const cookie = editorLogin.headers.get("set-cookie").split(";")[0];
+
+    assert.equal(
+      (
+        await backend.fetch(
+          new Request("http://localhost:4173/api/admin/blog", {
+            method: "POST",
+            headers: { origin: "http://localhost:4173", cookie: studentCookie },
+            body: JSON.stringify({ action: "generate", topic: "Кто" }),
+          }),
+        )
+      ).status,
+      403,
+    );
 
     const origFetch = globalThis.fetch;
     globalThis.fetch = async () =>
@@ -229,6 +299,357 @@ test("/api/speech/tts synthesizes Russian WAV audio publicly and validates text 
     assert.equal(okRes.headers.get("content-type"), "audio/wav");
     const wav = Buffer.from(await okRes.arrayBuffer());
     assert.equal(wav.subarray(0, 4).toString("ascii"), "RIFF");
+
+    const burst = await Promise.all(
+      ["один", "два", "три", "четыре", "пять", "шесть"].map((word) =>
+        backend.fetch(
+          new Request(
+            `http://localhost:4173/api/speech/tts?text=${encodeURIComponent(word)}`,
+          ),
+        ),
+      ),
+    );
+    for (const res of burst) {
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get("content-type"), "audio/wav");
+    }
+  } finally {
+    await backend.close();
+  }
+});
+
+test("/api/feedback accepts public feedback and /api/admin/feedback manages it", async () => {
+  const fake = fakeDatabase();
+  const accounts = createAccountStore(fake.db);
+  await accounts.initialize();
+  const feedback = createFeedbackStore(fake.db);
+  await feedback.initialize();
+  const admin = createAdminStore(fake.db);
+  await accounts.setup({
+    teacher: { username: "adminuser", password: "password123" },
+    student: { username: "learner1", password: "password123" },
+  });
+
+  const backend = createBackend({
+    service: { fetch: async () => new Response("ok") },
+    connect: async () => ({
+      accounts,
+      feedback,
+      admin,
+      store: {},
+      forUser: () => ({}),
+      close: async () => {},
+    }),
+    requireAccounts: true,
+    databaseSettings: { username: "u", password: "p" },
+  });
+
+  try {
+    const shortRes = await backend.fetch(
+      new Request("http://localhost:4173/api/feedback", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "http://localhost:4173",
+        },
+        body: JSON.stringify({ category: "bug", message: "ab" }),
+      }),
+    );
+    assert.equal(shortRes.status, 400);
+
+    const okRes = await backend.fetch(
+      new Request("http://localhost:4173/api/feedback", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "http://localhost:4173",
+        },
+        body: JSON.stringify({
+          category: "feature",
+          message: "Nên thêm bài luyện phát âm theo chủ đề.",
+          contact: "banhoc@example.com",
+        }),
+      }),
+    );
+    assert.equal(okRes.status, 200);
+    const created = await okRes.json();
+    assert.equal(created.saved, true);
+    assert.ok(created.feedback?.id);
+
+    // Unauthenticated admin access rejected
+    assert.equal(
+      (
+        await backend.fetch(
+          new Request("http://localhost:4173/api/admin/feedback", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              origin: "http://localhost:4173",
+            },
+            body: JSON.stringify({ action: "list" }),
+          }),
+        )
+      ).status,
+      401,
+    );
+
+    const adminUser = await accounts.login({
+      username: "adminuser",
+      password: "password123",
+    });
+    // Grant a feedback manager role (admin role is scoped to overview, users, blog moderation).
+    fake.rows.accounts[0].roles = [
+      {
+        code: "fb_mgr",
+        name: "Feedback Manager",
+        permissions: ["FEEDBACK_VIEW", "FEEDBACK_MANAGE"],
+        active: true,
+      },
+    ];
+    await accounts.manageUser(
+      {
+        action: "create",
+        username: "fbuser",
+        password: "password123",
+        roles: ["fb_mgr"],
+      },
+      adminUser,
+    );
+    const fbUser = await accounts.login({
+      username: "fbuser",
+      password: "password123",
+    });
+    const adminCookie = `russo.account=${await accounts.createSession(fbUser)}`;
+
+    const listRes = await backend.fetch(
+      new Request("http://localhost:4173/api/admin/feedback", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "http://localhost:4173",
+          cookie: adminCookie,
+        },
+        body: JSON.stringify({ action: "list", search: "phát âm" }),
+      }),
+    );
+    assert.equal(listRes.status, 200);
+    const listData = await listRes.json();
+    assert.equal(listData.total, 1);
+    assert.equal(listData.rows[0].status, "new");
+
+    const doneRes = await backend.fetch(
+      new Request("http://localhost:4173/api/admin/feedback", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "http://localhost:4173",
+          cookie: adminCookie,
+        },
+        body: JSON.stringify({
+          action: "update",
+          id: created.feedback.id,
+          status: "done",
+        }),
+      }),
+    );
+    assert.equal(doneRes.status, 200);
+    assert.equal((await doneRes.json()).feedback.status, "done");
+
+    const delRes = await backend.fetch(
+      new Request("http://localhost:4173/api/admin/feedback", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "http://localhost:4173",
+          cookie: adminCookie,
+        },
+        body: JSON.stringify({
+          action: "delete",
+          id: created.feedback.id,
+        }),
+      }),
+    );
+    assert.equal(delRes.status, 200);
+  } finally {
+    await backend.close();
+  }
+});
+
+test("blog editorial moderation enforces status transitions, rejection reason, optimistic concurrency, and legacy migration", async () => {
+  const fake = fakeDatabase();
+  const accounts = createAccountStore(fake.db);
+  await accounts.initialize();
+  const blog = createBlogStore(fake.db);
+  await blog.initialize({ autoSeed: false });
+
+  // Insert legacy docs (one published, one hidden) without status field and run migration.
+  await fake.db.collection("blog_posts").insertOne({
+    _id: "legacy-pub",
+    slug: "legacy-pub",
+    category: "grammar",
+    categoryLabel: "Ngữ pháp",
+    categoryLabelRu: "Грамматика",
+    level: "A1",
+    date: "2026-01-01",
+    published: true,
+    titleVi: "Bài cũ đã xuất bản",
+    titleRu: "Старая статья",
+    excerptVi: "Tóm tắt",
+    excerptRu: "Описание",
+    sectionsVi: [{ heading: "1", paragraphs: ["Nội dung"] }],
+    sectionsRu: [{ heading: "1", paragraphs: ["Текст"] }],
+  });
+  await fake.db.collection("blog_posts").insertOne({
+    _id: "legacy-hidden",
+    slug: "legacy-hidden",
+    category: "grammar",
+    categoryLabel: "Ngữ pháp",
+    categoryLabelRu: "Грамматика",
+    level: "A1",
+    date: "2026-01-01",
+    published: false,
+    titleVi: "Bài cũ đang ẩn",
+    titleRu: "Скрытая статья",
+    excerptVi: "Tóm tắt",
+    excerptRu: "Описание",
+    sectionsVi: [{ heading: "1", paragraphs: ["Nội dung"] }],
+    sectionsRu: [{ heading: "1", paragraphs: ["Текст"] }],
+  });
+  const migrated = await blog.migrateEditorialStatus();
+  assert.equal(migrated.migrated, 2);
+  assert.equal(
+    (await blog.getBySlug("legacy-pub", { includeUnpublished: true })).status,
+    "published",
+  );
+  // Legacy hidden stays hidden — never promoted to pending.
+  assert.equal(
+    (await blog.getBySlug("legacy-hidden", { includeUnpublished: true }))
+      .status,
+    "hidden",
+  );
+
+  const pendingPost = await blog.createPost({
+    titleVi: "Bài chờ duyệt",
+    titleRu: "Статья на проверке",
+    excerptVi: "Mô tả",
+    excerptRu: "Описание",
+    category: "grammar",
+    level: "A2",
+    status: "pending",
+    authorName: "Tác giả A",
+    submittedAt: new Date(),
+    sectionsVi: [{ heading: "1", paragraphs: ["Nội dung chờ duyệt"] }],
+    sectionsRu: [{ heading: "1", paragraphs: ["Текст на проверке"] }],
+  });
+  // Pending post is hidden from public blog.
+  assert.equal(await blog.getBySlug(pendingPost.slug), null);
+
+  const admin = createAdminStore(fake.db);
+  await accounts.setup({
+    teacher: { username: "modadmin", password: "password123" },
+    student: { username: "learner1", password: "password123" },
+  });
+  const backend = createBackend({
+    service: { fetch: async () => new Response("ok") },
+    connect: async () => ({
+      accounts,
+      blog,
+      admin,
+      store: {},
+      forUser: () => ({}),
+      close: async () => {},
+    }),
+    requireAccounts: true,
+    databaseSettings: { username: "u", password: "p" },
+  });
+
+  try {
+    const modUser = await accounts.login({
+      username: "modadmin",
+      password: "password123",
+    });
+    const cookie = `russo.account=${await accounts.createSession(modUser)}`;
+
+    // Reject requires 10-1000 char reason (422)
+    const shortReject = await backend.fetch(
+      new Request("http://localhost:4173/api/admin/blog", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "http://localhost:4173",
+          cookie,
+        },
+        body: JSON.stringify({
+          action: "reject",
+          id: pendingPost.slug,
+          expectedVersion: pendingPost.version,
+          reason: "ngắn",
+        }),
+      }),
+    );
+    assert.equal(shortReject.status, 422);
+
+    // Approve pending post -> published and visible publicly
+    const approveRes = await backend.fetch(
+      new Request("http://localhost:4173/api/admin/blog", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "http://localhost:4173",
+          cookie,
+        },
+        body: JSON.stringify({
+          action: "approve",
+          id: pendingPost.slug,
+          expectedVersion: 1,
+        }),
+      }),
+    );
+    assert.equal(approveRes.status, 200);
+    const approved = (await approveRes.json()).post;
+    assert.equal(approved.status, "published");
+    assert.equal(approved.version, 2);
+    assert.ok(await blog.getBySlug(pendingPost.slug));
+
+    // Stale expectedVersion returns 409 conflict
+    const staleHide = await backend.fetch(
+      new Request("http://localhost:4173/api/admin/blog", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "http://localhost:4173",
+          cookie,
+        },
+        body: JSON.stringify({
+          action: "hide",
+          id: pendingPost.slug,
+          expectedVersion: 1,
+          reason: "Cần cập nhật lại ví dụ cho rõ hơn.",
+        }),
+      }),
+    );
+    assert.equal(staleHide.status, 409);
+
+    // Valid hide moves to hidden
+    const hideRes = await backend.fetch(
+      new Request("http://localhost:4173/api/admin/blog", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "http://localhost:4173",
+          cookie,
+        },
+        body: JSON.stringify({
+          action: "hide",
+          id: pendingPost.slug,
+          expectedVersion: 2,
+          reason: "Cần cập nhật lại ví dụ cho rõ hơn.",
+        }),
+      }),
+    );
+    assert.equal(hideRes.status, 200);
+    assert.equal((await hideRes.json()).post.status, "hidden");
+    assert.equal(await blog.getBySlug(pendingPost.slug), null);
   } finally {
     await backend.close();
   }

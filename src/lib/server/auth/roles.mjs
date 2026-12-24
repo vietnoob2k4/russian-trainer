@@ -18,7 +18,7 @@ export function rolesOf(installation) {
     active: true,
     permissions:
       code === ADMIN_ROLE
-        ? allPermissions
+        ? normalizePermissions(builtInRoles.admin.permissions)
         : normalizePermissions(
             stored.find((r) => r.code === code)?.permissions ??
               role.permissions,

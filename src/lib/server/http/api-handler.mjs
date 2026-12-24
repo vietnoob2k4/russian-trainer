@@ -11,6 +11,11 @@ import { handleChat } from "../chat/chat.mjs";
 import { createChatHub } from "../chat/chat-hub.mjs";
 import { hasPermissions } from "../../shared/permissions.js";
 import { connectDatabase, CLUSTER, DATABASE } from "../db/database.mjs";
+import {
+  decodeAvatarImage,
+  deleteCloudinaryAvatar,
+  uploadAvatarToCloudinary,
+} from "../media/cloudinary.mjs";
 
 const SESSION_MS = 4 * 60 * 60 * 1000;
 const MAX_BODY = 1500000;
@@ -21,6 +26,8 @@ const AUTH_LIMIT = 10;
 const AUTH_GLOBAL_LIMIT = 200;
 const CONNECT_LIMIT = 6;
 const CHAT_LIMIT = 30;
+const FEEDBACK_LIMIT = 10;
+const AVATAR_LIMIT = 10;
 const AUTH_PATHS = [
   "/api/auth/setup",
   "/api/auth/login",
@@ -372,6 +379,29 @@ export function createBackend({
       }
       if (url.pathname === "/api/blog")
         return handleBlog(request, url, connection?.blog);
+      if (url.pathname === "/api/feedback") {
+        if (request.method !== "POST") return methodNotAllowed();
+        if (rateLimited(`feedback:${remoteAddress}`, FEEDBACK_LIMIT))
+          return json(
+            { error: "Bạn gửi góp ý quá nhanh. Hãy chờ một lát rồi thử lại." },
+            429,
+          );
+        if (!connection?.feedback)
+          return json(
+            { error: "Hệ thống chưa kết nối được cơ sở dữ liệu." },
+            503,
+          );
+        const { body, response } = await readForm(
+          request,
+          "Nội dung góp ý quá dài.",
+        );
+        if (response) return response;
+        try {
+          return json(await connection.feedback.submit(body, user));
+        } catch (error) {
+          return failure(error, "Không lưu được góp ý. Hãy thử lại.");
+        }
+      }
       if (url.pathname === "/api/speech/tts") {
         return service.fetch(request, env);
       }
@@ -413,9 +443,118 @@ export function createBackend({
               403,
             );
         }
+        const isStudyEndpoint =
+          url.pathname === "/api/exam" ||
+          url.pathname.startsWith("/api/exam/") ||
+          url.pathname === "/api/exams" ||
+          url.pathname.startsWith("/api/exams/") ||
+          url.pathname === "/api/check" ||
+          url.pathname === "/api/grade" ||
+          url.pathname === "/api/history" ||
+          url.pathname.startsWith("/api/history/") ||
+          url.pathname === "/api/stats" ||
+          url.pathname === "/api/speech/recording" ||
+          url.pathname === "/api/speech/transcribe" ||
+          url.pathname.startsWith("/api/recordings/");
+        if (user.isAdmin && isStudyEndpoint) {
+          return json(
+            {
+              error:
+                "Tài khoản quản trị chỉ thực hiện chức năng quản lý, không tham gia học tập.",
+              code: "ADMIN_NO_STUDY",
+            },
+            403,
+          );
+        }
       }
       if (url.pathname.startsWith("/api/admin/"))
         return handleAdmin(request, connection, user, env);
+      if (url.pathname === "/api/profile/avatar") {
+        if (!user) return authRequired();
+        if (request.method !== "POST") return methodNotAllowed();
+        if (rateLimited(`avatar:${user.id}`, AVATAR_LIMIT))
+          return json(
+            {
+              error:
+                "Bạn đổi ảnh đại diện quá nhiều lần. Hãy chờ một phút rồi thử lại.",
+            },
+            429,
+          );
+        if (!connection?.profile)
+          return json(
+            { error: "Hệ thống chưa kết nối được cơ sở dữ liệu." },
+            503,
+          );
+        try {
+          let body;
+          try {
+            body = await request.json();
+          } catch {
+            return invalidBody();
+          }
+          if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return invalidBody();
+          }
+          if (body.action === "remove") {
+            const current = await connection.profile.getProfile(user.id);
+            if (current.avatarPublicId) {
+              await deleteCloudinaryAvatar({
+                publicId: current.avatarPublicId,
+                env,
+              });
+            }
+            return json({
+              profile: await connection.profile.saveProfile(user.id, {
+                avatarUrl: "",
+                avatarPublicId: "",
+              }),
+            });
+          }
+          const { buffer, mime } = decodeAvatarImage(body.image);
+          const uploaded = await uploadAvatarToCloudinary({
+            buffer,
+            mime,
+            userId: user.id,
+            env,
+          });
+          return json({
+            profile: await connection.profile.saveProfile(user.id, {
+              avatarUrl: uploaded.url,
+              avatarPublicId: uploaded.publicId,
+            }),
+          });
+        } catch (error) {
+          return failure(error, "Không tải được ảnh đại diện lên Cloudinary.");
+        }
+      }
+      if (url.pathname === "/api/profile") {
+        if (!user) return authRequired();
+        if (!connection?.profile)
+          return json(
+            { error: "Hệ thống chưa kết nối được cơ sở dữ liệu." },
+            503,
+          );
+        try {
+          if (request.method === "GET") {
+            return json({
+              profile: await connection.profile.getProfile(user.id),
+            });
+          }
+          if (request.method === "POST") {
+            const { body, response } = await readForm(
+              request,
+              "Thông tin hồ sơ quá dài.",
+            );
+            if (response) return response;
+            return json({
+              profile: await connection.profile.saveProfile(user.id, body),
+            });
+          }
+          return methodNotAllowed();
+        } catch (error) {
+          return failure(error, "Không lưu được thông tin cá nhân.");
+        }
+      }
       if (url.pathname.startsWith("/api/chat/")) {
         if (!user) return authRequired();
         const token = accountToken(request);

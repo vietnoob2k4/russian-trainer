@@ -45,7 +45,29 @@ async function setupUsers(now = Date.now) {
 
   const setupRes = await app.fetch(request("/api/auth/setup", credentials));
   assert.equal(setupRes.status, 200);
-  const teacherCookie = cookieOf(setupRes);
+  const adminCookie = cookieOf(setupRes);
+
+  const createTeacher = await app.fetch(
+    request(
+      "/api/admin/users",
+      {
+        action: "create",
+        username: "author1",
+        password: "author-test-password",
+        role: "teacher",
+      },
+      adminCookie,
+    ),
+  );
+  assert.equal(createTeacher.status, 200);
+  const teacherRes = await app.fetch(
+    request("/api/auth/login", {
+      username: "author1",
+      password: "author-test-password",
+    }),
+  );
+  assert.equal(teacherRes.status, 200);
+  const teacherCookie = cookieOf(teacherRes);
 
   const studentRes = await app.fetch(
     request("/api/auth/login", credentials.student),
@@ -53,11 +75,18 @@ async function setupUsers(now = Date.now) {
   assert.equal(studentRes.status, 200);
   const studentCookie = cookieOf(studentRes);
 
-  return { app, rows, state, teacherCookie, studentCookie };
+  return { app, rows, state, adminCookie, teacherCookie, studentCookie };
 }
 
 test("exam_drafts persist per user, restore across requests, delete on submit and reject post-submit saves", async () => {
-  const { app, teacherCookie, studentCookie } = await setupUsers();
+  const { app, adminCookie, teacherCookie, studentCookie } = await setupUsers();
+
+  // Admin cannot access study draft endpoints.
+  assert.equal(
+    (await app.fetch(request("/api/exam/draft", undefined, adminCookie)))
+      .status,
+    403,
+  );
 
   // Start a sample exam as student.
   const startRes = await app.fetch(

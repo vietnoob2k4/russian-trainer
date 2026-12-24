@@ -30,6 +30,7 @@ const MAX_ANSWER = 5000;
 const EXAM_TTL_MS = 4 * 60 * 60 * 1000;
 const TTS_CACHE_SIZE = 200;
 const TTS_CONCURRENCY = 4;
+const TTS_QUEUE_LIMIT = 24;
 const ATTEMPT_ID = /^[a-zA-Z0-9-]{1,64}$/;
 const RECORDING_MIMES = ["audio/webm", "audio/ogg", "audio/wav", "audio/mp4"];
 
@@ -62,28 +63,46 @@ const gradingEnv = (env, body) => ({
 
 const ttsCache = new Map();
 const ttsInFlight = new Map();
+const ttsQueue = [];
+let ttsActive = 0;
+
+function drainTtsQueue() {
+  while (ttsActive < TTS_CONCURRENCY && ttsQueue.length > 0) {
+    const job = ttsQueue.shift();
+    ttsActive++;
+    synthesizeRussian(job.text)
+      .then((wav) => {
+        if (ttsCache.size >= TTS_CACHE_SIZE)
+          ttsCache.delete(ttsCache.keys().next().value);
+        ttsCache.set(job.text, wav);
+        job.resolve(wav);
+      }, job.reject)
+      .finally(() => {
+        ttsActive--;
+        ttsInFlight.delete(job.text);
+        drainTtsQueue();
+      });
+  }
+}
+
 /**
  * Synthesises `text` once: repeated and concurrent requests share the result,
- * and only a few voices are rendered at a time because each is a subprocess.
+ * and extra requests wait in a bounded queue so bursts don't fail with 503.
  */
 function speak(text) {
   const cached = ttsCache.get(text);
   if (cached) return cached;
   const running = ttsInFlight.get(text);
   if (running) return running;
-  if (ttsInFlight.size >= TTS_CONCURRENCY)
+  if (ttsQueue.length >= TTS_QUEUE_LIMIT)
     throw Object.assign(
       new Error("Máy chủ đang tạo nhiều bản nghe. Hãy thử lại sau giây lát."),
       { status: 503 },
     );
-  const task = synthesizeRussian(text)
-    .then((wav) => {
-      if (ttsCache.size >= TTS_CACHE_SIZE)
-        ttsCache.delete(ttsCache.keys().next().value);
-      ttsCache.set(text, wav);
-      return wav;
-    })
-    .finally(() => ttsInFlight.delete(text));
+  const task = new Promise((resolve, reject) => {
+    ttsQueue.push({ text, resolve, reject });
+    drainTtsQueue();
+  });
   ttsInFlight.set(text, task);
   return task;
 }
@@ -204,9 +223,11 @@ async function serveAsset(url, env) {
     (await env.EXAM_STORE?.getAsset(id)) ||
     (await memoryAssetStore.getAsset(id));
   if (!asset) return json({ error: "Không tìm thấy tài nguyên." }, 404);
-  return new Response(Buffer.from(asset.data, "base64"), {
+  const bytes = Buffer.from(asset.data, "base64");
+  return new Response(bytes, {
     headers: {
       "Content-Type": asset.mime,
+      "Content-Length": String(bytes.length),
       "Cache-Control": "private, max-age=86400",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
@@ -226,9 +247,11 @@ async function serveRecording(url, env) {
     return json({ error: "Mã bản ghi không hợp lệ." }, 400);
   const recording = await env.EXAM_STORE.getRecording(attemptId, questionId);
   if (!recording) return json({ error: "Không tìm thấy bản ghi." }, 404);
-  return new Response(Buffer.from(recording.audio, "base64"), {
+  const bytes = Buffer.from(recording.audio, "base64");
+  return new Response(bytes, {
     headers: {
       "Content-Type": recording.mime,
+      "Content-Length": String(bytes.length),
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },
@@ -244,9 +267,11 @@ async function serveTts(request, url, env) {
     .trim();
   if (!text || text.length > 300)
     return json({ error: "Nội dung phát âm không hợp lệ." }, 400);
-  return new Response(await speak(text), {
+  const wav = await speak(text);
+  return new Response(wav, {
     headers: {
       "Content-Type": "audio/wav",
+      "Content-Length": String(wav.length),
       "Cache-Control": "public, max-age=86400",
       "X-Content-Type-Options": "nosniff",
     },

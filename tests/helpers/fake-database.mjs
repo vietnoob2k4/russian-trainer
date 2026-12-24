@@ -10,10 +10,14 @@ export function fakeDatabase() {
     recordings: [],
     exam_drafts: [],
     user_preferences: [],
+    user_profiles: [],
     accounts: [],
     account_sessions: [],
     password_reset_requests: [],
     blog_posts: [],
+    feedbacks: [],
+    admin_modules: [],
+    admin_operations: [],
     chat_conversations: [],
     chat_messages: [],
   };
@@ -22,27 +26,29 @@ export function fakeDatabase() {
     key.split(".").reduce((value, part) => value?.[part], doc);
   const match = (doc, query) =>
     Object.entries(query).every(([key, value]) =>
-      key === "$or"
-        ? value.some((item) => match(doc, item))
-        : value && typeof value === "object" && !(value instanceof Date)
-          ? "$exists" in value
-            ? value.$exists
-              ? get(doc, key) !== undefined
-              : get(doc, key) === undefined
-            : "$ne" in value
-              ? get(doc, key) !== value.$ne
-              : "$regex" in value
-                ? new RegExp(value.$regex, value.$options).test(
-                    get(doc, key) || "",
-                  )
-                : "$gte" in value
-                  ? get(doc, key) >= value.$gte
-                  : "$lt" in value
-                    ? get(doc, key) < value.$lt
-                    : value.$in.includes(get(doc, key))
-          : Array.isArray(get(doc, key))
-            ? get(doc, key).includes(value)
-            : get(doc, key) === value,
+      key === "$and"
+        ? value.every((item) => match(doc, item))
+        : key === "$or"
+          ? value.some((item) => match(doc, item))
+          : value && typeof value === "object" && !(value instanceof Date)
+            ? "$exists" in value
+              ? value.$exists
+                ? get(doc, key) !== undefined
+                : get(doc, key) === undefined
+              : "$ne" in value
+                ? get(doc, key) !== value.$ne
+                : "$regex" in value
+                  ? new RegExp(value.$regex, value.$options).test(
+                      get(doc, key) || "",
+                    )
+                  : "$gte" in value
+                    ? get(doc, key) >= value.$gte
+                    : "$lt" in value
+                      ? get(doc, key) < value.$lt
+                      : value.$in.includes(get(doc, key))
+            : Array.isArray(get(doc, key))
+              ? get(doc, key).includes(value)
+              : get(doc, key) === value,
     );
   const db = {
     collection(name) {

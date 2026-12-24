@@ -8,7 +8,13 @@ import { formatDate } from "@/lib/client/constants";
 import { exerciseTypeLabel, pick } from "@/lib/shared/i18n";
 import { adminSections } from "@/lib/shared/permissions";
 import { blogCategoryLabels } from "@/lib/shared/blog-seed-catalog";
-import { BlogPostRow, ExamRow, QuestionContent, UserRow } from "./admin-rows";
+import {
+  BlogPostRow,
+  ExamRow,
+  FeedbackRow,
+  QuestionContent,
+  UserRow,
+} from "./admin-rows";
 import { RolePanel, RolePicker } from "./role-panel";
 import { DetailDialog } from "./detail-dialog";
 
@@ -173,7 +179,7 @@ export function AdminScreen() {
           {error || loadError}
         </div>
       )}
-      {["exams", "questions", "blog"].includes(section) && (
+      {["exams", "questions", "blog", "feedback"].includes(section) && (
         <form
           className="admin-filters"
           onSubmit={(e) => {
@@ -193,7 +199,13 @@ export function AdminScreen() {
                   ? pick(lang, "Tên đề hoặc chủ đề…", "Название или тема…")
                   : section === "blog"
                     ? pick(lang, "Tiêu đề hoặc slug…", "Заголовок или slug…")
-                    : pick(lang, "Nội dung câu hỏi…", "Текст вопроса…")
+                    : section === "feedback"
+                      ? pick(
+                          lang,
+                          "Nội dung góp ý hoặc liên hệ…",
+                          "Текст отзыва или контакт…",
+                        )
+                      : pick(lang, "Nội dung câu hỏi…", "Текст вопроса…")
               }
             />
           </label>
@@ -255,6 +267,39 @@ export function AdminScreen() {
                   </option>
                   <option value="hidden">
                     {pick(lang, "Đã ẩn", "Скрытые")}
+                  </option>
+                </select>
+              </label>
+            </>
+          ) : section === "feedback" ? (
+            <>
+              <label>
+                {pick(lang, "Phân loại", "Категория")}
+                <select
+                  value={filters.category || ""}
+                  onChange={(e) => filter({ category: e.target.value })}
+                >
+                  <option value="">{pick(lang, "Tất cả", "Все")}</option>
+                  <option value="lesson">
+                    {pick(lang, "Nội dung bài học", "Учебный материал")}
+                  </option>
+                  <option value="feature">
+                    {pick(lang, "Tính năng", "Функции")}
+                  </option>
+                  <option value="bug">{pick(lang, "Báo lỗi", "Ошибка")}</option>
+                  <option value="other">{pick(lang, "Khác", "Другое")}</option>
+                </select>
+              </label>
+              <label>
+                {pick(lang, "Trạng thái", "Статус")}
+                <select
+                  value={filters.state || "all"}
+                  onChange={(e) => filter({ state: e.target.value })}
+                >
+                  <option value="all">{pick(lang, "Tất cả", "Все")}</option>
+                  <option value="new">{pick(lang, "Mới", "Новые")}</option>
+                  <option value="done">
+                    {pick(lang, "Đã xử lý", "Обработанные")}
                   </option>
                 </select>
               </label>
@@ -337,6 +382,11 @@ export function AdminScreen() {
                       pick(lang, "Bài viết Blog", "Статьи блога"),
                       data.blogCount ?? 0,
                       "blog",
+                    ],
+                    [
+                      pick(lang, "Góp ý mới", "Новые отзывы"),
+                      data.feedbackCount ?? 0,
+                      "feedback",
                     ],
                     [
                       pick(lang, "Bài đã nộp", "Сданные попытки"),
@@ -1012,7 +1062,30 @@ export function AdminScreen() {
                 </div>
               </>
             )}
-            {["exams", "questions", "attempts", "blog"].includes(section) && (
+            {section === "feedback" && (
+              <>
+                <p>
+                  {pick(
+                    lang,
+                    `${data.total} góp ý từ người dùng.`,
+                    `Всего отзывов: ${data.total}.`,
+                  )}
+                </p>
+                <div className="panel">
+                  {data.rows.map((item) => (
+                    <FeedbackRow
+                      key={`${item.id}-${item.status}`}
+                      item={item}
+                      mutate={mutate}
+                      busy={busy}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+            {["exams", "questions", "attempts", "blog", "feedback"].includes(
+              section,
+            ) && (
               <>
                 {!data.rows.length && (
                   <p className="panel empty">

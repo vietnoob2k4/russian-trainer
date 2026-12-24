@@ -20,18 +20,42 @@ function speakWithBrowserSynthesis(cleanText) {
   }
 }
 
+function cleanSpeechText(text) {
+  let clean = String(text || "")
+    .replace(/\u0301/g, "")
+    .trim();
+  if (!clean) return "";
+  // Strip Vietnamese parenthetical glosses (e.g. "(vô sinh)") and trailing
+  // non-Cyrillic explanations after " — " so Russian TTS doesn't read them.
+  const viPattern =
+    /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
+  clean = clean.replace(/\([^)]*\)/g, (m) => (viPattern.test(m) ? "" : m));
+  const dashIdx = clean.indexOf(" — ");
+  if (dashIdx !== -1) {
+    const tail = clean.slice(dashIdx + 3);
+    if (!/[а-яё]/i.test(tail) || viPattern.test(tail)) {
+      clean = clean.slice(0, dashIdx);
+    }
+  }
+  clean = clean
+    .replace(/\s+vs\s+/gi, ", ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return clean;
+}
+
 /**
- * Pronounces a Russian phrase using the server eSpeak NG TTS endpoint,
+ * Pronounces a Russian phrase using the server TTS endpoint,
  * falling back to the browser's Web Speech API if unavailable.
  */
 export function speakRussian(text) {
   if (typeof window === "undefined") return;
-  const cleanText = String(text || "")
-    .replace(/\u0301/g, "")
-    .trim();
+  const cleanText = cleanSpeechText(text);
   if (!cleanText) return;
 
   if (activeTtsAudio) {
+    activeTtsAudio.onerror = null;
+    activeTtsAudio.onended = null;
     try {
       activeTtsAudio.pause();
       activeTtsAudio.currentTime = 0;
@@ -57,6 +81,9 @@ export function speakRussian(text) {
     );
     activeTtsAudio = audio;
     audio.onerror = fallback;
+    audio.onended = () => {
+      if (activeTtsAudio === audio) activeTtsAudio = null;
+    };
     const playResult = audio.play();
     if (playResult && typeof playResult.catch === "function") {
       playResult.catch(fallback);

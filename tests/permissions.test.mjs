@@ -6,6 +6,7 @@ import { createAdminStore } from "../src/lib/server/admin/admin.mjs";
 import { createExamStore } from "../src/lib/server/db/database.mjs";
 import { createBackend } from "../src/lib/server/http/api-handler.mjs";
 import {
+  ADMIN_PERMISSIONS,
   adminSections,
   allPermissions,
   modules,
@@ -48,7 +49,31 @@ async function fixture(t) {
   const signIn = async (body) =>
     `russo.account=${await accounts.createSession(await accounts.login(body))}`;
   const adminCookie = await signIn(credentials.teacher);
-  const call = async (section, body, cookie = adminCookie) => {
+  // Seed a full-permission operator role in the fixture to test role/exam/question RBAC
+  // separately from the scoped built-in `admin` role.
+  rows.accounts[0].roles = [
+    {
+      code: "operator",
+      name: "Operator",
+      permissions: allPermissions,
+      active: true,
+    },
+  ];
+  const adminUser = await accounts.login(credentials.teacher);
+  await accounts.manageUser(
+    {
+      action: "create",
+      username: "operator",
+      password: "operator-password",
+      roles: ["operator"],
+    },
+    adminUser,
+  );
+  const opCookie = await signIn({
+    username: "operator",
+    password: "operator-password",
+  });
+  const call = async (section, body, cookie = opCookie) => {
     const response = await app.fetch(
       request(`/api/admin/${section}`, body, cookie),
     );
@@ -78,7 +103,18 @@ async function fixture(t) {
   };
   const idOf = async (username) =>
     (await accounts.listUsers()).find((u) => u.username === username).id;
-  return { app, accounts, rows, clock, call, member, signIn, idOf };
+  return {
+    app,
+    accounts,
+    rows,
+    clock,
+    call,
+    member,
+    signIn,
+    idOf,
+    adminCookie,
+    opCookie,
+  };
 }
 
 test("the catalogue is consistent and view rights are implied", () => {
@@ -103,6 +139,8 @@ test("each admin action needs its own permission", async (t) => {
   for (const [section, body] of [
     ["overview", {}],
     ["roles", {}],
+    ["modules", {}],
+    ["operations", {}],
     ["questions", {}],
     ["attempts", {}],
     ["blog", {}],
@@ -120,6 +158,30 @@ test("each admin action needs its own permission", async (t) => {
     const refused = await f.call(section, body, viewer.cookie);
     assert.equal(refused.status, 403, `${section} ${body.action}`);
     assert.equal(refused.body.code, "FORBIDDEN");
+  }
+  const studentMember = await f.member("plain", ["CHAT_USE"]);
+  assert.equal((await f.call("menu", {}, studentMember.cookie)).status, 403);
+  const viewerMenu = await f.call("menu", {}, viewer.cookie);
+  assert.equal(viewerMenu.status, 200);
+  const viewerCodes = viewerMenu.body.modules.flatMap((m) =>
+    m.operations.map((o) => o.code),
+  );
+  assert.ok(viewerCodes.includes("USER_LIST"));
+  assert.ok(!viewerCodes.includes("MODULE_MANAGE"));
+  // Built-in admin holds all management permissions (exams, questions, roles, modules, operations, feedback, attempts, settings, menu)
+  // while remaining blocked from study & chat endpoints.
+  for (const section of [
+    "exams",
+    "questions",
+    "roles",
+    "modules",
+    "operations",
+    "feedback",
+    "attempts",
+    "settings",
+    "menu",
+  ]) {
+    assert.equal((await f.call(section, {}, f.adminCookie)).status, 200);
   }
   assert.equal((await f.call("exams", { action: "drop" })).status, 400);
   assert.equal((await f.call("exams", { action: "toString" })).status, 400);
@@ -352,7 +414,8 @@ test("accounts saved before roles existed keep their rights", async (t) => {
     (await f.accounts.listUsers()).map((u) => [u.username, u.permissions]),
   );
   assert.deepEqual(rights, {
-    admin: allPermissions,
+    admin: ADMIN_PERMISSIONS,
+    operator: ["CHAT_USE"],
     learner: ["CHAT_USE"],
     author: ["EXAM_GENERATE", "EXAM_SEED", "CHAT_USE", "CHAT_ANYONE"],
   });

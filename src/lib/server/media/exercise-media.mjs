@@ -1,7 +1,15 @@
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { sceneSvg } from "./illustrations.mjs";
+
+const TTS_VENV_PYTHON = path.join(
+  os.homedir(),
+  ".local/share/russian-trainer-tts/bin/python3",
+);
+const PYTHON_BIN = existsSync(TTS_VENV_PYTHON) ? TTS_VENV_PYTHON : "python3";
 
 const hash = (text) => createHash("sha256").update(text).digest("hex");
 const inFlight = new Map();
@@ -15,7 +23,7 @@ export const memoryAssetStore = {
 export function synthesizeRussian(text) {
   return new Promise((resolve, reject) => {
     const child = spawn(
-      "python3",
+      PYTHON_BIN,
       [path.join(process.cwd(), "scripts/synthesize.py")],
       { stdio: ["pipe", "pipe", "pipe"] },
     );
@@ -87,9 +95,9 @@ export async function prepareQuestionMedia(
     if (q.audioText)
       q.audioId = await ensureAsset(
         store,
-        "audio-" + hash("espeak-ru-145-v1:" + q.audioText),
+        "audio-" + hash("tts-ru-v2:" + q.audioText),
         "audio/wav",
-        "espeak-ng-ru",
+        "edge-tts-ru",
         () => synthesize(q.audioText),
       );
     result.push(q);

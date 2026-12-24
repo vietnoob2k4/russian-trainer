@@ -1,6 +1,9 @@
-import { AdminScreen } from "@/components/admin/admin-screen";
+import { AdminOverviewScreen } from "@/components/admin/admin-overview";
 
-export const metadata = { title: "Quản trị · Russo" };
+export const metadata = {
+  title: "Thống kê quản trị · Russo",
+};
+
 export default function AdminPage() {
-  return <AdminScreen />;
+  return <AdminOverviewScreen />;
 }

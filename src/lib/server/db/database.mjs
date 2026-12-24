@@ -2,9 +2,14 @@ import { createHash, randomUUID } from "node:crypto";
 import { MongoClient } from "mongodb";
 import { profiles } from "../../shared/exercise-types.js";
 import { createAccountStore } from "../auth/accounts.mjs";
+import { createProfileStore } from "../auth/profile-store.mjs";
 import { createChatStore } from "../chat/chat-store.mjs";
 import { createAdminStore } from "../admin/admin.mjs";
 import { createBlogStore } from "../blog/blog-store.mjs";
+import { createFeedbackStore } from "../blog/feedback-store.mjs";
+import { questionContentOf, questionRevisionId } from "./question-hash.mjs";
+
+export { questionContentOf, questionRevisionId };
 
 export const CLUSTER = "cluster0.48ebnyh.mongodb.net";
 export const DATABASE = "russian_trainer";
@@ -56,16 +61,34 @@ export async function connectDatabase(username, password) {
     await store.initialize();
     const accounts = createAccountStore(db);
     await accounts.initialize();
+    if (
+      process.env.NODE_ENV === "development" &&
+      process.env.DEV_ADMIN_USERNAME &&
+      process.env.DEV_ADMIN_PASSWORD
+    ) {
+      await accounts.ensureDevAdmin(
+        process.env.DEV_ADMIN_USERNAME,
+        process.env.DEV_ADMIN_PASSWORD,
+      );
+    }
     const blog = createBlogStore(db);
     await blog.initialize();
+    const feedback = createFeedbackStore(db);
+    await feedback.initialize();
+    const profile = createProfileStore(db);
+    await profile.initialize();
     const chat = createChatStore(db);
     await chat.initialize();
+    const admin = createAdminStore(db);
+    await admin.initialize();
     return {
       store,
       accounts,
       blog,
+      feedback,
+      profile,
       chat,
-      admin: createAdminStore(db),
+      admin,
       forUser: (id) => createExamStore(db, `app-user:${id}`),
       close: () => client.close(),
     };
@@ -90,30 +113,8 @@ export function createExamStore(db, namespace = "default") {
   const userPreferences = db.collection("user_preferences");
   const owner = digest(namespace);
   const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-  const contentOf = (q) => ({
-    prompt: q.prompt,
-    context: q.context || "",
-    type: q.type,
-    options: [...(q.options || [])].sort(),
-    answer: q.answer,
-    alternatives: [...(q.alternatives || [])].sort(),
-    hint: q.hint || "",
-    explanation: q.explanation || "",
-    ...Object.fromEntries(
-      [
-        "audioText",
-        "audioId",
-        "imageScene",
-        "imageId",
-        "tokens",
-        "rubric",
-        "evaluation",
-      ]
-        .filter((key) => q[key] !== undefined)
-        .map((key) => [key, q[key]]),
-    ),
-  });
-  const questionId = (q) => "qv1-" + digest(contentOf(q));
+  const contentOf = questionContentOf;
+  const questionId = questionRevisionId;
   async function saveQuestions(items) {
     const documents = new Map(
       items.map((q) => {

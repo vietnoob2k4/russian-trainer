@@ -8,6 +8,42 @@ const fail = (message, status = 400) =>
   Object.assign(new Error(message), { status });
 
 const allowedCategories = Object.keys(blogCategoryLabels);
+export const BLOG_STATUSES = [
+  "draft",
+  "pending",
+  "published",
+  "rejected",
+  "hidden",
+];
+
+export function resolveBlogStatus(doc) {
+  if (doc && BLOG_STATUSES.includes(doc.status)) return doc.status;
+  return doc?.published === false ? "hidden" : "published";
+}
+
+function publishedFilter() {
+  return {
+    $or: [
+      { status: "published" },
+      { status: { $exists: false }, published: { $ne: false } },
+    ],
+  };
+}
+
+function statusFilter(status) {
+  if (!status || status === "all") return null;
+  if (status === "published") return publishedFilter();
+  if (status === "hidden") {
+    return {
+      $or: [
+        { status: "hidden" },
+        { status: { $exists: false }, published: false },
+      ],
+    };
+  }
+  if (BLOG_STATUSES.includes(status)) return { status };
+  return null;
+}
 
 const slugify = (input) =>
   String(input || "")
@@ -114,6 +150,22 @@ function validatePostPayload(body, existing = null) {
     .trim()
     .slice(0, 40);
 
+  const rawPublished =
+    body.published !== undefined
+      ? !!body.published
+      : (existing?.published ?? true);
+  const status = BLOG_STATUSES.includes(body.status)
+    ? body.status
+    : body.published !== undefined
+      ? rawPublished
+        ? "published"
+        : "hidden"
+      : existing
+        ? resolveBlogStatus(existing)
+        : rawPublished
+          ? "published"
+          : "hidden";
+
   return {
     slug,
     category,
@@ -127,10 +179,25 @@ function validatePostPayload(body, existing = null) {
       body.featured !== undefined
         ? !!body.featured
         : !!(existing?.featured ?? false),
-    published:
-      body.published !== undefined
-        ? !!body.published
-        : (existing?.published ?? true),
+    status,
+    published: status === "published",
+    version:
+      Number.isInteger(existing?.version) && existing.version >= 1
+        ? existing.version
+        : 1,
+    authorId: body.authorId ?? existing?.authorId ?? null,
+    authorName: body.authorName ?? existing?.authorName ?? null,
+    submittedAt: body.submittedAt ?? existing?.submittedAt ?? null,
+    reviewedAt: existing?.reviewedAt ?? null,
+    reviewedBy: existing?.reviewedBy ?? null,
+    rejectionReason: existing?.rejectionReason ?? null,
+    hiddenReason: existing?.hiddenReason ?? null,
+    publishedAt:
+      existing?.publishedAt ??
+      (status === "published" ? existing?.createdAt || null : null),
+    reviewHistory: Array.isArray(existing?.reviewHistory)
+      ? existing.reviewHistory
+      : [],
     previewRu: String(body.previewRu ?? existing?.previewRu ?? "")
       .trim()
       .slice(0, 240),
@@ -157,7 +224,22 @@ const toPublicDoc = (doc) =>
         readTimeRu: doc.readTimeRu,
         date: doc.date,
         featured: !!doc.featured,
-        published: doc.published !== false,
+        status: resolveBlogStatus(doc),
+        published: resolveBlogStatus(doc) === "published",
+        version:
+          Number.isInteger(doc.version) && doc.version >= 1 ? doc.version : 1,
+        authorId: doc.authorId ?? null,
+        authorName: doc.authorName ?? null,
+        submittedAt: doc.submittedAt ?? null,
+        reviewedAt: doc.reviewedAt ?? null,
+        reviewedBy: doc.reviewedBy ?? null,
+        rejectionReason: doc.rejectionReason ?? null,
+        hiddenReason: doc.hiddenReason ?? null,
+        publishedAt: doc.publishedAt ?? null,
+        reviewHistory: Array.isArray(doc.reviewHistory)
+          ? doc.reviewHistory
+          : [],
+        pendingRevision: doc.pendingRevision ?? null,
         previewRu: doc.previewRu || "",
         titleVi: doc.titleVi,
         titleRu: doc.titleRu,
@@ -255,6 +337,8 @@ export function createBlogStore(db) {
       await Promise.all([
         collection.createIndex({ slug: 1 }, { unique: true }),
         collection.createIndex({ published: 1, date: -1 }),
+        collection.createIndex({ status: 1, submittedAt: -1, _id: 1 }),
+        collection.createIndex({ authorId: 1, status: 1 }),
         collection.createIndex({ category: 1, date: -1 }),
       ]);
       if (autoSeed) {
@@ -263,6 +347,37 @@ export function createBlogStore(db) {
           await this.upsertSeed(getSeedBlogDocuments());
         }
       }
+      await this.migrateEditorialStatus();
+    },
+
+    async migrateEditorialStatus() {
+      const legacy = await collection
+        .find({ status: { $exists: false } })
+        .toArray();
+      if (!legacy.length) return { migrated: 0 };
+      const ops = legacy.map((doc) => {
+        const status = doc.published === false ? "hidden" : "published";
+        return {
+          updateOne: {
+            filter: { _id: doc._id, status: { $exists: false } },
+            update: {
+              $set: {
+                status,
+                published: status === "published",
+                version:
+                  Number.isInteger(doc.version) && doc.version >= 1
+                    ? doc.version
+                    : 1,
+                ...(status === "published" && !doc.publishedAt
+                  ? { publishedAt: doc.createdAt || null }
+                  : {}),
+              },
+            },
+          },
+        };
+      });
+      await collection.bulkWrite(ops, { ordered: false });
+      return { migrated: legacy.length };
     },
 
     async upsertSeed(docs = getSeedBlogDocuments()) {
@@ -300,33 +415,38 @@ export function createBlogStore(db) {
       limit = 100,
       offset = 0,
     } = {}) {
-      const query = { published: { $ne: false } };
+      const clauses = [publishedFilter()];
       if (
         category &&
         category !== "all" &&
         allowedCategories.includes(category)
       ) {
-        query.category = category;
+        clauses.push({ category });
       }
       if (level) {
-        query.level = {
-          $regex: String(level).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-          $options: "i",
-        };
+        clauses.push({
+          level: {
+            $regex: String(level).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+            $options: "i",
+          },
+        });
       }
       const trimmed = String(search || "").trim();
       if (trimmed) {
         const rx = trimmed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        query.$or = [
-          { titleVi: { $regex: rx, $options: "i" } },
-          { titleRu: { $regex: rx, $options: "i" } },
-          { excerptVi: { $regex: rx, $options: "i" } },
-          { excerptRu: { $regex: rx, $options: "i" } },
-          { previewRu: { $regex: rx, $options: "i" } },
-          { categoryLabel: { $regex: rx, $options: "i" } },
-          { categoryLabelRu: { $regex: rx, $options: "i" } },
-        ];
+        clauses.push({
+          $or: [
+            { titleVi: { $regex: rx, $options: "i" } },
+            { titleRu: { $regex: rx, $options: "i" } },
+            { excerptVi: { $regex: rx, $options: "i" } },
+            { excerptRu: { $regex: rx, $options: "i" } },
+            { previewRu: { $regex: rx, $options: "i" } },
+            { categoryLabel: { $regex: rx, $options: "i" } },
+            { categoryLabelRu: { $regex: rx, $options: "i" } },
+          ],
+        });
       }
+      const query = clauses.length === 1 ? clauses[0] : { $and: clauses };
       const safeLimit = Math.min(200, Math.max(1, Number(limit) || 100));
       const safeOffset = Math.max(0, Number(offset) || 0);
       const [rows, total, allPublished] = await Promise.all([
@@ -338,7 +458,7 @@ export function createBlogStore(db) {
           .toArray(),
         collection.countDocuments(query),
         collection
-          .find({ published: { $ne: false } }, { projection: { category: 1 } })
+          .find(publishedFilter(), { projection: { category: 1 } })
           .toArray(),
       ]);
       const categoryCounts = { all: allPublished.length };
@@ -356,9 +476,10 @@ export function createBlogStore(db) {
 
     async getBySlug(slug, { includeUnpublished = false } = {}) {
       if (typeof slug !== "string" || !slug.trim()) return null;
+      const clean = slug.trim();
       const query = includeUnpublished
-        ? { slug: slug.trim() }
-        : { slug: slug.trim(), published: { $ne: false } };
+        ? { slug: clean }
+        : { $and: [{ slug: clean }, publishedFilter()] };
       const doc = await collection.findOne(query);
       return toPublicDoc(doc);
     },
@@ -367,42 +488,240 @@ export function createBlogStore(db) {
       return collection.countDocuments(query);
     },
 
+    async getStatusCounts() {
+      const all = await collection
+        .find({}, { projection: { status: 1, published: 1 } })
+        .toArray();
+      const counts = {
+        draft: 0,
+        pending: 0,
+        published: 0,
+        rejected: 0,
+        hidden: 0,
+        all: all.length,
+        total: all.length,
+      };
+      for (const item of all) {
+        const st = resolveBlogStatus(item);
+        counts[st] = (counts[st] || 0) + 1;
+      }
+      return counts;
+    },
+
     async listAdmin({
       search = "",
       category = "",
+      author = "",
       state = "all",
+      status = "",
+      dateFrom = "",
+      dateTo = "",
       offset = 0,
+      limit = 20,
     } = {}) {
-      const query = {};
-      if (state === "published") query.published = { $ne: false };
-      if (state === "hidden") query.published = false;
+      const clauses = [];
+      const targetStatus = status || state;
+      const sf = statusFilter(targetStatus);
+      if (sf) clauses.push(sf);
       if (category && allowedCategories.includes(category)) {
-        query.category = category;
+        clauses.push({ category });
+      }
+      const authorTerm = String(author || "").trim();
+      if (authorTerm) {
+        const rx = authorTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        clauses.push({
+          $or: [
+            { authorName: { $regex: rx, $options: "i" } },
+            { authorId: { $regex: rx, $options: "i" } },
+          ],
+        });
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(dateFrom || ""))) {
+        clauses.push({ date: { $gte: String(dateFrom) } });
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(dateTo || ""))) {
+        clauses.push({ date: { $lt: `${String(dateTo)}\uffff` } });
       }
       const trimmed = String(search || "").trim();
       if (trimmed) {
         const rx = trimmed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        query.$or = [
-          { titleVi: { $regex: rx, $options: "i" } },
-          { titleRu: { $regex: rx, $options: "i" } },
-          { slug: { $regex: rx, $options: "i" } },
-        ];
+        clauses.push({
+          $or: [
+            { titleVi: { $regex: rx, $options: "i" } },
+            { titleRu: { $regex: rx, $options: "i" } },
+            { slug: { $regex: rx, $options: "i" } },
+            { authorName: { $regex: rx, $options: "i" } },
+          ],
+        });
       }
+      const query =
+        clauses.length === 0
+          ? {}
+          : clauses.length === 1
+            ? clauses[0]
+            : { $and: clauses };
       const safeOffset = Math.max(0, Number(offset) || 0);
-      const [rows, total] = await Promise.all([
+      const safeLimit = Math.min(50, Math.max(1, Number(limit) || 20));
+      const [rows, total, statusCounts] = await Promise.all([
         collection
           .find(query)
-          .sort({ featured: -1, date: -1, updatedAt: -1 })
+          .sort({ submittedAt: -1, date: -1, updatedAt: -1, _id: 1 })
           .skip(safeOffset)
-          .limit(20)
+          .limit(safeLimit)
           .toArray(),
         collection.countDocuments(query),
+        this.getStatusCounts(),
       ]);
       return {
         rows: rows.map(toPublicDoc),
         total,
+        statusCounts,
         hasMore: safeOffset + rows.length < total,
       };
+    },
+
+    async moderatePost({
+      idOrSlug,
+      action,
+      expectedVersion,
+      reason = "",
+      actor = null,
+      now = Date.now,
+    }) {
+      if (!["approve", "reject", "hide"].includes(action)) {
+        throw fail("Thao tác kiểm duyệt bài viết không hợp lệ.", 400);
+      }
+      const existing = await collection.findOne({
+        $or: [{ _id: idOrSlug }, { slug: idOrSlug }],
+      });
+      if (!existing) throw fail("Không tìm thấy bài viết.", 404);
+
+      const currentStatus = resolveBlogStatus(existing);
+      const currentVersion =
+        Number.isInteger(existing.version) && existing.version >= 1
+          ? existing.version
+          : 1;
+
+      if (
+        expectedVersion !== undefined &&
+        expectedVersion !== null &&
+        Number(expectedVersion) !== currentVersion
+      ) {
+        throw fail(
+          "Bài viết vừa được cập nhật ở nơi khác. Hãy tải lại trước khi thao tác.",
+          409,
+        );
+      }
+
+      const cleanReason = typeof reason === "string" ? reason.trim() : "";
+      if (
+        (action === "reject" || action === "hide") &&
+        (cleanReason.length < 10 || cleanReason.length > 1000)
+      ) {
+        throw fail("Lý do cần từ 10 đến 1000 ký tự.", 422);
+      }
+
+      const at = new Date(now());
+      const reviewer = actor?.username || actor?.id || "admin";
+      let nextStatus = currentStatus;
+      let patch = {};
+
+      if (action === "approve") {
+        if (currentStatus !== "pending" && !existing.pendingRevision) {
+          throw fail(
+            "Chỉ có thể duyệt bài viết đang ở trạng thái chờ duyệt.",
+            409,
+          );
+        }
+        nextStatus = "published";
+        const rev = existing.pendingRevision || null;
+        patch = {
+          ...(rev
+            ? {
+                titleVi: rev.titleVi ?? existing.titleVi,
+                titleRu: rev.titleRu ?? existing.titleRu,
+                excerptVi: rev.excerptVi ?? existing.excerptVi,
+                excerptRu: rev.excerptRu ?? existing.excerptRu,
+                sectionsVi: rev.sectionsVi ?? existing.sectionsVi,
+                sectionsRu: rev.sectionsRu ?? existing.sectionsRu,
+                previewRu: rev.previewRu ?? existing.previewRu,
+                category: rev.category ?? existing.category,
+                categoryLabel: rev.categoryLabel ?? existing.categoryLabel,
+                categoryLabelRu:
+                  rev.categoryLabelRu ?? existing.categoryLabelRu,
+                level: rev.level ?? existing.level,
+              }
+            : {}),
+          status: "published",
+          published: true,
+          publishedAt: existing.publishedAt || at,
+          rejectionReason: null,
+          hiddenReason: null,
+          pendingRevision: null,
+        };
+      } else if (action === "reject") {
+        if (currentStatus !== "pending") {
+          throw fail(
+            "Chỉ có thể từ chối bài viết đang ở trạng thái chờ duyệt.",
+            409,
+          );
+        }
+        nextStatus = "rejected";
+        patch = {
+          status: "rejected",
+          published: false,
+          rejectionReason: cleanReason,
+        };
+      } else if (action === "hide") {
+        if (currentStatus !== "published") {
+          throw fail("Chỉ có thể ẩn bài viết đang được xuất bản.", 409);
+        }
+        nextStatus = "hidden";
+        patch = {
+          status: "hidden",
+          published: false,
+          hiddenReason: cleanReason,
+        };
+      }
+
+      const historyEntry = {
+        action,
+        fromStatus: currentStatus,
+        toStatus: nextStatus,
+        version: currentVersion + 1,
+        ...(cleanReason ? { reason: cleanReason } : {}),
+        by: reviewer,
+        at,
+      };
+      const nextHistory = [
+        ...(Array.isArray(existing.reviewHistory)
+          ? existing.reviewHistory
+          : []),
+        historyEntry,
+      ].slice(-50);
+
+      const filter = {
+        _id: existing._id,
+        ...(currentVersion === 1
+          ? { $or: [{ version: 1 }, { version: { $exists: false } }] }
+          : { version: currentVersion }),
+      };
+      const updateSet = {
+        ...patch,
+        version: currentVersion + 1,
+        reviewedAt: at,
+        reviewedBy: reviewer,
+        reviewHistory: nextHistory,
+        updatedAt: at,
+      };
+      const res = await collection.updateOne(filter, { $set: updateSet });
+      if (!res.matchedCount) {
+        throw fail(
+          "Bài viết vừa được cập nhật ở nơi khác. Hãy tải lại trước khi thao tác.",
+          409,
+        );
+      }
+      return toPublicDoc({ ...existing, ...updateSet });
     },
 
     async createPost(body) {

@@ -505,3 +505,88 @@ export function BlogPostRow({ post, mutate, busy }) {
     </article>
   );
 }
+
+const FEEDBACK_LABELS = {
+  lesson: ["Nội dung bài học", "Учебный материал"],
+  feature: ["Tính năng", "Функции"],
+  bug: ["Báo lỗi", "Ошибка"],
+  other: ["Khác", "Другое"],
+};
+
+export function FeedbackRow({ item, mutate, busy }) {
+  const { lang, can } = useTrainer();
+  const cat = FEEDBACK_LABELS[item.category] || FEEDBACK_LABELS.other;
+  const isDone = item.status === "done";
+  return (
+    <article className="admin-row">
+      <div className="admin-row-main">
+        <div className="admin-row-head">
+          <strong>{pick(lang, cat[0], cat[1])}</strong>
+          <span className={isDone ? "badge" : "badge warn"}>
+            {isDone
+              ? pick(lang, "Đã xử lý", "Обработан")
+              : pick(lang, "Mới", "Новый")}
+          </span>
+          {item.username && <span className="badge">@{item.username}</span>}
+          {item.contact && <span className="tiny">{item.contact}</span>}
+        </div>
+        <p style={{ margin: "6px 0", whiteSpace: "pre-wrap" }}>
+          {item.message}
+        </p>
+        <p className="tiny">
+          {formatDate(item.createdAt, lang)}
+          {item.page ? ` · ${item.page}` : ""}
+        </p>
+      </div>
+      {can("FEEDBACK_MANAGE") && (
+        <div className="admin-row-actions">
+          <button
+            className="secondary"
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              mutate(
+                "feedback",
+                {
+                  action: "update",
+                  id: item.id,
+                  status: isDone ? "new" : "done",
+                },
+                isDone
+                  ? pick(lang, "Đã mở lại góp ý.", "Отзыв открыт снова.")
+                  : pick(
+                      lang,
+                      "Đã đánh dấu đã xử lý.",
+                      "Отмечено как обработанное.",
+                    ),
+              )
+            }
+          >
+            {isDone
+              ? pick(lang, "Mở lại", "Открыть снова")
+              : pick(lang, "Đã xử lý", "Обработан")}
+          </button>
+          <button
+            className="secondary"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (
+                window.confirm(
+                  pick(lang, "Xóa góp ý này?", "Удалить этот отзыв?"),
+                )
+              )
+                mutate(
+                  "feedback",
+                  { action: "delete", id: item.id },
+                  pick(lang, "Đã xóa góp ý.", "Отзыв удалён."),
+                );
+            }}
+          >
+            {pick(lang, "Xóa", "Удалить")}
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}

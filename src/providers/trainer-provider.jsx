@@ -29,6 +29,8 @@ export function TrainerProvider({ children }) {
   const pathname = usePathname();
   const [lang, setLangState] = useState(DEFAULT_LANG);
   const [status, setStatus] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [securityOpen, setSecurityOpen] = useState(false);
   const [setupSkipped, setSetupSkipped] = useState(false);
   const [settings, setSettings] = useState(defaultSettings);
   const [exam, setExam] = useState(null);
@@ -234,32 +236,69 @@ export function TrainerProvider({ children }) {
       })
       .catch(() => {});
 
-    fetch("/api/exam/draft", { cache: "no-store" })
+    fetch("/api/profile", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (cancelled || !data?.draft) return;
-        const { draft } = data;
-        if (!draft.exam || !draft.token || !Array.isArray(draft.answers))
-          return;
-        setExam((current) =>
-          current ? current : { ...draft.exam, token: draft.token },
-        );
-        setAnswers((current) => (current.length ? current : draft.answers));
-        setChecks((current) =>
-          current.length
-            ? current
-            : Array.isArray(draft.checks) &&
-                draft.checks.length === draft.exam.questions.length
-              ? draft.checks
-              : draft.exam.questions.map(() => null),
-        );
+        if (!cancelled && data?.profile) setProfile(data.profile);
       })
       .catch(() => {});
+
+    if (!user?.isAdmin) {
+      fetch("/api/exam/draft", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (cancelled || !data?.draft) return;
+          const { draft } = data;
+          if (!draft.exam || !draft.token || !Array.isArray(draft.answers))
+            return;
+          setExam((current) =>
+            current ? current : { ...draft.exam, token: draft.token },
+          );
+          setAnswers((current) => (current.length ? current : draft.answers));
+          setChecks((current) =>
+            current.length
+              ? current
+              : Array.isArray(draft.checks) &&
+                  draft.checks.length === draft.exam.questions.length
+                ? draft.checks
+                : draft.exam.questions.map(() => null),
+          );
+        })
+        .catch(() => {});
+    }
 
     return () => {
       cancelled = true;
     };
   }, [connected, status?.authRequired, user?.id, setLang]);
+
+  useEffect(() => {
+    if (!user) setProfile(null);
+  }, [user]);
+
+  const updateProfile = useCallback(
+    async (patch) => {
+      const data = await api("/api/profile", patch);
+      if (data?.profile) setProfile(data.profile);
+      return data?.profile;
+    },
+    [api],
+  );
+
+  const uploadAvatar = useCallback(
+    async (image) => {
+      const data = await api("/api/profile/avatar", { image });
+      if (data?.profile) setProfile(data.profile);
+      return data?.profile;
+    },
+    [api],
+  );
+
+  const removeAvatar = useCallback(async () => {
+    const data = await api("/api/profile/avatar", { action: "remove" });
+    if (data?.profile) setProfile(data.profile);
+    return data?.profile;
+  }, [api]);
 
   const saveDraftToDb = useCallback(
     (nextExam, nextAnswers, nextChecks) => {
@@ -337,6 +376,22 @@ export function TrainerProvider({ children }) {
     setError("");
   }, [pathname]);
 
+  useEffect(() => {
+    if (!pathname.startsWith("/admin")) return;
+    let cancelled = false;
+    fetch("/api/status", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((next) => {
+        if (!cancelled && next?.user) {
+          setStatus(next);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
   const isPublicBlog = pathname === "/" || pathname.startsWith("/blog");
   const needsAuth =
     !!status &&
@@ -346,9 +401,17 @@ export function TrainerProvider({ children }) {
     if (needsAuth && !isPublicBlog && pathname !== "/login") {
       router.replace("/login");
     } else if (!needsAuth && pathname === "/login") {
-      router.replace("/portal");
+      router.replace(user?.isAdmin ? "/admin" : "/portal");
+    } else if (
+      user?.isAdmin &&
+      !isPublicBlog &&
+      !pathname.startsWith("/admin") &&
+      pathname !== "/profile" &&
+      pathname !== "/login"
+    ) {
+      router.replace("/admin");
     }
-  }, [status, needsAuth, isPublicBlog, pathname, router]);
+  }, [status, needsAuth, isPublicBlog, pathname, router, user?.isAdmin]);
 
   function updateSettings(patch) {
     setSettings((s) => ({ ...s, ...patch }));
@@ -434,7 +497,11 @@ export function TrainerProvider({ children }) {
       setSetupSkipped(false);
       updateSettings({ mode: "ai" });
       router.push(
-        nextStatus.authRequired && !nextStatus.user ? "/login" : "/portal",
+        nextStatus.authRequired && !nextStatus.user
+          ? "/login"
+          : nextStatus.user?.isAdmin
+            ? "/admin"
+            : "/portal",
       );
     });
   }
@@ -450,7 +517,7 @@ export function TrainerProvider({ children }) {
       );
       setStatus((s) => ({ ...s, user: data.user, accountsConfigured: true }));
       setHistory([]);
-      router.push("/portal");
+      router.push(data.user?.isAdmin ? "/admin" : "/portal");
     });
   }
   async function logout() {
@@ -624,6 +691,12 @@ export function TrainerProvider({ children }) {
     isRu: lang === "ru",
     status,
     user,
+    profile,
+    updateProfile,
+    uploadAvatar,
+    removeAvatar,
+    securityOpen,
+    setSecurityOpen,
     can: (...codes) => hasPermissions(user, codes),
     authenticate,
     logout,

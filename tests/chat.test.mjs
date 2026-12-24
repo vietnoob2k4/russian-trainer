@@ -91,18 +91,20 @@ test("learners reach staff but not each other", async (t) => {
   const { anna, boris, teacher, admin } = people;
   const names = async (who) =>
     (await who.chat("people")).body.people.map((p) => p.username).sort();
-  assert.deepEqual(await names(anna), ["admin", "teacher"]);
-  assert.deepEqual(await names(teacher), ["admin", "anna", "boris"]);
+  // Admin does not participate in chat/study.
+  assert.deepEqual(await names(anna), ["teacher"]);
+  assert.deepEqual(await names(teacher), ["anna", "boris"]);
+  assert.equal((await admin.chat("people")).status, 403);
   const send = (who, to) => who.chat("send", { with: to, text: "Привет" });
   assert.equal((await send(anna, teacher.id)).status, 200);
   assert.equal((await send(teacher, anna.id)).status, 200);
-  for (const to of [boris.id, anna.id, "missing"])
+  for (const to of [boris.id, anna.id, admin.id, "missing"])
     assert.equal((await send(anna, to)).status, 403);
   for (const to of [undefined, "a:b", { $ne: null }])
     assert.equal((await send(anna, to)).status, 400);
   for (const text of [undefined, "  ", "x".repeat(2001), { $ne: 1 }])
     assert.equal(
-      (await anna.chat("send", { with: admin.id, text })).status,
+      (await anna.chat("send", { with: teacher.id, text })).status,
       400,
     );
   for (const action of ["people", "messages", "send", "read"])
@@ -114,23 +116,23 @@ test("learners reach staff but not each other", async (t) => {
     (await app.fetch(request("/api/chat/events", null))).status,
     401,
   );
-  assert.equal((await anna.chat("unknown", { with: admin.id })).status, 404);
+  assert.equal((await anna.chat("unknown", { with: teacher.id })).status, 404);
 });
 
 test("a conversation is readable by its two people only", async (t) => {
   const { people } = await fixture(t);
   const { anna, boris, teacher, admin } = people;
   await anna.chat("send", { with: teacher.id, text: "Секрет" });
-  // Nobody can name someone else's conversation, not even an administrator.
-  for (const outsider of [boris, admin])
-    for (const id of [anna.id, teacher.id])
-      assert.deepEqual(
-        (await outsider.chat("messages", { with: id })).body.messages,
-        [],
-      );
+  // Boris cannot read Anna's or Teacher's messages; admin has no chat access at all.
+  for (const id of [anna.id, teacher.id])
+    assert.deepEqual(
+      (await boris.chat("messages", { with: id })).body.messages,
+      [],
+    );
+  assert.equal((await admin.chat("messages", { with: anna.id })).status, 403);
   assert.equal(
     (
-      await admin.chat("messages", {
+      await boris.chat("messages", {
         with: `${anna.id}:${teacher.id}`,
       })
     ).status,
@@ -247,6 +249,30 @@ test("a question is copied from the sender's own attempt", async (t) => {
 test("losing the right or being locked stops chat", async (t) => {
   const f = await fixture(t);
   const { anna, teacher, admin } = f.people;
+  // Seed a custom role manager to test dynamic permission revocation on student role.
+  f.rows.accounts[0].roles = [
+    {
+      code: "role_mgr",
+      name: "Role Manager",
+      permissions: ["ROLE_VIEW", "ROLE_MANAGE", "CHAT_USE"],
+      active: true,
+    },
+  ];
+  await f.accounts.manageUser(
+    {
+      action: "create",
+      username: "rolemgr",
+      password: "test-chat-password",
+      roles: ["role_mgr"],
+    },
+    f.admin,
+  );
+  const mgrLogin = await f.accounts.login({
+    username: "rolemgr",
+    password: "test-chat-password",
+  });
+  const mgrCookie = `russo.account=${await f.accounts.createSession(mgrLogin)}`;
+
   await anna.chat("send", { with: teacher.id, text: "Привет" });
   const user = (body) => admin.post("/api/admin/users", body);
   await user({
@@ -264,17 +290,26 @@ test("losing the right or being locked stops chat", async (t) => {
     (p) => p.id === teacher.id,
   );
   assert.equal(person.canSend, false);
-  await admin.post("/api/admin/roles", {
-    action: "update",
-    code: "student",
-    permissions: [],
-  });
+  const roleRes = await f.app.fetch(
+    request(
+      "/api/admin/roles",
+      {
+        action: "update",
+        code: "student",
+        permissions: [],
+      },
+      mgrCookie,
+    ),
+  );
+  assert.equal(roleRes.status, 200);
   const refused = await anna.chat("people");
   assert.equal(refused.status, 403);
   assert.equal(refused.body.code, "FORBIDDEN");
   // Database errors are not passed on.
   f.state.failWritesTo = "chat_messages";
-  const failed = await admin.chat("send", { with: teacher.id, text: "x" });
+  const failed = await f.app.fetch(
+    request("/api/chat/send", { with: teacher.id, text: "x" }, mgrCookie),
+  );
   assert.ok(failed.status >= 400);
-  assert.ok(!JSON.stringify(failed.body).includes("write failed"));
+  assert.ok(!(await failed.text()).includes("write failed"));
 });

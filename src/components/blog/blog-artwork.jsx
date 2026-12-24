@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
 import { speakRussian } from "@/lib/client/speech";
+import { DAILY_VOCAB } from "@/lib/shared/blog-daily-vocab";
 import { pick } from "@/lib/shared/i18n";
 import { BlogMiniCalendar } from "./blog-calendar";
 
@@ -529,6 +531,39 @@ export function BlogStickyLeft({
   onSelectTab,
 }) {
   const { lang } = useTrainer();
+  const [wordIndex, setWordIndex] = useState(0);
+
+  useEffect(() => {
+    if (DAILY_VOCAB.length <= 1) return;
+    let prev = -1;
+    try {
+      prev = Number(sessionStorage.getItem("blog-left-word-idx") ?? -1);
+    } catch {
+      /* Ignore storage errors. */
+    }
+    let next = Math.floor(Math.random() * DAILY_VOCAB.length);
+    if (next === prev) {
+      next =
+        (next + 1 + Math.floor(Math.random() * (DAILY_VOCAB.length - 1))) %
+        DAILY_VOCAB.length;
+    }
+    setWordIndex(next);
+    try {
+      sessionStorage.setItem("blog-left-word-idx", String(next));
+    } catch {
+      /* Ignore storage errors. */
+    }
+  }, []);
+
+  const dailyWord = DAILY_VOCAB[wordIndex] || DAILY_VOCAB[0];
+  const wordMeaning = `${dailyWord.phonetic} · ${pick(lang, dailyWord.meaningVi, dailyWord.meaningRu)}`;
+  const speakTitle = pick(
+    lang,
+    "Nhấn để nghe phát âm tiếng Nga",
+    "Нажмите, чтобы прослушать",
+  );
+  const speakHint = pick(lang, "Nghe phát âm", "Озвучить");
+
   const handlePick = (tabId) => {
     onSelectTab?.(tabId);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -595,11 +630,21 @@ export function BlogStickyLeft({
           </button>
         </div>
 
-        <div className="xhcn-stamp-mini">
-          <small>ПОЧТА СССР · 1975</small>
-          <strong lang="ru">Я · Б · Ё</strong>
-          <span>{pick(lang, "Chữ cái mỗi ngày", "Буква каждый день")}</span>
-        </div>
+        <button
+          type="button"
+          className="xhcn-stamp-mini blog-pocket-phrase-btn"
+          onClick={() => speakRussian(dailyWord.word)}
+          title={speakTitle}
+        >
+          <small>
+            {pick(lang, "TỪ MỚI", "СЛОВО ДНЯ")} · {dailyWord.level}
+          </small>
+          <strong lang="ru">{dailyWord.word}</strong>
+          <span>{wordMeaning}</span>
+          <span className="blog-rail-speak-hint" aria-hidden="true">
+            🔊 {speakHint}
+          </span>
+        </button>
       </aside>
     );
   }
@@ -655,22 +700,251 @@ export function BlogStickyLeft({
         </button>
       </div>
 
-      <div className="blog-rail-letter-widget">
+      <button
+        type="button"
+        className="blog-rail-letter-widget blog-pocket-phrase-btn"
+        onClick={() => speakRussian(dailyWord.word)}
+        title={speakTitle}
+      >
         <div className="blog-rail-title">
-          {pick(lang, "Chữ cái hôm nay", "Буква дня")}
+          {pick(lang, "Từ mới hôm nay", "Слово дня")} · {dailyWord.level}
         </div>
-        <div className="blog-rail-letter-big" lang="ru">
-          Я я
+        <div className="blog-rail-word-big" lang="ru">
+          {dailyWord.word}
         </div>
-        <div className="blog-rail-letter-sub">
-          {pick(
-            lang,
-            "Đọc là /ya/ · Nghĩa là «tôi» trong tiếng Nga",
-            "Читается /я/ · Последняя буква алфавита и местоимение «я»",
-          )}
+        <div className="blog-rail-letter-sub">{wordMeaning}</div>
+        <div className="blog-rail-speak-hint" aria-hidden="true">
+          🔊 {speakHint}
         </div>
-      </div>
+      </button>
     </aside>
+  );
+}
+
+const FEEDBACK_CATEGORIES = [
+  ["lesson", "Nội dung bài học", "Учебный материал"],
+  ["feature", "Đề xuất tính năng", "Идея / функция"],
+  ["bug", "Báo lỗi", "Сообщить об ошибке"],
+  ["other", "Góp ý khác", "Другое"],
+];
+
+function BlogFeedbackWidget({ isXhcn, user }) {
+  const { lang } = useTrainer();
+  const [open, setOpen] = useState(false);
+  const [category, setCategory] = useState("lesson");
+  const [message, setMessage] = useState("");
+  const [contact, setContact] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const trimmed = message.trim();
+    if (trimmed.length < 3) {
+      setError(
+        pick(
+          lang,
+          "Vui lòng nhập tối thiểu 3 ký tự.",
+          "Введите минимум 3 символа.",
+        ),
+      );
+      return;
+    }
+    setSending(true);
+    setError("");
+    try {
+      const res = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category,
+          message: trimmed,
+          contact: user ? "" : contact.trim(),
+          page: typeof window !== "undefined" ? window.location.pathname : "/",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          data.error ||
+            pick(
+              lang,
+              "Không gửi được góp ý. Hãy thử lại.",
+              "Не удалось отправить отзыв. Попробуйте снова.",
+            ),
+        );
+      }
+      setSent(true);
+      setMessage("");
+      setContact("");
+    } catch (err) {
+      setError(
+        err.message ||
+          pick(
+            lang,
+            "Không gửi được góp ý. Hãy thử lại.",
+            "Не удалось отправить отзыв. Попробуйте снова.",
+          ),
+      );
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div
+      className={
+        isXhcn
+          ? "xhcn-feedback-card blog-feedback-card"
+          : "blog-rail-card blog-feedback-card"
+      }
+    >
+      <div className="blog-feedback-head">
+        <div className={isXhcn ? "xhcn-feedback-title" : "blog-rail-title"}>
+          {isXhcn
+            ? pick(lang, "★ HÒM THƯ GÓP Ý", "★ ПОЧТА ОТЗЫВОВ")
+            : pick(lang, "Góp ý & Đề xuất", "Отзыв и идеи")}
+        </div>
+        {open && (
+          <button
+            type="button"
+            className="blog-feedback-close"
+            onClick={() => {
+              setOpen(false);
+              setError("");
+            }}
+            aria-label={pick(lang, "Đóng góp ý", "Закрыть форму отзыва")}
+          >
+            ×
+          </button>
+        )}
+      </div>
+
+      {!open ? (
+        <>
+          <p className="blog-feedback-desc">
+            {pick(
+              lang,
+              "Báo lỗi hoặc chia sẻ ý tưởng để Russo tốt hơn mỗi ngày.",
+              "Сообщите об ошибке или предложите идею для улучшения.",
+            )}
+          </p>
+          <button
+            type="button"
+            className={
+              isXhcn ? "xhcn-feedback-trigger" : "blog-feedback-trigger"
+            }
+            onClick={() => {
+              setOpen(true);
+              setSent(false);
+              setError("");
+            }}
+          >
+            {pick(lang, "✉ Viết góp ý", "✉ Написать отзыв")}
+          </button>
+        </>
+      ) : sent ? (
+        <div className="blog-feedback-sent" role="status">
+          <p>
+            {pick(
+              lang,
+              "✓ Cảm ơn bạn! Góp ý đã được ghi nhận.",
+              "✓ Спасибо! Ваш отзыв сохранён.",
+            )}
+          </p>
+          <div className="blog-feedback-actions">
+            <button
+              type="button"
+              className="blog-feedback-secondary"
+              onClick={() => setSent(false)}
+            >
+              {pick(lang, "Gửi thêm", "Ещё")}
+            </button>
+            <button
+              type="button"
+              className="blog-feedback-secondary"
+              onClick={() => {
+                setOpen(false);
+                setSent(false);
+              }}
+            >
+              {pick(lang, "Đóng", "Закрыть")}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form className="blog-feedback-form" onSubmit={handleSubmit}>
+          <select
+            aria-label={pick(lang, "Loại góp ý", "Категория отзыва")}
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            {FEEDBACK_CATEGORIES.map(([key, vi, ru]) => (
+              <option key={key} value={key}>
+                {pick(lang, vi, ru)}
+              </option>
+            ))}
+          </select>
+          <textarea
+            rows={3}
+            required
+            minLength={3}
+            maxLength={1000}
+            aria-label={pick(lang, "Nội dung góp ý", "Текст отзыва")}
+            placeholder={pick(
+              lang,
+              "Nhập góp ý của bạn…",
+              "Напишите ваш отзыв…",
+            )}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+          />
+          {user ? (
+            <div className="blog-feedback-user">
+              {pick(
+                lang,
+                `Gửi với tài khoản @${user.username}`,
+                `От имени @${user.username}`,
+              )}
+            </div>
+          ) : (
+            <input
+              type="text"
+              maxLength={120}
+              aria-label={pick(
+                lang,
+                "Tên hoặc liên hệ (không bắt buộc)",
+                "Имя или контакт (необязательно)",
+              )}
+              placeholder={pick(
+                lang,
+                "Tên / Email (không bắt buộc)",
+                "Имя / Email (необязательно)",
+              )}
+              value={contact}
+              onChange={(e) => setContact(e.target.value)}
+            />
+          )}
+          {error && (
+            <p className="blog-feedback-error" role="alert">
+              {error}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={sending}
+            className={
+              isXhcn ? "xhcn-feedback-trigger" : "blog-feedback-submit"
+            }
+          >
+            {sending
+              ? pick(lang, "Đang gửi…", "Отправка…")
+              : pick(lang, "Gửi góp ý", "Отправить")}
+          </button>
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -762,6 +1036,8 @@ export function BlogStickyRight({
             )}
           </span>
         </button>
+
+        <BlogFeedbackWidget isXhcn={isXhcn} user={user} />
       </aside>
     );
   }
@@ -824,6 +1100,8 @@ export function BlogStickyRight({
           )}
         </div>
       </button>
+
+      <BlogFeedbackWidget isXhcn={isXhcn} user={user} />
     </aside>
   );
 }

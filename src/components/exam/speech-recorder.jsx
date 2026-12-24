@@ -111,7 +111,7 @@ export function SpeechRecorder({ index }) {
         const value = {
           audio,
           url,
-          mime: next.mimeType.split(";")[0],
+          mime: (next.mimeType || mime || "audio/webm").split(";")[0],
           saved: false,
         };
         updateSpeechDraft(index, value);

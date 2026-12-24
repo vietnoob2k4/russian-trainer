@@ -44,6 +44,8 @@ export function QuestionMedia({ question }) {
             controls
             preload="none"
             src={"/api/assets/" + question.audioId}
+            onLoadStart={() => setError(false)}
+            onCanPlay={() => setError(false)}
             onError={() => setError(true)}
           />
           <div className="audio-rates">

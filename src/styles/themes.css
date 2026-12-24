@@ -612,12 +612,54 @@
   font-size: 16px;
   color: #b21822;
   margin-bottom: 3px;
+  overflow-wrap: anywhere;
 }
 .xhcn-stamp-mini span {
   display: block;
   font-size: 11px;
   color: #6e4f46;
   line-height: 1.35;
+}
+.xhcn-stamp-mini .blog-rail-speak-hint {
+  display: inline-flex;
+  margin-top: 6px;
+  background: #f5dfb0;
+  color: #800d15;
+}
+.xhcn-feedback-card {
+  background: #fff6dc;
+  border: 2px solid #b21822;
+  border-radius: 14px;
+  padding: 13px 12px;
+  box-shadow: 4px 4px 0 #dfc487;
+  display: flex;
+  flex-direction: column;
+}
+.xhcn-feedback-title {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #800d15;
+}
+.xhcn-feedback-trigger {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1.5px solid #800d15;
+  background: #ffd24c;
+  color: #6b080e;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 140ms ease;
+}
+.xhcn-feedback-trigger:hover:not(:disabled) {
+  background: #ffe07d;
+  transform: translateY(-1px);
+}
+.xhcn-feedback-trigger:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 /* Article Reader XHCN 70s Overrides */
@@ -851,4 +893,28 @@
 }
 .blog-cal-comment.is-xhcn .blog-cal-comment-week {
   border-top-color: #dfc487;
+}
+[data-theme="red-gold"] .user-menu-trigger {
+  background: #ffdf70;
+  color: #750c14;
+  border: 1.5px solid #9e6e14;
+  box-shadow: 2px 2px 0 #800d15;
+}
+[data-theme="red-gold"] .user-menu-caret {
+  color: #750c14;
+}
+[data-theme="red-gold"] .user-menu-dropdown {
+  background: #fff9eb;
+  border: 2px solid #800d15;
+  box-shadow: 5px 5px 0 #d9a126;
+}
+[data-theme="red-gold"] .user-menu-header {
+  background: #fff1cc;
+  border-bottom-color: #e6c675;
+}
+[data-theme="red-gold"] .user-menu-item:hover:not(:disabled) {
+  background: #fff0c2;
+}
+[data-theme="red-gold"] .user-menu-item.is-danger:hover:not(:disabled) {
+  background: #fde4e1;
 }

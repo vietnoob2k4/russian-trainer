@@ -2,6 +2,7 @@ import "@/styles/globals.css";
 import "@/styles/themes.css";
 import "@/styles/responsive.css";
 import "@/styles/chat.css";
+import "@/styles/admin.css";
 import { TrainerProvider } from "@/providers/trainer-provider";
 import { ChatProvider } from "@/providers/chat-provider";
 import { AppShell } from "@/components/layout/app-shell";

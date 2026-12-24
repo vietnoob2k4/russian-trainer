@@ -173,7 +173,8 @@
   .sidebar .workspace-label,
   .sidebar .nav-label,
   .sidebar .sidebar-card,
-  .sidebar .sidebar-footer > div,
+  .sidebar .sidebar-footer-meta,
+  .sidebar .sidebar-footer-logout,
   .sidebar #database-settings:disabled {
     display: none;
   }
@@ -299,9 +300,16 @@
     gap: 8px;
     justify-content: flex-start;
   }
-  .shell > header .account-actions {
+  .shell > header .user-menu {
     margin-left: auto;
-    gap: 8px;
+  }
+  .profile-layout,
+  .profile-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .profile-form-footer {
+    flex-direction: column;
+    align-items: stretch;
   }
   .theme-dropdown-text {
     display: none;

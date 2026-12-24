@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { usePathname } from "next/navigation";
@@ -12,14 +11,24 @@ import { CyrillicKeyboard } from "@/components/exam/cyrillic-keyboard";
 import { AccountSecurityDialog } from "./account-security-dialog";
 import { ThemeSwitch } from "./theme-switch";
 import { LanguageSwitch } from "./language-switch";
+import { UserMenu, UserAvatarBadge } from "./user-menu";
+import { AdminShell } from "@/components/admin/admin-shell";
 import { pick } from "@/lib/shared/i18n";
 
 export function AppShell({ children }) {
   const pathname = usePathname();
   const trainer = useTrainer();
   const chat = useChat();
-  const [securityOpen, setSecurityOpen] = useState(false);
-  const { status, setupSkipped, connected, busy, lang } = trainer;
+  const {
+    status,
+    setupSkipped,
+    connected,
+    busy,
+    lang,
+    profile,
+    securityOpen,
+    setSecurityOpen,
+  } = trainer;
   const learning = [
     // path, icon, label, short label for the phone navigation bar
     [
@@ -76,6 +85,9 @@ export function AppShell({ children }) {
   if (showAuthScreen) {
     return <AuthScreen />;
   }
+  if (trainer.user?.isAdmin) {
+    return <AdminShell>{children}</AdminShell>;
+  }
   const links = adminSections(trainer.user).length
     ? [
         ...navigation,
@@ -92,11 +104,13 @@ export function AppShell({ children }) {
     .join(", ");
   const title =
     links.find(([path]) => path === pathname)?.[2] ||
-    (pathname.startsWith("/history/")
-      ? pick(lang, "Xem lại bài", "Разбор попытки")
-      : pathname === "/exam"
-        ? pick(lang, "Làm bài", "Задание")
-        : pick(lang, "Kết quả", "Результаты"));
+    (pathname === "/profile"
+      ? pick(lang, "Thông tin cá nhân", "Личный профиль")
+      : pathname.startsWith("/history/")
+        ? pick(lang, "Xem lại bài", "Разбор попытки")
+        : pathname === "/exam"
+          ? pick(lang, "Làm bài", "Задание")
+          : pick(lang, "Kết quả", "Результаты"));
   return (
     <>
       <aside className="sidebar">
@@ -213,22 +227,56 @@ export function AppShell({ children }) {
           </div>
         </div>
         <div className="sidebar-footer">
-          <span className="avatar">
-            {trainer.user?.username?.[0]?.toUpperCase() || "Я"}
-          </span>
-          <div>
-            {trainer.user?.username ||
-              pick(lang, "Người học tiếng Nga", "Ученик Russo")}
-            <small>
-              {trainer.user
-                ? roleNames
-                : pick(
-                    lang,
-                    "Hành trình của riêng bạn",
-                    "Ваш маршрут обучения",
-                  )}
-            </small>
-          </div>
+          <Link
+            href="/profile"
+            className="sidebar-footer-profile"
+            title={pick(lang, "Thông tin cá nhân", "Личный профиль")}
+          >
+            <UserAvatarBadge
+              profile={profile}
+              user={trainer.user}
+              size="sm"
+              className="avatar"
+            />
+            <div className="sidebar-footer-meta">
+              {profile?.fullName?.trim() ||
+                trainer.user?.username ||
+                pick(lang, "Người học tiếng Nga", "Ученик Russo")}
+              <small>
+                {trainer.user
+                  ? roleNames
+                  : pick(
+                      lang,
+                      "Hành trình của riêng bạn",
+                      "Ваш маршрут обучения",
+                    )}
+              </small>
+            </div>
+          </Link>
+          {trainer.user && (
+            <button
+              type="button"
+              className="sidebar-footer-logout"
+              disabled={busy}
+              onClick={trainer.logout}
+              title={pick(lang, "Đăng xuất", "Выйти")}
+              aria-label={pick(lang, "Đăng xuất", "Выйти")}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+            </button>
+          )}
         </div>
       </aside>
       <div className="shell">
@@ -244,25 +292,7 @@ export function AppShell({ children }) {
             <LanguageSwitch compact />
             <ThemeSwitch />
             {trainer.user ? (
-              <div className="account-actions">
-                <span className="account-label" title={trainer.user.username}>
-                  {trainer.user.username} · {roleNames}
-                </span>
-                <button
-                  className="secondary"
-                  disabled={busy}
-                  onClick={() => setSecurityOpen(true)}
-                >
-                  {pick(lang, "Bảo mật", "Пароль")}
-                </button>
-                <button
-                  className="secondary"
-                  disabled={busy || trainer.recordingActive}
-                  onClick={trainer.logout}
-                >
-                  {pick(lang, "Đăng xuất", "Выйти")}
-                </button>
-              </div>
+              <UserMenu />
             ) : (
               <span className="header-note">
                 Привет! <span aria-hidden="true">☀</span>{" "}

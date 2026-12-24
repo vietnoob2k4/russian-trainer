@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createAccountStore } from "../src/lib/server/auth/accounts.mjs";
+import { createAdminStore } from "../src/lib/server/admin/admin.mjs";
+import { createProfileStore } from "../src/lib/server/auth/profile-store.mjs";
+import {
+  decodeAvatarImage,
+  signCloudinaryParams,
+  uploadAvatarToCloudinary,
+} from "../src/lib/server/media/cloudinary.mjs";
 import { createBackend } from "../src/lib/server/http/api-handler.mjs";
 import { createExamStore } from "../src/lib/server/db/database.mjs";
 import service from "../src/lib/server/exam/exam-service.mjs";
@@ -25,8 +32,12 @@ const cookieOf = (response) => response.headers.get("set-cookie").split(";")[0];
 function fixture(now = Date.now) {
   const { db, rows, state } = fakeDatabase();
   const accounts = createAccountStore(db, now);
+  const admin = createAdminStore(db, now);
+  const profile = createProfileStore(db, now);
   const connection = {
     accounts,
+    admin,
+    profile,
     store: createExamStore(db),
     forUser: (id) => createExamStore(db, `app-user:${id}`),
     close: async () => {},
@@ -127,8 +138,50 @@ test("server enforces roles, shares saved exams, isolates attempts and revokes l
   const setup = await app.fetch(request("/api/auth/setup", credentials));
   assert.equal(setup.status, 200);
   assert.match(setup.headers.get("set-cookie"), /HttpOnly; SameSite=Strict/);
-  const teacherCookie = cookieOf(setup);
-  const teacher = (await setup.json()).user;
+  const adminCookie = cookieOf(setup);
+  const adminUser = (await setup.json()).user;
+
+  // Admin cannot access study/exam endpoints (403 ADMIN_NO_STUDY).
+  assert.equal(
+    (await app.fetch(request("/api/exams/seed", {}, adminCookie))).status,
+    403,
+  );
+  assert.equal(
+    (await app.fetch(request("/api/exams", {}, adminCookie))).status,
+    403,
+  );
+  assert.equal(
+    (await app.fetch(request("/api/history", {}, adminCookie))).status,
+    403,
+  );
+  assert.equal(
+    (await app.fetch(request("/api/stats", undefined, adminCookie))).status,
+    403,
+  );
+
+  // Admin creates a non-admin teacher account who can seed/manage study content.
+  const createAuthor = await app.fetch(
+    request(
+      "/api/admin/users",
+      {
+        action: "create",
+        username: "author1",
+        password: "author-password-123",
+        role: "teacher",
+      },
+      adminCookie,
+    ),
+  );
+  assert.equal(createAuthor.status, 200);
+  const teacherLogin = await app.fetch(
+    request("/api/auth/login", {
+      username: "author1",
+      password: "author-password-123",
+    }),
+  );
+  assert.equal(teacherLogin.status, 200);
+  const teacherCookie = cookieOf(teacherLogin);
+
   const login = await app.fetch(
     request("/api/auth/login", { ...credentials.student, role: "teacher" }),
   );
@@ -212,10 +265,10 @@ test("server enforces roles, shares saved exams, isolates attempts and revokes l
   assert.equal(
     (
       await (
-        await restarted.fetch(request("/api/status", undefined, teacherCookie))
+        await restarted.fetch(request("/api/status", undefined, adminCookie))
       ).json()
     ).user.id,
-    teacher.id,
+    adminUser.id,
   );
   assert.equal(
     (await app.fetch(request("/api/auth/logout", {}, studentCookie))).status,
@@ -456,4 +509,177 @@ test("forgot-password request, one-time recovery code, master recovery and self-
     ).status,
     200,
   );
+});
+
+test("ensureDevAdmin creates a hashed admin account when absent and leaves existing accounts untouched", async () => {
+  const f = fixture();
+  assert.deepEqual(await f.accounts.ensureDevAdmin("devadmin", "12345678"), {
+    created: false,
+  });
+  await f.accounts.setup(credentials);
+
+  const created = await f.accounts.ensureDevAdmin("devadmin", "12345678");
+  assert.deepEqual(created, { created: true, username: "devadmin" });
+  assert.ok(!JSON.stringify(f.rows.accounts).includes("12345678"));
+
+  const devAdmin = await f.accounts.login({
+    username: "devadmin",
+    password: "12345678",
+  });
+  assert.equal(devAdmin.isAdmin, true);
+  assert.equal(devAdmin.username, "devadmin");
+
+  // Does not overwrite an existing user's password.
+  assert.deepEqual(
+    await f.accounts.ensureDevAdmin("devadmin", "other-password"),
+    { created: false },
+  );
+  await assert.rejects(
+    () =>
+      f.accounts.login({
+        username: "devadmin",
+        password: "other-password",
+      }),
+    { status: 401 },
+  );
+});
+
+test("createAccountStore skips temporary lockout when lockout option is false", async () => {
+  const { db } = fakeDatabase();
+  const accounts = createAccountStore(db, Date.now, { lockout: false });
+  await accounts.initialize();
+  await accounts.setup(credentials);
+
+  for (let i = 0; i < 7; i++) {
+    await assert.rejects(
+      () =>
+        accounts.login({
+          username: credentials.student.username,
+          password: "wrong-password",
+        }),
+      { status: 401 },
+    );
+  }
+
+  const ok = await accounts.login(credentials.student);
+  assert.equal(ok.username, credentials.student.username);
+});
+
+test("/api/profile persists and validates user profile info per account", async (t) => {
+  const f = fixture();
+  const app = f.backend();
+  t.after(() => app.close());
+  await f.accounts.setup(credentials);
+
+  assert.equal((await app.fetch(request("/api/profile"))).status, 401);
+
+  const loginRes = await app.fetch(
+    request("/api/auth/login", credentials.student),
+  );
+  const cookie = cookieOf(loginRes);
+
+  const initialRes = await app.fetch(
+    request("/api/profile", undefined, cookie),
+  );
+  assert.equal(initialRes.status, 200);
+  const initialData = await initialRes.json();
+  assert.equal(initialData.profile.targetLevel, "A2");
+  assert.equal(initialData.profile.avatarColor, "crimson");
+
+  const badEmail = await app.fetch(
+    request("/api/profile", { email: "not-an-email" }, cookie),
+  );
+  assert.equal(badEmail.status, 400);
+
+  const saveRes = await app.fetch(
+    request(
+      "/api/profile",
+      {
+        fullName: "Nguyễn Minh Anh",
+        email: "anh@example.com",
+        phone: "0901234567",
+        targetLevel: "B2",
+        studyGoal: "Thi TORFL B2",
+        bio: "Ôn luyện mỗi tối.",
+        avatarColor: "forest",
+      },
+      cookie,
+    ),
+  );
+  assert.equal(saveRes.status, 200);
+  const saved = await saveRes.json();
+  assert.equal(saved.profile.fullName, "Nguyễn Minh Anh");
+  assert.equal(saved.profile.targetLevel, "B2");
+  assert.equal(saved.profile.avatarColor, "forest");
+
+  const reloadRes = await app.fetch(request("/api/profile", undefined, cookie));
+  assert.equal((await reloadRes.json()).profile.fullName, "Nguyễn Minh Anh");
+
+  // Rejects non-Cloudinary URLs
+  const badAvatarUrl = await app.fetch(
+    request(
+      "/api/profile",
+      { avatarUrl: "https://evil.example/a.png" },
+      cookie,
+    ),
+  );
+  assert.equal(badAvatarUrl.status, 400);
+
+  // Avatar upload rejects bad data URL and reports missing Cloudinary config
+  const badDataUrl = await app.fetch(
+    request("/api/profile/avatar", { image: "not-an-image" }, cookie),
+  );
+  assert.equal(badDataUrl.status, 400);
+
+  const validPng =
+    "data:image/png;base64," +
+    Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+    ]).toString("base64");
+  const missingCloud = await app.fetch(
+    request("/api/profile/avatar", { image: validPng }, cookie),
+  );
+  assert.equal(missingCloud.status, 503);
+});
+
+test("Cloudinary avatar helper signs params and uploads decoded image", async () => {
+  const validPng =
+    "data:image/png;base64," +
+    Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+    ]).toString("base64");
+  const { buffer, mime } = decodeAvatarImage(validPng);
+  assert.equal(mime, "image/png");
+
+  const sig = signCloudinaryParams({ b: "2", a: "1" }, "secret");
+  assert.equal(sig.length, 40);
+
+  let calledUrl = "";
+  const result = await uploadAvatarToCloudinary({
+    buffer,
+    mime,
+    userId: "u-1",
+    env: { CLOUDINARY_URL: "cloudinary://mykey:mysecret@mycloud" },
+    now: () => 1700000000000,
+    fetchImpl: async (url) => {
+      calledUrl = url;
+      return new Response(
+        JSON.stringify({
+          secure_url:
+            "https://res.cloudinary.com/mycloud/image/upload/v1/russo-avatars/avatar_u-1.png",
+          public_id: "russo-avatars/avatar_u-1",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    },
+  });
+  assert.equal(
+    calledUrl,
+    "https://api.cloudinary.com/v1_1/mycloud/image/upload",
+  );
+  assert.equal(
+    result.url,
+    "https://res.cloudinary.com/mycloud/image/upload/v1/russo-avatars/avatar_u-1.png",
+  );
+  assert.equal(result.publicId, "russo-avatars/avatar_u-1");
 });

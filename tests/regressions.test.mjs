@@ -53,7 +53,7 @@ function fixture({ password = "db-password", env = {} } = {}) {
 }
 async function signIn(app) {
   const response = await app.fetch(
-    request("/api/auth/login", credentials.teacher),
+    request("/api/auth/login", credentials.student),
   );
   assert.equal(response.status, 200);
   return cookieOf(response);

@@ -93,9 +93,28 @@ export const modules = [
     name: ["Bài viết Blog", "Блог"],
     operations: [
       ["BLOG_VIEW", "Xem danh sách bài viết", "Видеть список статей"],
+      [
+        "BLOG_MODERATE",
+        "Duyệt, từ chối và ẩn bài viết",
+        "Одобрять, отклонять и скрывать статьи",
+      ],
       ["BLOG_CREATE", "Tạo bài viết", "Создавать статьи"],
       ["BLOG_UPDATE", "Sửa, ẩn và hiện bài viết", "Изменять и скрывать статьи"],
       ["BLOG_DELETE", "Xóa bài viết", "Удалять статьи"],
+    ],
+  },
+  {
+    code: "FEEDBACK",
+    section: "feedback",
+    view: "FEEDBACK_VIEW",
+    name: ["Góp ý", "Отзывы"],
+    operations: [
+      ["FEEDBACK_VIEW", "Xem góp ý của người đọc", "Видеть отзывы читателей"],
+      [
+        "FEEDBACK_MANAGE",
+        "Đánh dấu đã xử lý và xóa góp ý",
+        "Отмечать и удалять отзывы",
+      ],
     ],
   },
   {
@@ -127,9 +146,33 @@ export const allPermissions = modules.flatMap((module) =>
 );
 
 export const ADMIN_ROLE = "admin";
-/** `admin` always holds every operation; the other two are only defaults. */
+export const ADMIN_PERMISSIONS = [
+  "OVERVIEW_VIEW",
+  "USER_VIEW",
+  "USER_CREATE",
+  "USER_UPDATE",
+  "USER_PASSWORD",
+  "ROLE_VIEW",
+  "ROLE_MANAGE",
+  "EXAM_VIEW",
+  "EXAM_MANAGE",
+  "QUESTION_VIEW",
+  "BLOG_VIEW",
+  "BLOG_MODERATE",
+  "BLOG_CREATE",
+  "BLOG_UPDATE",
+  "BLOG_DELETE",
+  "FEEDBACK_VIEW",
+  "FEEDBACK_MANAGE",
+  "ATTEMPT_VIEW",
+  "SETTINGS_VIEW",
+];
+/** `admin` holds explicit operational permissions; no study or exam taking. */
 export const builtInRoles = {
-  admin: { name: ["Quản trị viên", "Администратор"] },
+  admin: {
+    name: ["Quản trị viên", "Администратор"],
+    permissions: ADMIN_PERMISSIONS,
+  },
   teacher: {
     name: ["Người ra đề", "Составитель"],
     permissions: ["EXAM_GENERATE", "EXAM_SEED", "CHAT_USE", "CHAT_ANYONE"],
@@ -150,7 +193,7 @@ export const hasPermissions = (user, codes) =>
 
 /** Whether `actor` may hand out, or act on someone holding, these rights. */
 export const covers = (actor, { isAdmin, permissions }) =>
-  !!actor?.isAdmin || (!isAdmin && hasPermissions(actor, permissions));
+  isAdmin ? !!actor?.isAdmin : hasPermissions(actor, permissions);
 
 /** The admin menu of one user: the modules whose section they may open. */
 export const adminSections = (user) =>

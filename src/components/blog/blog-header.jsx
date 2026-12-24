@@ -43,9 +43,11 @@ export function BlogHeader({
     return () => window.removeEventListener("scroll", onScroll);
   }, [showBackToBlog]);
 
-  const portalHref = user ? "/portal" : "/login";
+  const portalHref = user ? (user.isAdmin ? "/admin" : "/portal") : "/login";
   const portalLabel = user
-    ? pick(lang, "Cổng người học", "Портал")
+    ? user.isAdmin
+      ? pick(lang, "Khu quản trị", "Админ-панель")
+      : pick(lang, "Cổng người học", "Портал")
     : pick(lang, "Cổng người học", "Вход для учеников");
 
   return (

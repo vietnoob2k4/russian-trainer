@@ -19,6 +19,7 @@ import {
 } from "./blog-artwork";
 import { speakRussian } from "@/lib/client/speech";
 import { DAILY_VOCAB } from "@/lib/shared/blog-daily-vocab";
+import { DAILY_PROVERBS } from "@/lib/shared/blog-daily-proverbs";
 
 const PAGE_SIZE = 12;
 
@@ -37,7 +38,23 @@ export function BlogScreen({
   const [selectedDate, setSelectedDate] = useState(null);
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const portalHref = user ? "/portal" : "/login";
+  const [proverbIdx, setProverbIdx] = useState(0);
+  const [proverbPaused, setProverbPaused] = useState(false);
+  const portalHref = user ? (user.isAdmin ? "/admin" : "/portal") : "/login";
+
+  useEffect(() => {
+    setProverbIdx(Math.floor(Math.random() * DAILY_PROVERBS.length));
+  }, []);
+
+  useEffect(() => {
+    if (proverbPaused) return;
+    const timer = setInterval(() => {
+      setProverbIdx((cur) => (cur + 1) % DAILY_PROVERBS.length);
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [proverbPaused]);
+
+  const activeProverb = DAILY_PROVERBS[proverbIdx] || DAILY_PROVERBS[0];
 
   const primaryTabs = [
     { id: "articles", label: pick(lang, "Bài viết", "Статьи") },
@@ -353,7 +370,11 @@ export function BlogScreen({
                       "Избранная статья и фраза дня",
                     )}
                   >
-                    <div className="blog-phrase-box">
+                    <div
+                      className="blog-phrase-box"
+                      onMouseEnter={() => setProverbPaused(true)}
+                      onMouseLeave={() => setProverbPaused(false)}
+                    >
                       <BlogPhraseArtwork isXhcn={isXhcn} />
                       <div className="blog-phrase-head">
                         <span className="small-label">
@@ -365,34 +386,51 @@ export function BlogScreen({
                               )
                             : pick(
                                 lang,
-                                "ФРАЗА ДНЯ · CỤM TỪ HÔM NAY",
+                                "ФРАЗА ДНЯ · LỜI KHUYÊN HÔM NAY",
                                 "ФРАЗА ДНЯ",
                               )}
                         </span>
-                        <button
-                          type="button"
-                          className="blog-phrase-audio-chip"
-                          onClick={() =>
-                            speakRussian("Терпение и труд всё перетрут.")
-                          }
-                          title={pick(
-                            lang,
-                            "Nghe phát âm tiếng Nga",
-                            "Прослушать произношение",
-                          )}
-                        >
-                          ♪ Ter-PE-ni-ye
-                        </button>
+                        <div className="blog-phrase-chips">
+                          <button
+                            type="button"
+                            className="blog-phrase-audio-chip"
+                            onClick={() => speakRussian(activeProverb.ru)}
+                            title={pick(
+                              lang,
+                              "Nghe phát âm tiếng Nga",
+                              "Прослушать произношение",
+                            )}
+                          >
+                            ♪ {activeProverb.phonetic}
+                          </button>
+                          <button
+                            type="button"
+                            className="blog-phrase-audio-chip"
+                            onClick={() =>
+                              setProverbIdx(
+                                (cur) => (cur + 1) % DAILY_PROVERBS.length,
+                              )
+                            }
+                            title={pick(
+                              lang,
+                              "Đổi lời khuyên khác",
+                              "Другой совет",
+                            )}
+                            aria-label={pick(
+                              lang,
+                              "Đổi lời khuyên khác",
+                              "Другой совет",
+                            )}
+                          >
+                            ↻
+                          </button>
+                        </div>
                       </div>
                       <p className="blog-phrase-ru" lang="ru">
-                        «Терпение и труд всё перетрут.»
+                        {activeProverb.ru}
                       </p>
                       <span className="blog-phrase-vi">
-                        {pick(
-                          lang,
-                          "Kiên nhẫn và chăm chỉ sẽ vượt qua mọi khó khăn — có công mài sắt, có ngày nên kim.",
-                          "Настойчивый и регулярный труд помогает преодолеть любые грамматические трудности.",
-                        )}
+                        {pick(lang, activeProverb.vi, activeProverb.ruTip)}
                       </span>
                     </div>
 
