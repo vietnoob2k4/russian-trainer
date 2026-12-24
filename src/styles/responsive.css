@@ -63,8 +63,12 @@
 .blog-nav-link {
   white-space: nowrap;
 }
+@media (max-width: 1560px) {
+  .blog-tag {
+    display: none;
+  }
+}
 @media (max-width: 1400px) {
-  .blog-tag,
   .blog-portal-user {
     display: none;
   }
@@ -72,12 +76,29 @@
     gap: 14px;
   }
 }
-@media (max-width: 1100px) {
+@media (max-width: 1300px) {
   .blog-header .theme-dropdown-text {
     display: none;
   }
   .blog-nav {
     gap: 16px;
+  }
+}
+@media (max-width: 1180px) {
+  .blog-portal-btn .label-full {
+    display: none;
+  }
+  .blog-portal-btn .label-short {
+    display: inline;
+  }
+}
+/* The five tabs move below the header. */
+@media (max-width: 1080px) {
+  .blog-nav {
+    display: none;
+  }
+  .blog-mobile-tabs {
+    display: flex;
   }
 }
 
@@ -157,6 +178,14 @@
     flex: 0 0 40px;
     height: 40px;
     padding: 0;
+  }
+}
+
+/* Tablet: the phrase and the starter article share a row under the hero text. */
+@media (min-width: 701px) and (max-width: 980px) {
+  .blog-hero-right {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
   }
 }
 
@@ -417,9 +446,19 @@
   }
 
   /* Blog */
-  .blog-search,
-  .blog-search input {
-    width: 100%;
+  .blog-metric strong {
+    font-size: 14.5px;
+  }
+  .blog-metric span {
+    display: block;
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+  .blog-metric + .blog-metric {
+    padding-left: 10px;
+  }
+  .blog-metric:not(:last-child) {
+    padding-right: 8px;
   }
   .blog-back-pill {
     min-width: 38px;

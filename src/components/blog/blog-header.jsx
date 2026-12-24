@@ -24,6 +24,7 @@ export function BlogHeader({
   const [progress, setProgress] = useState(0);
   const blogTabs = [
     { id: "articles", label: pick(lang, "Bài viết", "Статьи") },
+    { id: "community", label: pick(lang, "Cộng đồng", "Сообщество") },
     { id: "roadmap", label: pick(lang, "Lộ trình A1–C2", "Маршрут A1–C2") },
     { id: "tips", label: pick(lang, "Mẹo đọc chuẩn", "Шпаргалка") },
     { id: "vocab", label: pick(lang, "Từ mới", "Новые слова") },

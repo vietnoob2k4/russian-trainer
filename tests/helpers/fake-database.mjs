@@ -158,12 +158,23 @@ export function fakeDatabase() {
     feedbacks: [],
     admin_modules: [],
     admin_operations: [],
+    classrooms: [],
+    class_assignments: [],
     chat_conversations: [],
     chat_messages: [],
     chat_settings: [],
     chat_files: [],
     chat_file_chunks: [],
+    social_posts: [],
+    social_comments: [],
+    social_people: [],
+    social_friends: [],
+    social_stories: [],
+    social_reports: [],
+    social_files: [],
+    social_file_chunks: [],
     notifications: [],
+    activity_log: [],
   };
   const state = { readError: false, writeError: false, failWritesTo: null };
   const db = {
@@ -272,7 +283,11 @@ export function fakeDatabase() {
           return {
             async toArray() {
               if (state.readError) throw Error("offline");
-              const [{ $match = {}, $group }] = pipeline;
+              const {
+                $match = {},
+                $group,
+                $sample,
+              } = Object.assign({}, ...pipeline);
               const selected = rows[name].filter((row) => match(row, $match));
               if ($group) {
                 const { _id, ...sums } = $group;
@@ -291,9 +306,7 @@ export function fakeDatabase() {
                 const j = Math.floor(Math.random() * (i + 1));
                 [selected[i], selected[j]] = [selected[j], selected[i]];
               }
-              return structuredClone(
-                selected.slice(0, pipeline[1].$sample.size),
-              );
+              return structuredClone(selected.slice(0, $sample.size));
             },
           };
         },

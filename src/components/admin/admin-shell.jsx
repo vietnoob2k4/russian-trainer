@@ -19,6 +19,7 @@ import {
   adminSections,
   canUseStudyRoutes,
   isStudyPathname,
+  isTeacherUser,
   landingPathFor,
   roleName,
 } from "@/lib/shared/permissions";
@@ -84,6 +85,14 @@ const FALLBACK_MODULES = [
         permissionCode: "ROLE_VIEW",
         url: "/admin/operations",
       },
+      {
+        id: "op-users-activity",
+        code: "USER_ACTIVITY_LOG",
+        name: "Nhật ký sử dụng",
+        nameRu: "Журнал использования",
+        permissionCode: "USER_ACTIVITY",
+        url: "/admin/activity",
+      },
     ],
   },
   {
@@ -108,6 +117,31 @@ const FALLBACK_MODULES = [
         nameRu: "Банк вопросов",
         permissionCode: "QUESTION_VIEW",
         url: "/admin/exercises?tab=questions",
+      },
+    ],
+  },
+  {
+    id: "mod-classes",
+    code: "CLASSES",
+    name: "Lớp học & Giao bài",
+    nameRu: "Классы и задания",
+    icon: "users",
+    operations: [
+      {
+        id: "op-classes-list",
+        code: "CLASS_LIST",
+        name: "Quản lý lớp học",
+        nameRu: "Мои классы",
+        permissionCode: "CLASS_VIEW",
+        url: "/admin/classes",
+      },
+      {
+        id: "op-classes-assign",
+        code: "CLASS_ASSIGNMENTS",
+        name: "Giao bài tập",
+        nameRu: "Выдать задание",
+        permissionCode: "ASSIGNMENT_MANAGE",
+        url: "/admin/classes?tab=assignments",
       },
     ],
   },
@@ -150,6 +184,14 @@ const FALLBACK_MODULES = [
         nameRu: "Главная",
         permissionCode: "",
         url: "/portal",
+      },
+      {
+        id: "op-learning-assignments",
+        code: "LEARNING_ASSIGNMENTS",
+        name: "Bài tập được giao",
+        nameRu: "Назначенные задания",
+        permissionCode: "",
+        url: "/assignments",
       },
       {
         id: "op-teaching-practice",
@@ -265,9 +307,13 @@ function isOperationActive(opUrl, pathname, queryString) {
       pathname === "/practice" || pathname === "/exam" || pathname === "/result"
     );
   }
-  if (targetPath === "/admin/exercises") {
+  if (targetPath === "/admin/exercises" || targetPath === "/admin/classes") {
     const actual = new URLSearchParams(queryString);
-    return pathname === "/admin/exercises" && actual.get("tab") !== "questions";
+    return (
+      pathname === targetPath &&
+      actual.get("tab") !== "questions" &&
+      actual.get("tab") !== "assignments"
+    );
   }
   return pathname === targetPath || pathname.startsWith(`${targetPath}/`);
 }
@@ -485,7 +531,11 @@ export function AdminShell({ children }) {
               (op) =>
                 (!op.permissionCode || can(op.permissionCode)) &&
                 (!user?.isAdmin ||
-                  !/^\/(portal|practice|library|history|guide|feedback)/.test(
+                  !/^\/(portal|assignments|practice|library|history|guide|feedback)/.test(
+                    op.url || "",
+                  )) &&
+                (!isTeacherUser(user) ||
+                  !/^\/admin\/(users|roles|modules|operations|activity)/.test(
                     op.url || "",
                   )),
             ),
@@ -569,65 +619,89 @@ export function AdminShell({ children }) {
       ? pick(lang, "Thống kê", "Статистика")
       : pathname.startsWith("/admin/users")
         ? pick(lang, "Người dùng", "Пользователи")
-        : pathname.startsWith("/admin/roles")
-          ? pick(lang, "Vai trò & User-Role", "Роли и права")
-          : pathname.startsWith("/admin/modules")
-            ? pick(lang, "Quản lý Module", "Модули меню")
-            : pathname.startsWith("/admin/operations")
-              ? pick(lang, "Quản lý Chức năng", "Операции меню")
-              : pathname.startsWith("/admin/exercises")
-                ? pick(lang, "Quản lý bài tập", "Задания и тесты")
-                : pathname === "/admin/posts"
-                  ? canModerate
-                    ? pick(lang, "Duyệt bài viết", "Модерация статей")
-                    : pick(lang, "Bài viết của tôi", "Мои статьи")
-                  : pathname.startsWith("/admin/posts/")
-                    ? pick(lang, "Bài viết", "Статья")
-                    : pathname.startsWith("/admin/feedback")
-                      ? pick(lang, "Góp ý bạn đọc", "Отзывы и предложения")
-                      : pathname === "/profile"
-                        ? pick(lang, "Thông tin cá nhân", "Личный профиль")
-                        : pathname === "/messages"
-                          ? pick(lang, "Tin nhắn trực tuyến", "Сообщения")
-                          : pathname === "/feedback"
-                            ? pick(
-                                lang,
-                                "Góp ý & Phản ánh",
-                                "Отзывы и обращения",
-                              )
-                            : pathname === "/portal"
-                              ? pick(lang, "Trang chính", "Главная")
-                              : pathname === "/practice"
-                                ? pick(lang, "Luyện tập", "Тренировка")
-                                : pathname === "/library"
-                                  ? pick(lang, "Kho đề đã lưu", "Банк тестов")
-                                  : pathname === "/history"
-                                    ? pick(lang, "Lịch sử làm bài", "История")
-                                    : pathname.startsWith("/history/")
+        : pathname.startsWith("/admin/activity")
+          ? pick(lang, "Nhật ký sử dụng", "Журнал использования")
+          : pathname.startsWith("/admin/roles")
+            ? pick(lang, "Vai trò & User-Role", "Роли и права")
+            : pathname.startsWith("/admin/modules")
+              ? pick(lang, "Quản lý Module", "Модули меню")
+              : pathname.startsWith("/admin/operations")
+                ? pick(lang, "Quản lý Chức năng", "Операции меню")
+                : pathname.startsWith("/admin/exercises")
+                  ? pick(lang, "Quản lý bài tập", "Задания и тесты")
+                  : pathname.startsWith("/admin/classes")
+                    ? pick(lang, "Lớp học & Giao bài", "Классы и задания")
+                    : pathname === "/admin/posts"
+                      ? canModerate
+                        ? pick(lang, "Duyệt bài viết", "Модерация статей")
+                        : pick(lang, "Bài viết của tôi", "Мои статьи")
+                      : pathname.startsWith("/admin/posts/")
+                        ? pick(lang, "Bài viết", "Статья")
+                        : pathname.startsWith("/admin/feedback")
+                          ? pick(lang, "Góp ý bạn đọc", "Отзывы и предложения")
+                          : pathname === "/profile"
+                            ? pick(lang, "Thông tin cá nhân", "Личный профиль")
+                            : pathname === "/notifications"
+                              ? pick(lang, "Thông báo", "Уведомления")
+                              : pathname === "/messages"
+                                ? pick(lang, "Tin nhắn trực tuyến", "Сообщения")
+                                : pathname === "/feedback"
+                                  ? pick(
+                                      lang,
+                                      "Góp ý & Phản ánh",
+                                      "Отзывы и обращения",
+                                    )
+                                  : pathname === "/portal"
+                                    ? pick(lang, "Trang chính", "Главная")
+                                    : pathname === "/assignments"
                                       ? pick(
                                           lang,
-                                          "Xem lại bài",
-                                          "Разбор попытки",
+                                          "Bài tập được giao",
+                                          "Назначенные задания",
                                         )
-                                      : pathname === "/guide"
-                                        ? pick(
-                                            lang,
-                                            "Cách học hiệu quả",
-                                            "Методика",
-                                          )
-                                        : pathname === "/exam"
-                                          ? pick(lang, "Làm bài", "Задание")
-                                          : pathname === "/result"
+                                      : pathname === "/practice"
+                                        ? pick(lang, "Luyện tập", "Тренировка")
+                                        : pathname === "/library"
+                                          ? pick(
+                                              lang,
+                                              "Kho đề đã lưu",
+                                              "Банк тестов",
+                                            )
+                                          : pathname === "/history"
                                             ? pick(
                                                 lang,
-                                                "Kết quả",
-                                                "Результаты",
+                                                "Lịch sử làm bài",
+                                                "История",
                                               )
-                                            : pick(
-                                                lang,
-                                                "Quản trị",
-                                                "Управление",
-                                              );
+                                            : pathname.startsWith("/history/")
+                                              ? pick(
+                                                  lang,
+                                                  "Xem lại bài",
+                                                  "Разбор попытки",
+                                                )
+                                              : pathname === "/guide"
+                                                ? pick(
+                                                    lang,
+                                                    "Cách học hiệu quả",
+                                                    "Методика",
+                                                  )
+                                                : pathname === "/exam"
+                                                  ? pick(
+                                                      lang,
+                                                      "Làm bài",
+                                                      "Задание",
+                                                    )
+                                                  : pathname === "/result"
+                                                    ? pick(
+                                                        lang,
+                                                        "Kết quả",
+                                                        "Результаты",
+                                                      )
+                                                    : pick(
+                                                        lang,
+                                                        "Quản trị",
+                                                        "Управление",
+                                                      );
 
   const displayName =
     profile?.fullName?.trim() ||
@@ -653,6 +727,7 @@ export function AdminShell({ children }) {
     ((user.isAdmin &&
       !pathname.startsWith("/admin") &&
       pathname !== "/profile" &&
+      pathname !== "/notifications" &&
       pathname !== "/messages") ||
       (!canUseStudyRoutes(user) && isStudyPathname(pathname)));
 

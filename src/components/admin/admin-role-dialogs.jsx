@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { UserAvatarBadge } from "@/components/layout/user-menu";
-import { modules, roleName } from "@/lib/shared/permissions";
+import {
+  TEACHER_RESTRICTED_PERMISSIONS,
+  isTeacherRoleCode,
+  modules,
+  roleName,
+} from "@/lib/shared/permissions";
 import { pick } from "@/lib/shared/i18n";
 import { UserStatusBadge } from "./admin-status-badge";
 import { AdminTableFrame } from "./admin-table-frame";
@@ -15,6 +20,7 @@ export function RolePermissionsDialog({ role, onClose, onSaved, api, lang }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const isBuiltInAdmin = role.code === "admin";
+  const isTeacherRole = isTeacherRoleCode(role.code);
 
   const filteredModules = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -39,14 +45,23 @@ export function RolePermissionsDialog({ role, onClose, onSaved, api, lang }) {
 
   const allShownCodes = useMemo(
     () =>
-      filteredModules.flatMap((mod) => mod.operations.map(([code]) => code)),
-    [filteredModules],
+      filteredModules
+        .flatMap((mod) => mod.operations.map(([code]) => code))
+        .filter(
+          (code) =>
+            !isTeacherRole || !TEACHER_RESTRICTED_PERMISSIONS.includes(code),
+        ),
+    [filteredModules, isTeacherRole],
   );
 
   function setMany(codes, checked) {
     setSelected((old) => {
       const next = new Set(old);
       for (const c of codes) {
+        if (isTeacherRole && TEACHER_RESTRICTED_PERMISSIONS.includes(c)) {
+          next.delete(c);
+          continue;
+        }
         if (checked) next.add(c);
         else next.delete(c);
       }
@@ -119,6 +134,15 @@ export function RolePermissionsDialog({ role, onClose, onSaved, api, lang }) {
             )}
           </div>
         )}
+        {isTeacherRole && (
+          <div className="admin-alert is-warning">
+            {pick(
+              lang,
+              "Vai trò giáo viên không được cấp các quyền Tài khoản (USERS) và Phân quyền (ROLES) — chỉ quản lý lớp học và giao bài tập.",
+              "Роль преподавателя не может получать права на аккаунты и роли — только управление классами и заданиями.",
+            )}
+          </div>
+        )}
 
         <div className="admin-users-toolbar">
           <div className="admin-live-search">
@@ -164,6 +188,9 @@ export function RolePermissionsDialog({ role, onClose, onSaved, api, lang }) {
         <div className="admin-perm-tree">
           {filteredModules.map((mod) => {
             const modCodes = mod.operations.map(([c]) => c);
+            const modRestricted =
+              isTeacherRole &&
+              modCodes.every((c) => TEACHER_RESTRICTED_PERMISSIONS.includes(c));
             const checkedInMod = modCodes.filter((c) => selected.has(c)).length;
             const modAll =
               modCodes.length > 0 && checkedInMod === modCodes.length;
@@ -173,7 +200,7 @@ export function RolePermissionsDialog({ role, onClose, onSaved, api, lang }) {
                   <label className="admin-perm-module-title">
                     <input
                       type="checkbox"
-                      disabled={isBuiltInAdmin}
+                      disabled={isBuiltInAdmin || modRestricted}
                       checked={modAll}
                       onChange={(e) => setMany(modCodes, e.target.checked)}
                     />
@@ -185,20 +212,26 @@ export function RolePermissionsDialog({ role, onClose, onSaved, api, lang }) {
                   </span>
                 </div>
                 <div className="admin-perm-ops-grid">
-                  {mod.operations.map(([code, vi, ru]) => (
-                    <label key={code} className="admin-perm-op-item">
-                      <input
-                        type="checkbox"
-                        disabled={isBuiltInAdmin}
-                        checked={selected.has(code)}
-                        onChange={(e) => setMany([code], e.target.checked)}
-                      />
-                      <span>
-                        <strong>{pick(lang, vi, ru)}</strong>
-                        <small>{code}</small>
-                      </span>
-                    </label>
-                  ))}
+                  {mod.operations.map(([code, vi, ru]) => {
+                    const opLocked =
+                      isBuiltInAdmin ||
+                      (isTeacherRole &&
+                        TEACHER_RESTRICTED_PERMISSIONS.includes(code));
+                    return (
+                      <label key={code} className="admin-perm-op-item">
+                        <input
+                          type="checkbox"
+                          disabled={opLocked}
+                          checked={selected.has(code)}
+                          onChange={(e) => setMany([code], e.target.checked)}
+                        />
+                        <span>
+                          <strong>{pick(lang, vi, ru)}</strong>
+                          <small>{code}</small>
+                        </span>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
             );

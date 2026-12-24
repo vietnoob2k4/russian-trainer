@@ -7,10 +7,14 @@ import service from "../../src/lib/server/exam/exam-service.mjs";
 import { createAccountStore } from "../../src/lib/server/auth/accounts.mjs";
 import { createProfileStore } from "../../src/lib/server/auth/profile-store.mjs";
 import { createAdminStore } from "../../src/lib/server/admin/admin.mjs";
+import { createBlogStore } from "../../src/lib/server/blog/blog-store.mjs";
 import { createChatFiles } from "../../src/lib/server/chat/chat-files.mjs";
 import { createChatStore } from "../../src/lib/server/chat/chat-store.mjs";
 import { createExamStore } from "../../src/lib/server/db/database.mjs";
 import { createBackend } from "../../src/lib/server/http/api-handler.mjs";
+import { createNotificationStore } from "../../src/lib/server/notifications/notification-store.mjs";
+import { createSocialFiles } from "../../src/lib/server/social/social-files.mjs";
+import { createSocialStore } from "../../src/lib/server/social/social-store.mjs";
 import { fakeDatabase } from "./fake-database.mjs";
 
 export const ORIGIN = "http://localhost:4173";
@@ -36,7 +40,7 @@ async function openDatabase(t) {
  * A backend with an admin, two teachers and two students. `clock.now` can be
  * moved; every person can call the chat and open live connections.
  */
-export async function chatFixture(t, { maxBytes, env = {} } = {}) {
+export async function chatFixture(t, { maxBytes, socialBytes, env = {} } = {}) {
   const db = await openDatabase(t);
   const clock = { now: Date.now() };
   const now = () => clock.now;
@@ -47,6 +51,11 @@ export async function chatFixture(t, { maxBytes, env = {} } = {}) {
   const profile = createProfileStore(db, now);
   await chat.initialize();
   await chatFiles.initialize();
+  const social = createSocialStore(db, {
+    now,
+    files: createSocialFiles(db, { now, maxBytes: socialBytes }),
+  });
+  await social.initialize();
   const app = createBackend({
     service,
     env,
@@ -58,6 +67,9 @@ export async function chatFixture(t, { maxBytes, env = {} } = {}) {
       chat,
       chatFiles,
       profile,
+      social,
+      notifications: createNotificationStore(db, now),
+      blog: createBlogStore(db),
       admin: createAdminStore(db),
       store: createExamStore(db),
       forUser: (id) => createExamStore(db, `app-user:${id}`),

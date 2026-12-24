@@ -15,6 +15,7 @@ import {
   isStudyPathname,
   landingPathFor,
 } from "@/lib/shared/permissions";
+import { activityPageOf } from "@/lib/shared/activity";
 import { defaultSettings } from "@/lib/client/constants";
 import {
   DEFAULT_LANG,
@@ -422,6 +423,20 @@ export function TrainerProvider({ children }) {
     };
   }, [pathname]);
 
+  // For the activity log. A page that only passes by, on the way to where a
+  // redirect leads, is gone before the timer is.
+  useEffect(() => {
+    if (!user?.id || !activityPageOf(pathname)) return undefined;
+    const timer = setTimeout(() => {
+      fetch("/api/activity", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: pathname }),
+      }).catch(() => {});
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [user?.id, pathname]);
+
   const isPublicBlog = pathname === "/" || pathname.startsWith("/blog");
   const needsAuth =
     !!status &&
@@ -439,6 +454,7 @@ export function TrainerProvider({ children }) {
       ((user.isAdmin &&
         !pathname.startsWith("/admin") &&
         pathname !== "/profile" &&
+        pathname !== "/notifications" &&
         pathname !== "/messages") ||
         (!canUseStudyRoutes(user) && isStudyPathname(pathname)))
     ) {

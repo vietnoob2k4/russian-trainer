@@ -2,6 +2,7 @@ import { MAX_FILE_BYTES } from "../shared/chat.js";
 import { pick } from "../shared/i18n.js";
 
 const MAX_SIDE = 2560;
+const UPLOAD_URL = "/api/chat/upload";
 const DETAILS_WAIT_MS = 4000;
 
 const within = (promise, ms) =>
@@ -14,10 +15,10 @@ const within = (promise, ms) =>
  * Draws a photo again, no larger than a screen can show. That also leaves out
  * what cameras write into their files, such as where the photo was taken.
  */
-async function redraw(file) {
+async function redraw(file, maxSide) {
   const bitmap = await createImageBitmap(file);
   const { width, height } = bitmap;
-  const scale = Math.min(1, MAX_SIDE / Math.max(width, height));
+  const scale = Math.min(1, maxSide / Math.max(width, height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
@@ -66,11 +67,11 @@ function detailsOf(file, tag) {
 }
 
 /** Makes a chosen file ready for `uploadFile`. */
-export async function prepareFile(file) {
+export async function prepareFile(file, { maxSide = MAX_SIDE } = {}) {
   const plain = { blob: file, name: file.name, details: {} };
   const [kind] = file.type.split("/");
   try {
-    if (kind === "image") return { ...plain, ...(await redraw(file)) };
+    if (kind === "image") return { ...plain, ...(await redraw(file, maxSide)) };
     if (kind === "video" || kind === "audio")
       return { ...plain, details: await detailsOf(file, kind) };
   } catch {
@@ -82,7 +83,7 @@ export async function prepareFile(file) {
 /** Sends one prepared file; `onProgress` gets the share that has arrived. */
 export function uploadFile(
   { blob, name, details },
-  { lang, onProgress, signal },
+  { lang, onProgress, signal, url = UPLOAD_URL, maxBytes = MAX_FILE_BYTES },
 ) {
   return new Promise((resolve, reject) => {
     const fail = (message) =>
@@ -96,19 +97,19 @@ export function uploadFile(
             ),
         ),
       );
-    if (blob.size > MAX_FILE_BYTES)
+    if (blob.size > maxBytes)
       return fail(
         pick(
           lang,
-          `“${name}” quá lớn. Mỗi tệp tối đa ${MAX_FILE_BYTES / 1024 / 1024} MB.`,
-          `«${name}» слишком большой. Не больше ${MAX_FILE_BYTES / 1024 / 1024} МБ.`,
+          `“${name}” quá lớn. Mỗi tệp tối đa ${maxBytes / 1024 / 1024} MB.`,
+          `«${name}» слишком большой. Не больше ${maxBytes / 1024 / 1024} МБ.`,
         ),
       );
     const request = new XMLHttpRequest();
     const query = new URLSearchParams({ name, type: blob.type });
     for (const [key, value] of Object.entries(details))
       if (value) query.set(key, value);
-    request.open("POST", `/api/chat/upload?${query}`);
+    request.open("POST", `${url}?${query}`);
     request.responseType = "json";
     request.upload.onprogress = (e) => onProgress?.(e.loaded / e.total);
     request.onload = () =>
@@ -124,6 +125,8 @@ export function uploadFile(
 
 export const fileUrl = (id) => `/api/chat/files/${id}`;
 export const downloadUrl = (id) => `${fileUrl(id)}?download`;
+/** A picture or video of the community, which has files of its own. */
+export const postFileUrl = (id) => `/api/social/files/${id}`;
 
 /** Why the microphone or camera could not be used. */
 export function deviceError(error, lang) {

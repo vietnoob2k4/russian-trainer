@@ -57,14 +57,31 @@ const publicFile = ({ _id, uses, ownerId, expiresAt, createdAt, ...file }) => ({
  * Attachments, kept in MongoDB so that only people in the conversation can get
  * them. The content is stored in pieces: a document holds at most 16 MB, and
  * players ask for parts of a video. `uses` lists the messages with the file;
- * it is deleted with the last of them.
+ * it is deleted with the last of them. The community keeps its pictures in a
+ * store of the same kind, under a `name` of its own.
  */
 export function createChatFiles(
   db,
-  { now = Date.now, maxBytes = DEFAULT_STORAGE_MB * 1024 * 1024 } = {},
+  {
+    now = Date.now,
+    name = "chat",
+    maxBytes = DEFAULT_STORAGE_MB * 1024 * 1024,
+    maxPerOwner = Infinity,
+    fullText = "Kho tệp của phần nhắn tin đã đầy. Hãy báo người quản lý.",
+  } = {},
 ) {
-  const files = db.collection("chat_files");
-  const chunks = db.collection("chat_file_chunks");
+  const files = db.collection(`${name}_files`);
+  const chunks = db.collection(`${name}_file_chunks`);
+
+  async function sizeOf($match) {
+    const [stored] = await files
+      .aggregate([
+        { $match },
+        { $group: { _id: null, total: { $sum: "$size" } } },
+      ])
+      .toArray();
+    return stored?.total || 0;
+  }
 
   async function drop(ids) {
     if (!ids.length) return;
@@ -91,12 +108,14 @@ export function createChatFiles(
 
     /** Stores an upload; it stays only if a message takes it. */
     async save(ownerId, bytes, { type, ...details }) {
-      const [stored] = await files
-        .aggregate([{ $group: { _id: null, total: { $sum: "$size" } } }])
-        .toArray();
-      if ((stored?.total || 0) + bytes.length > maxBytes)
+      if ((await sizeOf({})) + bytes.length > maxBytes)
+        throw fail(fullText, 507);
+      if (
+        maxPerOwner < Infinity &&
+        (await sizeOf({ ownerId })) + bytes.length > maxPerOwner
+      )
         throw fail(
-          "Kho tệp của phần nhắn tin đã đầy. Hãy báo người quản lý.",
+          `Ảnh và video của bạn đã đạt mức tối đa ${Math.round(maxPerOwner / 1024 / 1024)} MB. Hãy xóa bớt bài cũ.`,
           507,
         );
       const _id = randomBytes(16).toString("hex");
@@ -199,19 +218,16 @@ function fileNameOf(value) {
   return name.slice(0, MAX_NAME - extension.length) + extension;
 }
 
-/** Takes one file as the body of a request; the query says what it is. */
-export async function uploadFile(ctx, request) {
-  if (ctx.limited("upload"))
-    throw fail("Bạn tải tệp lên quá nhanh. Hãy chờ một phút.", 429);
+/** Reads one file as the body of a request; the query says what it is. */
+export async function receiveFile(request, maxBytes) {
   const query = new URL(request.url).searchParams;
   const name = fileNameOf(query.get("name"));
   if (PROGRAMS.test(name)) throw fail("Không gửi được tệp chương trình.");
-  const bytes = await readBytes(request, MAX_FILE_BYTES);
-  if (!bytes)
-    throw fail(`Mỗi tệp tối đa ${MAX_FILE_BYTES / 1024 / 1024} MB.`, 413);
+  const bytes = await readBytes(request, maxBytes);
+  if (!bytes) throw fail(`Mỗi tệp tối đa ${maxBytes / 1024 / 1024} MB.`, 413);
   if (!bytes.length) throw fail("Tệp không có nội dung.");
   // Only for laying out the page before the file itself has loaded.
-  const details = { name };
+  const details = { name, type: query.get("type") || "" };
   for (const [key, max] of [
     ["width", 20000],
     ["height", 20000],
@@ -222,11 +238,15 @@ export async function uploadFile(ctx, request) {
   }
   const peaks = query.get("peaks") || "";
   if (/^\d{1,60}$/.test(peaks)) details.peaks = peaks;
+  return { bytes, details };
+}
+
+export async function uploadFile(ctx, request) {
+  if (ctx.limited("upload"))
+    throw fail("Bạn tải tệp lên quá nhanh. Hãy chờ một phút.", 429);
+  const { bytes, details } = await receiveFile(request, MAX_FILE_BYTES);
   return {
-    file: await ctx.connection.chatFiles.save(ctx.user.id, bytes, {
-      ...details,
-      type: query.get("type") || "",
-    }),
+    file: await ctx.connection.chatFiles.save(ctx.user.id, bytes, details),
   };
 }
 
@@ -252,7 +272,12 @@ export async function downloadFile({ connection, user }, request, id) {
         )
       : file.ownerId === user.id);
   if (!mayOpen) throw fail("Không tìm thấy tệp.", 404);
-  const { size, mime, kind, name } = file;
+  return sendFile(chatFiles, file, request);
+}
+
+/** The answer with a stored file, or the part of it that was asked for. */
+export function sendFile(store, file, request) {
+  const { _id: id, size, mime, kind, name } = file;
   const range = rangeOf(request.headers.get("range"), size);
   if (range === false)
     return new Response(null, {
@@ -262,7 +287,7 @@ export async function downloadFile({ connection, user }, request, id) {
   const { start, end } = range || { start: 0, end: size - 1 };
   const isDownload =
     kind === "file" || new URL(request.url).searchParams.has("download");
-  return new Response(chatFiles.stream(id, start, end), {
+  return new Response(store.stream(id, start, end), {
     status: range ? 206 : 200,
     headers: {
       "Content-Type": mime,

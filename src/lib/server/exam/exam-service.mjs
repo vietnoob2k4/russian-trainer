@@ -453,13 +453,27 @@ async function saveSpeech(body, env, url) {
   return json({ saved: true, text, cached: false });
 }
 
+/** What a list is searched for, or null when the request is not valid. */
+function listFilter(body, key, allowed) {
+  const { search = "", level = "" } = body;
+  const choice = body[key] ?? "";
+  const valid =
+    typeof search === "string" &&
+    search.length <= 120 &&
+    (level === "" || levels.includes(level)) &&
+    (choice === "" || allowed.includes(choice));
+  return valid ? { search, level, [key]: choice } : null;
+}
+
 async function listHistory(body, env) {
   if (!env.EXAM_STORE)
     return databaseRequired("Hãy kết nối MongoDB để xem lịch sử.");
   const offset = body.offset ?? 0;
   if (!validOffset(offset))
     return json({ error: "Trang lịch sử không hợp lệ." }, 400);
-  return json(await env.EXAM_STORE.listAttempts(offset));
+  const filter = listFilter(body, "sessionMode", sessionModes);
+  if (!filter) return json({ error: "Bộ lọc không hợp lệ." }, 400);
+  return json(await env.EXAM_STORE.listAttempts(offset, filter));
 }
 
 async function readHistoryDetail(body, env) {
@@ -522,7 +536,9 @@ async function listExams(body, env) {
   const offset = body.offset ?? 0;
   if (!validOffset(offset))
     return json({ error: "Trang danh sách không hợp lệ." }, 400);
-  return json(await env.EXAM_STORE.listExams(offset));
+  const filter = listFilter(body, "profile", Object.keys(profiles));
+  if (!filter) return json({ error: "Bộ lọc không hợp lệ." }, 400);
+  return json(await env.EXAM_STORE.listExams(offset, filter));
 }
 
 async function createExam(body, env) {

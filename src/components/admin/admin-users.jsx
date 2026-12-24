@@ -19,7 +19,7 @@ import { AdminTableFrame } from "./admin-table-frame";
 const LEVEL_OPTIONS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
 export function AdminUsersScreen() {
-  const { user: actor, api, can, lang } = useTrainer();
+  const { user: actor, api, can, lang, navigate } = useTrainer();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -628,6 +628,21 @@ export function AdminUsersScreen() {
                                   "Подробнее и роли",
                                 )}
                               </button>
+                              {can("USER_ACTIVITY") && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() =>
+                                    navigate(`/admin/activity?user=${u.id}`)
+                                  }
+                                >
+                                  {pick(
+                                    lang,
+                                    "Nhật ký hoạt động",
+                                    "Журнал действий",
+                                  )}
+                                </button>
+                              )}
                               {can("USER_UPDATE") && !isSelf && (
                                 <button
                                   type="button"

@@ -1,14 +1,21 @@
 import { createHash, randomUUID } from "node:crypto";
 import { MongoClient } from "mongodb";
 import { profiles } from "../../shared/exercise-types.js";
+import { foundIn } from "../../shared/text-match.js";
 import { createAccountStore } from "../auth/accounts.mjs";
 import { createProfileStore } from "../auth/profile-store.mjs";
 import { DEFAULT_STORAGE_MB, createChatFiles } from "../chat/chat-files.mjs";
 import { createChatStore } from "../chat/chat-store.mjs";
+import { createActivityStore } from "../activity/activity-store.mjs";
 import { createAdminStore } from "../admin/admin.mjs";
 import { createBlogStore } from "../blog/blog-store.mjs";
 import { createFeedbackStore } from "../blog/feedback-store.mjs";
 import { createNotificationStore } from "../notifications/notification-store.mjs";
+import {
+  DEFAULT_STORAGE_MB as SOCIAL_STORAGE_MB,
+  createSocialFiles,
+} from "../social/social-files.mjs";
+import { createSocialStore } from "../social/social-store.mjs";
 import { questionContentOf, questionRevisionId } from "./question-hash.mjs";
 
 export { questionContentOf, questionRevisionId };
@@ -40,6 +47,20 @@ const failure = () =>
   new Error(
     "Không đọc hoặc lưu được dữ liệu MongoDB. Kiểm tra kết nối và quyền readWrite rồi thử lại.",
   );
+
+/**
+ * Up to 21 documents from `offset`: a page of 20 and whether more follow.
+ * Accents do not matter in a search, which MongoDB cannot do, so the texts
+ * from `textsOf` are compared here.
+ */
+async function pageOf(cursor, order, offset, search, textsOf) {
+  const sorted = cursor.sort(order);
+  if (!search?.trim()) return sorted.skip(offset).limit(21).toArray();
+  const documents = await sorted.toArray();
+  return documents
+    .filter((doc) => foundIn(textsOf(doc), search))
+    .slice(offset, offset + 21);
+}
 
 export async function connectDatabase(username, password) {
   // Use driver auth options so special characters in credentials never enter a URI.
@@ -88,10 +109,21 @@ export async function connectDatabase(username, password) {
         1024,
     });
     await chatFiles.initialize();
+    const social = createSocialStore(db, {
+      files: createSocialFiles(db, {
+        maxBytes:
+          (Number(process.env.SOCIAL_STORAGE_MB) || SOCIAL_STORAGE_MB) *
+          1024 *
+          1024,
+      }),
+    });
+    await social.initialize();
     const notifications = createNotificationStore(db);
     await notifications.initialize();
     const admin = createAdminStore(db);
     await admin.initialize();
+    const activity = createActivityStore(db);
+    await activity.initialize();
     return {
       store,
       accounts,
@@ -100,8 +132,10 @@ export async function connectDatabase(username, password) {
       profile,
       chat,
       chatFiles,
+      social,
       notifications,
       admin,
+      activity,
       forUser: (id) => createExamStore(db, `app-user:${id}`),
       close: () => client.close(),
     };
@@ -330,17 +364,27 @@ export function createExamStore(db, namespace = "default") {
         throw failure();
       }
     },
-    async listExams(offset = 0) {
+    async listExams(offset = 0, { search, level, profile } = {}) {
       try {
-        const documents = await exams
-          .find(
-            { version: VERSION, archived: { $ne: true } },
+        const documents = await pageOf(
+          exams.find(
+            {
+              version: VERSION,
+              archived: { $ne: true },
+              ...(level && { level }),
+              // Exams saved before the skill profiles are all "choice".
+              ...(profile && {
+                profile:
+                  profile === "choice" ? { $in: [profile, null] } : profile,
+              }),
+            },
             { projection: { questions: 0, questionIds: 0 } },
-          )
-          .sort({ createdAt: -1, _id: 1 })
-          .skip(offset)
-          .limit(21)
-          .toArray();
+          ),
+          { createdAt: -1, _id: 1 },
+          offset,
+          search,
+          (doc) => [doc.title, doc.topic, doc.level],
+        );
         return {
           exams: documents.slice(0, 20).map((doc) => ({
             id: String(doc._id),
@@ -457,11 +501,18 @@ export function createExamStore(db, namespace = "default") {
     sameSubmission(record, answers) {
       return record.submissionHash === digest(answers);
     },
-    async listAttempts(offset = 0) {
+    async listAttempts(offset = 0, { search, level, sessionMode } = {}) {
       try {
-        const records = await attempts
-          .find(
-            { owner },
+        const records = await pageOf(
+          attempts.find(
+            {
+              owner,
+              ...(level && { "exam.level": level }),
+              ...(sessionMode && {
+                "exam.sessionMode":
+                  sessionMode === "exam" ? "exam" : { $ne: "exam" },
+              }),
+            },
             {
               projection: {
                 "exam.title": 1,
@@ -476,11 +527,12 @@ export function createExamStore(db, namespace = "default") {
                 completedAt: 1,
               },
             },
-          )
-          .sort({ completedAt: -1, _id: 1 })
-          .skip(offset)
-          .limit(21)
-          .toArray();
+          ),
+          { completedAt: -1, _id: 1 },
+          offset,
+          search,
+          (record) => [record.exam.title, record.exam.level],
+        );
         return {
           attempts: records.slice(0, 20).map((record) => ({
             id: record._id,

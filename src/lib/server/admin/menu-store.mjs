@@ -4,6 +4,7 @@ import {
   allPermissions,
   canUseStudyRoutes,
   hasPermissions,
+  isTeacherUser,
 } from "../../shared/permissions.js";
 
 const fail = (message, status = 400) =>
@@ -63,6 +64,17 @@ const DEFAULT_MODULES = [
     order: 3,
     isShow: true,
     link: "/admin/exercises",
+    classCss: "",
+  },
+  {
+    _id: "mod-classes",
+    code: "CLASSES",
+    name: "Lớp học & Giao bài",
+    nameRu: "Классы и задания",
+    icon: "users",
+    order: 3,
+    isShow: true,
+    link: "/admin/classes",
     classCss: "",
   },
   {
@@ -179,6 +191,17 @@ const DEFAULT_OPERATIONS = [
     isShow: true,
   },
   {
+    _id: "op-users-activity",
+    moduleId: "mod-users-access",
+    code: "USER_ACTIVITY_LOG",
+    name: "Nhật ký sử dụng",
+    nameRu: "Журнал использования",
+    permissionCode: "USER_ACTIVITY",
+    url: "/admin/activity",
+    order: 5,
+    isShow: true,
+  },
+  {
     _id: "op-exercises-list",
     moduleId: "mod-exercises",
     code: "EXERCISE_EXAMS",
@@ -223,6 +246,28 @@ const DEFAULT_OPERATIONS = [
     isShow: true,
   },
   {
+    _id: "op-classes-list",
+    moduleId: "mod-classes",
+    code: "CLASS_LIST",
+    name: "Quản lý lớp học",
+    nameRu: "Мои классы",
+    permissionCode: "CLASS_VIEW",
+    url: "/admin/classes",
+    order: 1,
+    isShow: true,
+  },
+  {
+    _id: "op-classes-assign",
+    moduleId: "mod-classes",
+    code: "CLASS_ASSIGNMENTS",
+    name: "Giao bài tập",
+    nameRu: "Выдать задание",
+    permissionCode: "ASSIGNMENT_MANAGE",
+    url: "/admin/classes?tab=assignments",
+    order: 2,
+    isShow: true,
+  },
+  {
     _id: "op-teaching-portal",
     moduleId: "mod-teaching",
     code: "TEACHING_PORTAL",
@@ -231,6 +276,17 @@ const DEFAULT_OPERATIONS = [
     permissionCode: "",
     url: "/portal",
     order: 1,
+    isShow: true,
+  },
+  {
+    _id: "op-learning-assignments",
+    moduleId: "mod-teaching",
+    code: "LEARNING_ASSIGNMENTS",
+    name: "Bài tập được giao",
+    nameRu: "Назначенные задания",
+    permissionCode: "",
+    url: "/assignments",
+    order: 2,
     isShow: true,
   },
   {
@@ -429,6 +485,86 @@ export function createMenuStore(db, now = Date.now) {
               );
             }
           }
+          // One-time upgrade adding Lớp học & Giao bài (/admin/classes + /assignments)
+          const classesMod = await modulesCol.findOne({ code: "CLASSES" });
+          if (!classesMod) {
+            const ts = new Date(now());
+            const defaultClassesMod = DEFAULT_MODULES.find(
+              (m) => m._id === "mod-classes",
+            );
+            if (defaultClassesMod) {
+              await modulesCol.updateOne(
+                { _id: defaultClassesMod._id },
+                {
+                  $setOnInsert: {
+                    ...defaultClassesMod,
+                    createdAt: ts,
+                    updatedAt: ts,
+                  },
+                },
+                { upsert: true },
+              );
+            }
+            for (const opId of ["op-classes-list", "op-classes-assign"]) {
+              const op = DEFAULT_OPERATIONS.find((o) => o._id === opId);
+              if (op) {
+                await opsCol.updateOne(
+                  { _id: op._id },
+                  { $setOnInsert: { ...op, createdAt: ts, updatedAt: ts } },
+                  { upsert: true },
+                );
+              }
+            }
+          }
+          // One-time upgrade adding Nhật ký hoạt động (/admin/activity)
+          const accessMod = await modulesCol.findOne({ code: "USERS_ACCESS" });
+          if (accessMod && !accessMod._activityOpAdded) {
+            const ts = new Date(now());
+            const activityOp = DEFAULT_OPERATIONS.find(
+              (o) => o._id === "op-users-activity",
+            );
+            await opsCol.updateOne(
+              { _id: activityOp._id },
+              {
+                $setOnInsert: {
+                  ...activityOp,
+                  moduleId: String(accessMod._id),
+                  createdAt: ts,
+                  updatedAt: ts,
+                },
+              },
+              { upsert: true },
+            );
+            await modulesCol.updateOne(
+              { _id: accessMod._id },
+              { $set: { _activityOpAdded: true } },
+            );
+          }
+          const learnMod = await modulesCol.findOne({ code: "LEARNING" });
+          if (learnMod && !learnMod._assignmentsOpAdded) {
+            const assignOp = DEFAULT_OPERATIONS.find(
+              (o) => o._id === "op-learning-assignments",
+            );
+            if (assignOp) {
+              const ts = new Date(now());
+              await opsCol.updateOne(
+                { _id: assignOp._id },
+                {
+                  $setOnInsert: {
+                    ...assignOp,
+                    moduleId: String(learnMod._id),
+                    createdAt: ts,
+                    updatedAt: ts,
+                  },
+                },
+                { upsert: true },
+              );
+              await modulesCol.updateOne(
+                { _id: learnMod._id },
+                { $set: { _assignmentsOpAdded: true } },
+              );
+            }
+          }
         }
       })().catch((err) => {
         seedPromise = null;
@@ -623,7 +759,7 @@ export function createMenuStore(db, now = Date.now) {
         { _id: id },
         { $set: { isShow: nextShow, updatedAt: new Date(now()) } },
       );
-      return { saved: true, isShow: nextShow };
+      return { saved: true, isShow: nextShow, name: current.name };
     }
 
     if (action === "delete") {
@@ -638,7 +774,7 @@ export function createMenuStore(db, now = Date.now) {
         );
       }
       await modulesCol.deleteOne({ _id: id });
-      return { deleted: true };
+      return { deleted: true, name: current.name };
     }
 
     throw fail("Thao tác module không hợp lệ.");
@@ -846,14 +982,15 @@ export function createMenuStore(db, now = Date.now) {
         { _id: id },
         { $set: { isShow: nextShow, updatedAt: new Date(now()) } },
       );
-      return { saved: true, isShow: nextShow };
+      return { saved: true, isShow: nextShow, name: current.name };
     }
 
     if (action === "delete") {
       const id = String(body.id || "");
-      const res = await opsCol.deleteOne({ _id: id });
-      if (!res.deletedCount) throw fail("Không tìm thấy chức năng.", 404);
-      return { deleted: true };
+      const current = await opsCol.findOne({ _id: id });
+      if (!current) throw fail("Không tìm thấy chức năng.", 404);
+      await opsCol.deleteOne({ _id: id });
+      return { deleted: true, name: current.name };
     }
 
     throw fail("Thao tác chức năng không hợp lệ.");
@@ -885,7 +1022,15 @@ export function createMenuStore(db, now = Date.now) {
       if (isLearningItem && !canStudyMenu) continue;
       if (
         user?.isAdmin &&
-        /^\/(portal|practice|library|history|guide|feedback)/.test(op.url || "")
+        /^\/(portal|assignments|practice|library|history|guide|feedback)/.test(
+          op.url || "",
+        )
+      ) {
+        continue;
+      }
+      if (
+        isTeacherUser(user) &&
+        /^\/admin\/(users|roles|modules|operations|activity)/.test(op.url || "")
       ) {
         continue;
       }

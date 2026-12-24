@@ -5,8 +5,15 @@ import { SessionModeControls } from "@/components/ui/session-mode-controls";
 import { Pagination } from "@/components/ui/pagination";
 import { usePaginatedResource } from "@/lib/client/use-paginated-resource";
 import { profiles } from "@/lib/shared/exercise-types";
-import { formatDate } from "@/lib/client/constants";
+import { formatDate, levels } from "@/lib/client/constants";
+import {
+  AdminSearchCard,
+  AdminSearchToggleButton,
+} from "@/components/admin/admin-list-chrome";
+import { useSearchPanel } from "@/lib/client/use-search-panel";
 import { exerciseTypeLabel, pick, profileLabel } from "@/lib/shared/i18n";
+
+const NO_FILTER = { search: "", level: "", profile: "" };
 
 export function LibraryScreen() {
   const {
@@ -23,7 +30,9 @@ export function LibraryScreen() {
     can,
     lang,
   } = useTrainer();
-  const resource = usePaginatedResource("/api/exams");
+  const panel = useSearchPanel(NO_FILTER);
+  const resource = usePaginatedResource("/api/exams", panel.applied);
+  const filtered = Object.values(panel.applied).some(Boolean);
   const disabled = busy || resource.loading;
   async function seed() {
     await run(async () => {
@@ -150,17 +159,56 @@ export function LibraryScreen() {
               {pick(lang, "Làm mới danh sách", "Обновить список")}
             </button>
           </div>
+          <div className="search-head">
+            <h2>{pick(lang, "Các đề đã lưu", "Сохранённые тесты")}</h2>
+            <AdminSearchToggleButton {...panel.toggle} lang={lang} />
+          </div>
+          <AdminSearchCard {...panel.card} lang={lang}>
+            <label className="admin-horiz-field">
+              <span>{pick(lang, "Từ khóa", "Поиск")}</span>
+              <input
+                type="search"
+                maxLength={120}
+                {...panel.field("search")}
+                placeholder={pick(lang, "Tên đề, chủ đề…", "Название, тема…")}
+              />
+            </label>
+            <label className="admin-horiz-field">
+              <span>{pick(lang, "Trình độ", "Уровень")}</span>
+              <select {...panel.field("level")}>
+                <option value="">
+                  {pick(lang, "-- Tất cả --", "-- Все --")}
+                </option>
+                {levels.map((level) => (
+                  <option key={level}>{level}</option>
+                ))}
+              </select>
+            </label>
+            <label className="admin-horiz-field">
+              <span>{pick(lang, "Kỹ năng", "Навык")}</span>
+              <select {...panel.field("profile")}>
+                <option value="">
+                  {pick(lang, "-- Tất cả --", "-- Все --")}
+                </option>
+                {Object.keys(profiles).map((value) => (
+                  <option value={value} key={value}>
+                    {profileLabel(value, lang)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </AdminSearchCard>
           {(error || resource.error) && (
             <div className="error" role="alert">
               {error || resource.error}
             </div>
           )}
-          {resource.loading ? (
+          {resource.loading && !resource.data ? (
             <p role="status">
               {pick(lang, "Đang tải danh sách đề…", "Загружаем список тестов…")}
             </p>
           ) : resource.data?.exams.length ? (
-            <div className="history-list">
+            <div className="history-list" aria-busy={resource.loading}>
               {resource.data.exams.map((entry) => (
                 <article className="panel history-row" key={entry.id}>
                   <div>
@@ -192,7 +240,25 @@ export function LibraryScreen() {
               ))}
             </div>
           ) : (
-            !resource.error && (
+            !resource.error &&
+            (filtered ? (
+              <section className="panel empty">
+                <h2>
+                  {pick(
+                    lang,
+                    "Không có đề nào khớp",
+                    "Подходящих тестов не найдено",
+                  )}
+                </h2>
+                <p>
+                  {pick(
+                    lang,
+                    "Thử từ khóa ngắn hơn hoặc bấm “Đặt lại” trong khung tìm kiếm.",
+                    "Сократите запрос или нажмите «Сбросить» в панели поиска.",
+                  )}
+                </p>
+              </section>
+            ) : (
               <section className="panel empty">
                 <h2>
                   {pick(
@@ -215,7 +281,7 @@ export function LibraryScreen() {
                       )}
                 </p>
               </section>
-            )
+            ))
           )}
           <Pagination
             page={resource.page}

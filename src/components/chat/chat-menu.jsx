@@ -89,9 +89,13 @@ export function ChatPopover({
   );
 }
 
-/** A round button that opens a panel; `children` gets a function to close it. */
+/**
+ * A button that opens a panel; `children` gets a function to close it. It
+ * shows an icon, or `content` where it has more to say.
+ */
 export function ChatPopoverButton({
   icon = "more",
+  content,
   label,
   className,
   panelClass,
@@ -118,7 +122,7 @@ export function ChatPopoverButton({
         aria-expanded={!!anchor}
         onClick={(e) => open(anchor ? null : e.currentTarget)}
       >
-        <ChatIcon name={icon} />
+        {content || <ChatIcon name={icon} />}
       </button>
       {anchor && (
         <ChatPopover
@@ -136,8 +140,8 @@ export function ChatPopoverButton({
 }
 
 /**
- * A menu of `items`: `{ icon, text, run, danger, checked }`. Falsy ones are
- * left out, which keeps conditions at the place where the menu is written.
+ * A menu of `items`: `{ icon, text, hint, run, danger, checked }`. Falsy ones
+ * are left out, which keeps conditions at the place where the menu is written.
  */
 export function ChatMenu({ items, header, ...button }) {
   return (
@@ -145,23 +149,28 @@ export function ChatMenu({ items, header, ...button }) {
       {(close) => (
         <>
           {header && header(close)}
-          {items.filter(Boolean).map(({ icon, text, run, danger, checked }) => (
-            <button
-              key={text}
-              type="button"
-              role={checked === undefined ? "menuitem" : "menuitemcheckbox"}
-              aria-checked={checked}
-              className={danger ? "is-danger" : ""}
-              onClick={() => {
-                close();
-                run();
-              }}
-            >
-              <ChatIcon name={icon} />
-              <span>{text}</span>
-              {checked && <ChatIcon name="done" />}
-            </button>
-          ))}
+          {items
+            .filter(Boolean)
+            .map(({ icon, text, hint, run, danger, checked }) => (
+              <button
+                key={text}
+                type="button"
+                role={checked === undefined ? "menuitem" : "menuitemcheckbox"}
+                aria-checked={checked}
+                className={danger ? "is-danger" : ""}
+                onClick={() => {
+                  close();
+                  run();
+                }}
+              >
+                <ChatIcon name={icon} />
+                <span>
+                  {text}
+                  {hint && <small>{hint}</small>}
+                </span>
+                {checked && <ChatIcon name="done" />}
+              </button>
+            ))}
         </>
       )}
     </ChatPopoverButton>

@@ -22,6 +22,7 @@ import { ChatFiles } from "./chat-files";
 import { ChatIcon } from "./chat-icon";
 import { ChatMenu, ChatPopoverButton } from "./chat-menu";
 import { ChatPoll } from "./chat-poll";
+import { ChatShared } from "./chat-shared";
 import { ChatSticker } from "./chat-sticker";
 
 function QuestionCard({ question: q, lang }) {
@@ -143,6 +144,7 @@ function MessageBody({ message, person, me, lang, onCall, onChange }) {
       {message.question && (
         <QuestionCard question={message.question} lang={lang} />
       )}
+      {message.shared && <ChatShared shared={message.shared} />}
       {files && <ChatFiles files={files} />}
       {text && (
         <p className={!files && isOnlyEmoji(text) ? "is-emoji" : ""}>

@@ -10,6 +10,7 @@ import { accountCookie, accountToken } from "../auth/accounts.mjs";
 import { createGoogleLogin } from "../auth/google.mjs";
 import { handleAdmin } from "../admin/admin.mjs";
 import { handleChat } from "../chat/chat.mjs";
+import { handleSocial } from "../social/social.mjs";
 import { createAssistant, handleAssistant } from "../assistant/assistant.mjs";
 import { createTranslator } from "../assistant/translator.mjs";
 import { createCalls } from "../chat/chat-calls.mjs";
@@ -18,6 +19,9 @@ import {
   createNotifier,
   handleNotifications,
 } from "../notifications/notifications.mjs";
+import { createAlerts } from "../notifications/alerts.mjs";
+import { createActivityLog } from "../activity/activity-log.mjs";
+import { activityPageOf } from "../../shared/activity.js";
 import { hasPermissions } from "../../shared/permissions.js";
 import { connectDatabase, CLUSTER, DATABASE } from "../db/database.mjs";
 import {
@@ -43,15 +47,27 @@ const CHAT_LIMITS = {
   upload: 30,
   call: 10,
 };
-// Attachments are larger than other requests, so this path reads its body
-// itself, once it knows who is asking.
-const UPLOAD_PATH = "/api/chat/upload";
+// The same for the community. Visitors without an account count by address,
+// with every picture they load.
+const SOCIAL_LIMITS = {
+  post: 10,
+  comment: 30,
+  act: 120,
+  search: 30,
+  upload: 40,
+  guest: 400,
+};
+// Attachments are larger than other requests, so these paths read their body
+// themselves, once they know who is asking.
+const UPLOAD_PATHS = ["/api/chat/upload", "/api/social/upload"];
 const FEEDBACK_LIMIT = 10;
 const ANNOUNCE_LIMIT = 5;
+const ALERTS_MS = 5 * 60 * 1000;
 const ASSISTANT_LIMIT = 40;
 // Each translation is a paid call.
 const TRANSLATION_LIMIT = 15;
 const AVATAR_LIMIT = 10;
+const PAGE_LIMIT = 60;
 const AUTH_PATHS = [
   "/api/auth/setup",
   "/api/auth/login",
@@ -94,7 +110,27 @@ const sessionId = (request) =>
     .find((x) => x.startsWith("russo.session="))
     ?.slice("russo.session=".length);
 
-export function createBackend({
+/** The API, with a log of what signed-in people do with it. */
+export function createBackend(options) {
+  const api = createApi(options);
+  const activityLog = createActivityLog();
+  return {
+    ...api,
+    async fetch(request, remoteAddress = "local") {
+      const seen = { remoteAddress };
+      const response = await api.fetch(request, remoteAddress, seen);
+      activityLog.add(request, response, seen);
+      return response;
+    },
+    activitySettled: activityLog.settled,
+    async close() {
+      await activityLog.settled();
+      await api.close();
+    },
+  };
+}
+
+function createApi({
   service,
   env = process.env,
   connect = connectDatabase,
@@ -317,12 +353,26 @@ export function createBackend({
     void expireSessions();
   }, 60000);
   cleanup.unref();
+  let alerting = false;
+  const alerts = setInterval(async () => {
+    if (!managed || alerting) return;
+    alerting = true;
+    try {
+      const connection = await ensureConfiguredConnection();
+      if (connection?.notifications)
+        await createAlerts(connection, chatHub, now).run();
+    } finally {
+      alerting = false;
+    }
+  }, ALERTS_MS);
+  alerts.unref();
   return {
-    async fetch(request, remoteAddress = "local") {
+    /** Leaves in `seen` what the activity log needs to know. */
+    async fetch(request, remoteAddress, seen) {
       const url = new URL(request.url);
       // Bound the stream before cloning or parsing it, as the old HTTP server
       // did.
-      if (request.body && url.pathname !== UPLOAD_PATH) {
+      if (request.body && !UPLOAD_PATHS.includes(url.pathname)) {
         let body;
         try {
           body = await readBytes(request, MAX_BODY);
@@ -330,6 +380,7 @@ export function createBackend({
           return json({ error: "Dữ liệu không hợp lệ." }, 400);
         }
         if (!body) return json({ error: "Dữ liệu quá dài." }, 413);
+        seen.body = body;
         // NextRequest exposes the public host via its URL getter; copying the
         // internal Request URL can instead use the bind address (127.0.0.1).
         request = new Request(request.url, {
@@ -366,6 +417,7 @@ export function createBackend({
           );
         }
       }
+      Object.assign(seen, { connection, user });
       if (url.pathname === "/api/status")
         return json({
           ai: !!env.OPENAI_API_KEY,
@@ -389,6 +441,9 @@ export function createBackend({
         return google.handle(request, {
           connection: accountsConfigured ? connection : null,
           user,
+          onSignIn: (activity) => {
+            seen.signedIn = activity;
+          },
           rateLimited: () =>
             rateLimited(`google:${remoteAddress}`, AUTH_LIMIT) ||
             rateLimited("google:*", AUTH_GLOBAL_LIMIT),
@@ -406,6 +461,27 @@ export function createBackend({
       }
       if (url.pathname === "/api/blog")
         return handleBlog(request, url, connection?.blog);
+      if (url.pathname.startsWith("/api/social/")) {
+        if (!connection?.social)
+          return json(
+            { error: "Hệ thống chưa kết nối được cơ sở dữ liệu." },
+            503,
+          );
+        return handleSocial(request, {
+          connection,
+          user,
+          hub: chatHub,
+          calls,
+          env,
+          now,
+          notifier: createNotifier(connection, chatHub),
+          limited: (kind) =>
+            rateLimited(
+              `social-${kind}:${user?.id || remoteAddress}`,
+              SOCIAL_LIMITS[kind],
+            ),
+        });
+      }
       if (url.pathname === "/api/feedback") {
         if (!connection?.feedback)
           return json(
@@ -512,6 +588,7 @@ export function createBackend({
           url.pathname.startsWith("/api/exam/") ||
           url.pathname === "/api/exams" ||
           url.pathname.startsWith("/api/exams/") ||
+          url.pathname === "/api/assignments" ||
           url.pathname === "/api/check" ||
           url.pathname === "/api/grade" ||
           url.pathname === "/api/history" ||
@@ -530,6 +607,33 @@ export function createBackend({
             403,
           );
         }
+      }
+      if (url.pathname === "/api/assignments") {
+        if (!user) return authRequired();
+        if (request.method !== "GET") return methodNotAllowed();
+        if (!connection?.admin?.studentAssignments) {
+          return json(
+            { error: "Hệ thống chưa kết nối được cơ sở dữ liệu." },
+            503,
+          );
+        }
+        try {
+          return json(await connection.admin.studentAssignments(user));
+        } catch (error) {
+          return failure(error, "Không tải được danh sách bài tập được giao.");
+        }
+      }
+      // The one thing the log cannot see by itself: pages open in the browser.
+      if (url.pathname === "/api/activity") {
+        if (!user) return authRequired();
+        if (request.method !== "POST") return methodNotAllowed();
+        if (rateLimited(`page:${user.id}`, PAGE_LIMIT))
+          return json({ error: "Bạn mở quá nhiều trang." }, 429);
+        const { body, response } = await readForm(request);
+        if (response) return response;
+        return activityPageOf(body?.path)
+          ? json({ saved: true })
+          : json({ error: "Trang không hợp lệ." }, 400);
       }
       if (url.pathname === "/api/menu") {
         if (!user) return authRequired();
@@ -844,6 +948,7 @@ export function createBackend({
     },
     async close() {
       clearInterval(cleanup);
+      clearInterval(alerts);
       calls.close();
       chatHub.close();
       if (connecting) await connecting;

@@ -1,8 +1,9 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { exerciseTypes, isChoice } from "../../shared/exercise-types.js";
 import {
   adminSections,
   hasPermissions,
+  isTeacherUser,
   usesBlogOverview,
 } from "../../shared/permissions.js";
 import { questionContentOf, questionRevisionId } from "../db/question-hash.mjs";
@@ -11,7 +12,10 @@ import { skillsBank } from "../banks/skills-bank.mjs";
 import { prepareQuestionMedia } from "../media/exercise-media.mjs";
 import { createBlogStore } from "../blog/blog-store.mjs";
 import { createFeedbackStore } from "../blog/feedback-store.mjs";
+import { csvCell } from "./csv.mjs";
 import { createMenuStore } from "./menu-store.mjs";
+import { createClassStore } from "../classroom/class-store.mjs";
+import { ownerOf } from "../db/owner.mjs";
 
 const fail = (message, status = 400) =>
   Object.assign(new Error(message), { status });
@@ -180,13 +184,6 @@ function resolveDateRange(body = {}, nowMs = Date.now()) {
   };
 }
 
-function csvCell(value) {
-  let str = String(value ?? "");
-  if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`;
-  if (/[",\n\r]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
-  return str;
-}
-
 function foldText(value) {
   return String(value || "")
     .normalize("NFD")
@@ -195,10 +192,6 @@ function foldText(value) {
     .toLowerCase()
     .trim();
 }
-const ownerOf = (id) =>
-  createHash("sha256")
-    .update(JSON.stringify(`app-user:${id}`))
-    .digest("hex");
 const json = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 function offsetOf(body) {
@@ -238,7 +231,8 @@ export function createAdminStore(db, now = Date.now) {
     profiles = db.collection("user_profiles"),
     blogStore = createBlogStore(db),
     feedbackStore = createFeedbackStore(db),
-    menuStore = createMenuStore(db, now);
+    menuStore = createMenuStore(db, now),
+    classStore = createClassStore(db, now);
 
   async function loadProfileMap() {
     const docs = await profiles
@@ -921,14 +915,16 @@ export function createAdminStore(db, now = Date.now) {
           { $set: { ...update, updatedAt: new Date(now()) } },
         );
         if (!result.matchedCount) throw fail("Không tìm thấy đề.", 404);
-        return { saved: true };
+        const { title } = await exams.findOne({ _id: id, version: 1 });
+        return { saved: true, title };
       }
 
       if (action === "delete") {
         const id = idOf(body);
+        const exam = await exams.findOne({ _id: id, version: 1 });
         const result = await exams.deleteOne({ _id: id, version: 1 });
         if (!result.deletedCount) throw fail("Không tìm thấy đề.", 404);
-        return { deleted: true };
+        return { deleted: true, title: exam?.title };
       }
 
       if (action === "detail") {
@@ -1179,9 +1175,10 @@ export function createAdminStore(db, now = Date.now) {
             },
           );
         }
+        const question = await questions.findOne({ _id: id });
         const res = await questions.deleteOne({ _id: id });
         if (!res.deletedCount) throw fail("Không tìm thấy câu hỏi.", 404);
-        return { deleted: true };
+        return { deleted: true, title: question?.content?.prompt };
       }
 
       if (action !== "list" && action !== "export")
@@ -1499,7 +1496,14 @@ export function createAdminStore(db, now = Date.now) {
       });
     },
     async initialize() {
-      await menuStore.initialize();
+      await Promise.all([menuStore.initialize(), classStore.initialize()]);
+    },
+    async classes(body, actor, users) {
+      return classStore.manage(body, actor, users);
+    },
+    assignmentsDue: (from, to) => classStore.dueBetween(from, to),
+    async studentAssignments(user) {
+      return classStore.listForStudent(user);
     },
     async menu(user) {
       return menuStore.getMenuForUser(user);
@@ -1601,6 +1605,17 @@ const ROUTES = {
     create: ["EXAM_MANAGE"],
     delete: ["EXAM_MANAGE"],
   },
+  classes: {
+    list: ["CLASS_VIEW"],
+    detail: ["CLASS_VIEW"],
+    students: ["CLASS_VIEW"],
+    exams: ["CLASS_VIEW"],
+    create: ["CLASS_MANAGE"],
+    update: ["CLASS_MANAGE"],
+    delete: ["CLASS_MANAGE"],
+    assign: ["ASSIGNMENT_MANAGE"],
+    "remove-assignment": ["ASSIGNMENT_MANAGE"],
+  },
   attempts: { list: ["ATTEMPT_VIEW"], detail: ["ATTEMPT_VIEW"] },
   blog: {
     list: ["BLOG_VIEW"],
@@ -1621,6 +1636,7 @@ const ROUTES = {
     delete: ["FEEDBACK_MANAGE"],
   },
   settings: { list: ["SETTINGS_VIEW"] },
+  activity: { list: ["USER_ACTIVITY"], export: ["USER_ACTIVITY"] },
 };
 
 export async function handleAdmin(request, connection, user, env, notifier) {
@@ -1654,6 +1670,19 @@ export async function handleAdmin(request, connection, user, env, notifier) {
         },
         403,
       );
+    if (
+      isTeacherUser(user) &&
+      ["users", "roles", "modules", "operations", "activity"].includes(section)
+    ) {
+      return json(
+        {
+          error:
+            "Vai trò giáo viên không được phép sử dụng chức năng tài khoản và phân quyền.",
+          code: "FORBIDDEN",
+        },
+        403,
+      );
+    }
     if (
       section === "menu" &&
       !user.isAdmin &&
@@ -1778,6 +1807,16 @@ export async function handleAdmin(request, connection, user, env, notifier) {
         );
       case "questions":
         return json(await connection.admin.questions(body));
+      case "classes": {
+        const result = await connection.admin.classes(body, user, users);
+        if (action === "assign")
+          await notifier.assignmentGiven(
+            result.assignment,
+            result.studentIds,
+            user,
+          );
+        return json(result);
+      }
       case "attempts":
         return json({
           ...(await connection.admin.attempts(body, users)),
@@ -1804,6 +1843,8 @@ export async function handleAdmin(request, connection, user, env, notifier) {
           );
         return json(result);
       }
+      case "activity":
+        return json(await connection.activity[action](body, users));
       case "settings":
         return json({
           dbConnected: true,

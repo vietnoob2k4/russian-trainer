@@ -412,8 +412,7 @@
 }
 [data-theme="red-gold"] .blog-portal-btn,
 [data-theme="red-gold"] .blog-hero-actions a,
-[data-theme="red-gold"] .blog-tabs button,
-[data-theme="red-gold"] .blog-search input {
+[data-theme="red-gold"] .blog-tabs button {
   border-radius: 10px;
 }
 [data-theme="red-gold"] .blog-portal-btn,

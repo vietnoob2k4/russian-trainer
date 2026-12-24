@@ -98,8 +98,8 @@ export function ChatPoll({ person, message, onChange }) {
   );
 }
 
-/** Asks for a question and its options. */
-export function ChatPollDialog({ onSend, onClose }) {
+/** Asks for a question and its options; `action` is the text of its button. */
+export function ChatPollDialog({ onSend, onClose, action }) {
   const { lang } = useTrainer();
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState(["", ""]);
@@ -160,7 +160,7 @@ export function ChatPollDialog({ onSend, onClose }) {
         </label>
         <footer>
           <button className="chat-button is-main" disabled={!isReady}>
-            {pick(lang, "Gửi bình chọn", "Отправить опрос")}
+            {action || pick(lang, "Gửi bình chọn", "Отправить опрос")}
           </button>
         </footer>
       </form>

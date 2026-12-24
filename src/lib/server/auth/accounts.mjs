@@ -398,6 +398,7 @@ export function createAccountStore(
           throw refusal("taken");
         user.google = { id, email };
       });
+      return { id: session.user.id };
     },
     async unlinkGoogle(userId) {
       return mutate(({ users }) => {
@@ -618,7 +619,7 @@ export function createAccountStore(
         const target = installation?.users.find((u) => u.id === body.id);
         if (target) authorize(installation, target);
         await clearPendingReset(body.id);
-        return { dismissed: true };
+        return { dismissed: true, username: target?.username };
       }
       if (action === "recovery")
         return this.generateRecoveryCode(body.id, authorize);

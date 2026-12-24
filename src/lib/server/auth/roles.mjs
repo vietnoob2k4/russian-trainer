@@ -1,12 +1,18 @@
 import {
   ADMIN_ROLE,
+  TEACHER_RESTRICTED_PERMISSIONS,
   allPermissions,
   builtInRoles,
+  isTeacherRoleCode,
   normalizePermissions,
 } from "../../shared/permissions.js";
 
 const fail = (message, status) => Object.assign(new Error(message), { status });
 const MAX_ROLES = 30;
+const sanitizeTeacherPermissions = (code, permissions) =>
+  isTeacherRoleCode(code)
+    ? permissions.filter((p) => !TEACHER_RESTRICTED_PERMISSIONS.includes(p))
+    : permissions;
 
 /** Every role of an installation; ones saved before roles existed get defaults. */
 export function rolesOf(installation) {
@@ -20,8 +26,11 @@ export function rolesOf(installation) {
       code === ADMIN_ROLE
         ? normalizePermissions(builtInRoles.admin.permissions)
         : normalizePermissions(
-            stored.find((r) => r.code === code)?.permissions ??
-              role.permissions,
+            sanitizeTeacherPermissions(
+              code,
+              stored.find((r) => r.code === code)?.permissions ??
+                role.permissions,
+            ),
           ),
   }));
   const custom = stored
@@ -31,7 +40,9 @@ export function rolesOf(installation) {
       name: role.name,
       builtIn: false,
       active: role.active !== false,
-      permissions: normalizePermissions(role.permissions || []),
+      permissions: normalizePermissions(
+        sanitizeTeacherPermissions(role.code, role.permissions || []),
+      ),
     }));
   return [...builtIn, ...custom];
 }
@@ -122,10 +133,21 @@ export function applyRoleChange(installation, body, assertCovers) {
       throw fail(`Ứng dụng hỗ trợ tối đa ${MAX_ROLES} vai trò.`, 409);
     const name = parseName(body.name);
     if (sameName(name)) throw fail("Tên vai trò đã tồn tại.", 409);
+    const code = newCode(name, roles);
     const permissions = parsePermissions(body.permissions);
     assertCovers(permissions);
+    if (
+      (isTeacherRoleCode(code) ||
+        /gi[aá]o\s*vi[eê]n|gi[aả]ng\s*vi[eê]n/i.test(name)) &&
+      permissions.some((p) => TEACHER_RESTRICTED_PERMISSIONS.includes(p))
+    ) {
+      throw fail(
+        "Vai trò giáo viên không được cấp quyền quản lý tài khoản và phân quyền.",
+        400,
+      );
+    }
     const role = {
-      code: newCode(name, roles),
+      code,
       name,
       active: true,
       permissions,
@@ -150,6 +172,18 @@ export function applyRoleChange(installation, body, assertCovers) {
   }
   const permissions = parsePermissions(body.permissions);
   assertCovers(permissions);
+  if (
+    (isTeacherRoleCode(current.code) ||
+      /gi[aá]o\s*vi[eê]n|gi[aả]ng\s*vi[eê]n/i.test(
+        body.name || current.name,
+      )) &&
+    permissions.some((p) => TEACHER_RESTRICTED_PERMISSIONS.includes(p))
+  ) {
+    throw fail(
+      "Vai trò giáo viên không được cấp quyền quản lý tài khoản và phân quyền.",
+      400,
+    );
+  }
   let role = { code: current.code, permissions };
   if (!current.builtIn) {
     const name = parseName(body.name);

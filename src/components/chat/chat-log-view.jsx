@@ -15,6 +15,7 @@ import { ChatSticker } from "./chat-sticker";
 const NEAR_PX = 400;
 const AT_END_PX = 60;
 const MAX_FACES = 6;
+const GREETING = "Здравствуйте!";
 
 function dayLabel(value, lang) {
   const day = chatDay(value, lang);
@@ -110,6 +111,41 @@ function Typing({ ids, person, lang }) {
       </span>
       {pick(lang, `${names} đang nhập…`, `${names} печатает…`)}
     </p>
+  );
+}
+
+/** What stands in an empty conversation: Masha, who says hello when pressed. */
+function Greeter({ canSend, lang, onGreet }) {
+  return (
+    <div className="chat-empty">
+      {canSend ? (
+        <button
+          type="button"
+          className="chat-greeter"
+          aria-label={pick(
+            lang,
+            `Gửi lời chào: ${GREETING}`,
+            `Поздороваться: ${GREETING}`,
+          )}
+          onClick={onGreet}
+        >
+          <span className="doll doll-idle">
+            <b lang="ru">{GREETING}</b>
+          </span>
+        </button>
+      ) : (
+        <span className="doll doll-idle" aria-hidden="true" />
+      )}
+      <p>
+        {pick(lang, "Chưa có tin nhắn nào.", "Сообщений пока нет.")}{" "}
+        {canSend &&
+          pick(
+            lang,
+            "Nhấn vào Masha để gửi lời chào!",
+            "Нажмите на Машу, чтобы поздороваться!",
+          )}
+      </p>
+    </div>
   );
 }
 
@@ -250,16 +286,11 @@ export function ChatLogView({
           </p>
         )}
         {loaded && !hasMore && !messages.length && !pending.length && (
-          <div className="chat-empty">
-            <span className="chat-hero" aria-hidden="true" />
-            <p>
-              {pick(
-                lang,
-                "Chưa có tin nhắn nào. Hãy gửi lời chào!",
-                "Сообщений пока нет. Напишите первым!",
-              )}
-            </p>
-          </div>
+          <Greeter
+            canSend={person.canSend}
+            lang={lang}
+            onGreet={() => outbox.send(person.id, { text: GREETING })}
+          />
         )}
         {messages.map((message, i) => {
           const previous = messages[i - 1];

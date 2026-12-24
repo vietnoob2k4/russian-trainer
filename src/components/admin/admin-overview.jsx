@@ -9,44 +9,41 @@ import { roleName } from "@/lib/shared/permissions";
 import { formatDate } from "@/lib/client/constants";
 import { pick } from "@/lib/shared/i18n";
 import { UserStatusBadge } from "./admin-status-badge";
+import { AdminSearchCard, AdminSearchToggleButton } from "./admin-list-chrome";
 import { AdminTableFrame } from "./admin-table-frame";
 
+// Colors come from the active theme, see `--adm-seg-*` in admin.css.
 const POST_SEGMENTS = [
   {
     key: "published",
-    color: "#992b1f",
-    gradStart: "#b83b2d",
-    gradEnd: "#7d1f15",
+    gradStart: "var(--adm-seg-published-1)",
+    gradEnd: "var(--adm-seg-published-2)",
     vi: "Đã xuất bản",
     ru: "Опубликовано",
   },
   {
     key: "pending",
-    color: "#c44638",
-    gradStart: "#d95b4c",
-    gradEnd: "#b3382b",
+    gradStart: "var(--adm-seg-pending-1)",
+    gradEnd: "var(--adm-seg-pending-2)",
     vi: "Chờ duyệt",
     ru: "На проверке",
   },
   {
     key: "rejected",
-    color: "#e06d5e",
-    gradStart: "#eb8375",
-    gradEnd: "#c94f41",
+    gradStart: "var(--adm-seg-rejected-1)",
+    gradEnd: "var(--adm-seg-rejected-2)",
     vi: "Từ chối",
     ru: "Отклонено",
   },
   {
     key: "draft",
-    color: "#f0a096",
-    gradStart: "#f5b8b0",
-    gradEnd: "#df7e72",
+    gradStart: "var(--adm-seg-draft-1)",
+    gradEnd: "var(--adm-seg-draft-2)",
     vi: "Bản nháp",
     ru: "Черновик",
   },
   {
     key: "hidden",
-    color: "#cbd5e1",
     gradStart: "#e2e8f0",
     gradEnd: "#94a3b8",
     vi: "Đã ẩn",
@@ -124,14 +121,26 @@ function GrowthChart({ series, lang }) {
       >
         <defs>
           <linearGradient id="russoGrowthArea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#c44638" stopOpacity="0.26" />
-            <stop offset="60%" stopColor="#e06d5e" stopOpacity="0.1" />
-            <stop offset="100%" stopColor="#c44638" stopOpacity="0.01" />
+            <stop
+              offset="0%"
+              style={{ stopColor: "var(--adm-chart-2)" }}
+              stopOpacity="0.26"
+            />
+            <stop
+              offset="60%"
+              style={{ stopColor: "var(--adm-chart-1)" }}
+              stopOpacity="0.1"
+            />
+            <stop
+              offset="100%"
+              style={{ stopColor: "var(--adm-chart-2)" }}
+              stopOpacity="0.01"
+            />
           </linearGradient>
           <linearGradient id="russoGrowthStroke" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#e26a5b" />
-            <stop offset="50%" stopColor="#c44638" />
-            <stop offset="100%" stopColor="#8f2419" />
+            <stop offset="0%" style={{ stopColor: "var(--adm-chart-1)" }} />
+            <stop offset="50%" style={{ stopColor: "var(--adm-chart-2)" }} />
+            <stop offset="100%" style={{ stopColor: "var(--adm-chart-3)" }} />
           </linearGradient>
         </defs>
 
@@ -144,7 +153,7 @@ function GrowthChart({ series, lang }) {
                 y1={y}
                 x2={width - padR}
                 y2={y}
-                stroke="#edf0f4"
+                style={{ stroke: "var(--adm-line)" }}
                 strokeWidth="1"
               />
               <text
@@ -152,7 +161,7 @@ function GrowthChart({ series, lang }) {
                 y={y + 4}
                 textAnchor="end"
                 fontSize="11"
-                fill="#6c7380"
+                style={{ fill: "var(--adm-muted)" }}
               >
                 {val}
               </text>
@@ -187,7 +196,7 @@ function GrowthChart({ series, lang }) {
                   y={height - 8}
                   textAnchor="middle"
                   fontSize="11"
-                  fill="#6c7380"
+                  style={{ fill: "var(--adm-muted)" }}
                 >
                   {pt.label}
                 </text>
@@ -197,7 +206,7 @@ function GrowthChart({ series, lang }) {
                 cy={pt.y}
                 r={hoverIdx === idx ? 5.5 : 3.5}
                 fill="#ffffff"
-                stroke="#c44638"
+                style={{ stroke: "var(--adm-chart-2)" }}
                 strokeWidth="2.2"
               />
               <circle cx={pt.x} cy={pt.y} r="10" fill="transparent" />
@@ -247,8 +256,8 @@ export function StatusDonut({ breakdown, lang }) {
               x2="1"
               y2="1"
             >
-              <stop offset="0%" stopColor={seg.gradStart} />
-              <stop offset="100%" stopColor={seg.gradEnd} />
+              <stop offset="0%" style={{ stopColor: seg.gradStart }} />
+              <stop offset="100%" style={{ stopColor: seg.gradEnd }} />
             </linearGradient>
           ))}
         </defs>
@@ -257,7 +266,7 @@ export function StatusDonut({ breakdown, lang }) {
           cy={cy}
           r={r}
           fill="none"
-          stroke="#eef1f6"
+          style={{ stroke: "var(--adm-line)" }}
           strokeWidth="22"
         />
         {total > 0 &&
@@ -287,7 +296,7 @@ export function StatusDonut({ breakdown, lang }) {
           textAnchor="middle"
           fontSize="26"
           fontWeight="800"
-          fill="#222b36"
+          style={{ fill: "var(--adm-ink)" }}
         >
           {total}
         </text>
@@ -296,7 +305,7 @@ export function StatusDonut({ breakdown, lang }) {
           y={cy + 18}
           textAnchor="middle"
           fontSize="11.5"
-          fill="#6c7380"
+          style={{ fill: "var(--adm-muted)" }}
         >
           {pick(lang, "Tổng bài viết", "Всего статей")}
         </text>
@@ -333,6 +342,7 @@ export function AdminOverviewScreen() {
   const { api, user, lang, busy, can } = useTrainer();
   const [range, setRange] = useState("month");
   const [viewMode, setViewMode] = useState("ALL");
+  const [showSearch, setShowSearch] = useState(false);
   const [quickFilter, setQuickFilter] = useState("");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -613,6 +623,16 @@ export function AdminOverviewScreen() {
               {pick(lang, "Quản lý người dùng →", "Пользователи →")}
             </Link>
           )}
+          {can("USER_ACTIVITY") && (
+            <Link href="/admin/activity" className="admin-quick-pill">
+              {pick(lang, "Nhật ký sử dụng →", "Журнал использования →")}
+            </Link>
+          )}
+          {can("CLASS_VIEW") && (
+            <Link href="/admin/classes" className="admin-quick-pill">
+              {pick(lang, "Lớp học & Giao bài →", "Классы и задания →")}
+            </Link>
+          )}
           {can("EXAM_VIEW") && (
             <Link href="/admin/exercises" className="admin-quick-pill">
               {pick(lang, "Quản lý bài tập →", "Задания и тесты →")}
@@ -646,45 +666,34 @@ export function AdminOverviewScreen() {
           <Link href="/" className="admin-quick-pill">
             {pick(lang, "Blog tiếng Nga ↗", "Блог о русском ↗")}
           </Link>
-          <div className="admin-quick-search">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <input
-              type="search"
-              value={quickFilter}
-              onChange={(e) => setQuickFilter(e.target.value)}
-              placeholder={pick(
-                lang,
-                "Tìm nhanh trên bảng thống kê…",
-                "Быстрый поиск по таблицам…",
-              )}
-              aria-label={pick(
-                lang,
-                "Tìm nhanh trên bảng thống kê",
-                "Быстрый поиск по таблицам",
-              )}
-            />
-            {quickFilter && (
-              <button
-                type="button"
-                className="admin-quick-clear"
-                onClick={() => setQuickFilter("")}
-                aria-label={pick(lang, "Xóa tìm kiếm", "Очистить")}
-              >
-                ×
-              </button>
-            )}
-          </div>
+          <AdminSearchToggleButton
+            open={showSearch}
+            onToggle={() => setShowSearch((v) => !v)}
+            activeCount={quickFilter.trim() ? 1 : 0}
+            lang={lang}
+          />
         </div>
       </section>
+
+      <AdminSearchCard
+        open={showSearch}
+        lang={lang}
+        onReset={() => setQuickFilter("")}
+      >
+        <label className="admin-horiz-field">
+          <span>{pick(lang, "Từ khóa", "Поиск")}</span>
+          <input
+            type="search"
+            value={quickFilter}
+            onChange={(e) => setQuickFilter(e.target.value)}
+            placeholder={pick(
+              lang,
+              "Tìm trong bảng tài khoản mới và bài chờ duyệt…",
+              "Поиск по новым аккаунтам и статьям на проверке…",
+            )}
+          />
+        </label>
+      </AdminSearchCard>
 
       {actionMessage && (
         <div className="admin-alert is-success" role="status">

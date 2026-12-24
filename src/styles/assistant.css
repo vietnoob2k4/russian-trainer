@@ -342,12 +342,12 @@ body:has(.assistant-launcher) .chat .chat-people ul {
       doll-mouth 0.34s step-end infinite,
       doll-nod 0.68s ease-in-out infinite;
   }
-  .assistant-launcher:hover .doll-idle,
-  .assistant-launcher:focus-visible .doll-idle {
+  :is(.assistant-launcher, .chat-greeter):is(:hover, :focus-visible)
+    .doll-idle {
     background-position-x: 50%;
     animation: doll-hop 0.75s ease-in-out infinite;
   }
-  .assistant-launcher:active .doll {
+  :is(.assistant-launcher, .chat-greeter):active .doll {
     animation: none;
     transform: scale(1.06, 0.9);
   }

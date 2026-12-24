@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useTrainer } from "@/providers/trainer-provider";
 import { TopbarScene } from "@/components/layout/topbar-scene";
 import { useRussoTheme } from "@/lib/client/theme";
@@ -14,6 +16,10 @@ import {
 import { levels } from "@/lib/client/constants";
 import { pick } from "@/lib/shared/i18n";
 import { isAdminWorkspaceUser, landingPathFor } from "@/lib/shared/permissions";
+import {
+  AdminSearchCard,
+  AdminSearchToggleButton,
+} from "@/components/admin/admin-list-chrome";
 import { BlogHeader } from "./blog-header";
 import { BlogRoadmap } from "./blog-roadmap";
 import { BlogThemeVocab } from "./blog-theme-vocab";
@@ -30,6 +36,12 @@ import {
 import { speakRussian } from "@/lib/client/speech";
 import { DAILY_VOCAB } from "@/lib/shared/blog-daily-vocab";
 import { DAILY_PROVERBS } from "@/lib/shared/blog-daily-proverbs";
+import { socialPath } from "@/lib/shared/social";
+
+// Its code is loaded when someone opens the community, and not before.
+const SocialScreen = dynamic(() =>
+  import("@/components/social/social-screen").then((mod) => mod.SocialScreen),
+);
 
 const PAGE_SIZE = 12;
 const PROVERB_INTERVAL_MS = 10000;
@@ -50,10 +62,14 @@ export function BlogScreen({
   const theme = useRussoTheme();
   const isXhcn = theme === "red-gold";
   const [activeTab, setActiveTab] = useState("articles");
+  // This tab has addresses of its own, such as /?tab=community&post=…
+  const isCommunity = useSearchParams().get("tab") === "community";
+  const shownTab = isCommunity ? "community" : activeTab;
   const [category, setCategory] = useState("all");
   const [levelFilter, setLevelFilter] = useState("all");
   const [vocabFilter, setVocabFilter] = useState("all");
   const [selectedDate, setSelectedDate] = useState(null);
+  const [showSearch, setShowSearch] = useState(false);
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [proverbIdx, setProverbIdx] = useState(0);
@@ -75,7 +91,7 @@ export function BlogScreen({
   }, [proverbIdx]);
 
   useEffect(() => {
-    if (proverbPaused) return;
+    if (proverbPaused || isCommunity) return;
     proverbStartedAtRef.current = Date.now();
     const timer = setTimeout(() => {
       proverbRemainingRef.current = PROVERB_INTERVAL_MS;
@@ -89,12 +105,13 @@ export function BlogScreen({
         proverbRemainingRef.current - elapsed,
       );
     };
-  }, [proverbIdx, proverbPaused]);
+  }, [proverbIdx, proverbPaused, isCommunity]);
 
   const activeProverb = DAILY_PROVERBS[proverbIdx] || DAILY_PROVERBS[0];
 
   const primaryTabs = [
     { id: "articles", label: pick(lang, "Bài viết", "Статьи") },
+    { id: "community", label: pick(lang, "Cộng đồng", "Сообщество") },
     { id: "roadmap", label: pick(lang, "Lộ trình A1–C2", "Маршрут A1–C2") },
     { id: "tips", label: pick(lang, "Mẹo đọc chuẩn", "Шпаргалка") },
     { id: "vocab", label: pick(lang, "Từ mới", "Новые слова") },
@@ -154,16 +171,32 @@ export function BlogScreen({
     };
     syncFromHash();
     window.addEventListener("hashchange", syncFromHash);
-    return () => window.removeEventListener("hashchange", syncFromHash);
+    // On the way back from the community more than the hash changes.
+    window.addEventListener("popstate", syncFromHash);
+    return () => {
+      window.removeEventListener("hashchange", syncFromHash);
+      window.removeEventListener("popstate", syncFromHash);
+    };
   }, []);
 
+  // A plain link to the blog leads out of the community, to the articles.
+  useEffect(() => {
+    if (isCommunity) setActiveTab("articles");
+  }, [isCommunity]);
+
   const handleSelectTab = (tabId) => {
-    setActiveTab(tabId);
-    if (typeof window !== "undefined") {
-      const nextHash = tabId === "articles" ? "" : `#${tabId}`;
-      window.history.replaceState(null, "", nextHash || "/");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (tabId === "community") {
+      const path = socialPath();
+      if (window.location.pathname + window.location.search !== path)
+        window.history.pushState(null, "", path);
+      return;
     }
+    setActiveTab(tabId);
+    const path = tabId === "articles" ? "/" : `/#${tabId}`;
+    // "Back" leads to the community again, but not through every tab.
+    if (isCommunity) window.history.pushState(null, "", path);
+    else window.history.replaceState(null, "", path);
   };
 
   const {
@@ -223,6 +256,61 @@ export function BlogScreen({
   const shownGridPosts = gridCandidates.slice(0, visibleCount);
   const remaining = Math.max(0, gridCandidates.length - shownGridPosts.length);
 
+  const mobileTabs = (
+    <div
+      className="blog-mobile-tabs"
+      role="tablist"
+      aria-label={pick(
+        lang,
+        "Chọn chuyên mục chính",
+        "Выбор основного раздела",
+      )}
+    >
+      {primaryTabs.map((tab) => {
+        const selected = shownTab === tab.id;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            className={`blog-mobile-tab${selected ? " active" : ""}`}
+            onClick={() => handleSelectTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+  const footer = (
+    <footer className="blog-footer">
+      <TopbarScene theme={theme} />
+      <div className="blog-footer-inner">
+        <span>
+          {pick(
+            lang,
+            "С любовью к русскому языку · Russo Blog — Tự học tiếng Nga mỗi ngày",
+            "С любовью к русскому языку · Блог Russo — практика каждый день",
+          )}
+        </span>
+        <Link href={portalHref}>
+          {hasWorkspace
+            ? pick(lang, "Khu quản lý →", "Панель управления →")
+            : pick(lang, "Cổng người học →", "Учебный портал →")}
+        </Link>
+      </div>
+    </footer>
+  );
+  if (isCommunity)
+    return (
+      <div className="blog-shell">
+        <BlogHeader activeTab="community" onSelectTab={handleSelectTab} />
+        <SocialScreen tabs={mobileTabs} articles={localizedPosts} />
+        {footer}
+      </div>
+    );
+
   return (
     <div className="blog-shell">
       <BlogHeader activeTab={activeTab} onSelectTab={handleSelectTab} />
@@ -235,31 +323,7 @@ export function BlogScreen({
         />
 
         <main className="blog-main" id="main" tabIndex={-1}>
-          <div
-            className="blog-mobile-tabs"
-            role="tablist"
-            aria-label={pick(
-              lang,
-              "Chọn chuyên mục chính",
-              "Выбор основного раздела",
-            )}
-          >
-            {primaryTabs.map((tab) => {
-              const selected = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  className={`blog-mobile-tab${selected ? " active" : ""}`}
-                  onClick={() => handleSelectTab(tab.id)}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+          {mobileTabs}
 
           <div
             className="blog-tab-panel"
@@ -537,10 +601,27 @@ export function BlogScreen({
                         )}
                       </h2>
                     </div>
-                    <label className="blog-search">
-                      <span className="sr-only">
-                        {pick(lang, "Tìm bài viết", "Поиск статей")}
-                      </span>
+                    <AdminSearchToggleButton
+                      open={showSearch}
+                      onToggle={() => setShowSearch((v) => !v)}
+                      activeCount={
+                        (isSearching ? 1 : 0) + (levelFilter === "all" ? 0 : 1)
+                      }
+                      lang={lang}
+                    />
+                  </div>
+
+                  <AdminSearchCard
+                    open={showSearch}
+                    lang={lang}
+                    onReset={() => {
+                      setQuery("");
+                      setLevelFilter("all");
+                      setVisibleCount(PAGE_SIZE);
+                    }}
+                  >
+                    <label className="admin-horiz-field">
+                      <span>{pick(lang, "Từ khóa", "Поиск")}</span>
                       <input
                         type="search"
                         placeholder={pick(
@@ -555,7 +636,24 @@ export function BlogScreen({
                         }}
                       />
                     </label>
-                  </div>
+                    <label className="admin-horiz-field">
+                      <span>{pick(lang, "Trình độ", "Уровень")}</span>
+                      <select
+                        value={levelFilter}
+                        onChange={(e) => {
+                          setLevelFilter(e.target.value);
+                          setVisibleCount(PAGE_SIZE);
+                        }}
+                      >
+                        <option value="all">
+                          {pick(lang, "Mọi trình độ", "Все уровни")}
+                        </option>
+                        {levels.map((lvl) => (
+                          <option key={lvl}>{lvl}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </AdminSearchCard>
 
                   <div
                     className="blog-tabs"
@@ -582,35 +680,6 @@ export function BlogScreen({
                         </button>
                       );
                     })}
-                  </div>
-
-                  <div
-                    className="blog-tabs blog-level-tabs"
-                    role="group"
-                    aria-label={pick(
-                      lang,
-                      "Lọc theo trình độ",
-                      "Фильтр по уровню",
-                    )}
-                  >
-                    {["all", ...levels].map((lvl) => (
-                      <button
-                        key={lvl}
-                        type="button"
-                        className={
-                          levelFilter === lvl ? "primary" : "secondary"
-                        }
-                        aria-pressed={levelFilter === lvl}
-                        onClick={() => {
-                          setLevelFilter(lvl);
-                          setVisibleCount(PAGE_SIZE);
-                        }}
-                      >
-                        {lvl === "all"
-                          ? pick(lang, "Mọi trình độ", "Все уровни")
-                          : lvl}
-                      </button>
-                    ))}
                   </div>
 
                   <p className="blog-search-status" role="status">
@@ -1327,23 +1396,7 @@ export function BlogScreen({
         />
       </div>
 
-      <footer className="blog-footer">
-        <TopbarScene theme={theme} />
-        <div className="blog-footer-inner">
-          <span>
-            {pick(
-              lang,
-              "С любовью к русскому языку · Russo Blog — Tự học tiếng Nga mỗi ngày",
-              "С любовью к русскому языку · Блог Russo — практика каждый день",
-            )}
-          </span>
-          <Link href={portalHref}>
-            {hasWorkspace
-              ? pick(lang, "Khu quản lý →", "Панель управления →")
-              : pick(lang, "Cổng người học →", "Учебный портал →")}
-          </Link>
-        </div>
-      </footer>
+      {footer}
     </div>
   );
 }

@@ -581,9 +581,34 @@
   opacity: 1;
 }
 
-/* Stickers: a doll whose drawn bubble is covered by one with a word. */
+/* Stickers: a doll whose drawn bubble is covered by one with a word. So is
+   that of the doll in an empty conversation, who is dressed like the site.
+   Each picture has its bubble in a place and a colour of its own. */
+.chat-sticker,
+.chat-greeter {
+  --bubble-top: 35px;
+  --bubble-line: #c34234;
+}
+.chat-sticker.is-red-gold,
+[data-theme="red-gold"] .chat-greeter {
+  --bubble-line: #ac131f;
+}
+.chat-sticker.is-christmas,
+[data-theme="christmas"] .chat-greeter {
+  --bubble-top: 55px;
+  --bubble-line: #b7172a;
+}
+.chat-sticker.is-tet,
+[data-theme="tet"] .chat-greeter {
+  --bubble-top: 55px;
+  --bubble-line: #d52424;
+}
+.chat-sticker.is-halloween,
+[data-theme="halloween"] .chat-greeter {
+  --bubble-top: 55px;
+  --bubble-line: #68309c;
+}
 .chat-sticker {
-  --bubble-top: 34px;
   position: relative;
   display: block;
   width: 150px;
@@ -591,20 +616,20 @@
   background-position: calc(var(--face) * -150px) 0;
   background-size: 1050px 170px;
 }
-.chat-sticker:is(.is-christmas, .is-tet, .is-halloween) {
-  --bubble-top: 54px;
-}
-.chat-sticker b {
+.chat-sticker b,
+.chat-greeter b {
   position: absolute;
   top: var(--bubble-top);
-  left: 95px;
+  left: 93px;
+  min-width: 54px;
   padding: 3px 9px;
-  border: 2px solid var(--red);
-  border-radius: 12px;
+  border: 2px solid var(--bubble-line);
+  border-radius: 10px;
   background: white;
   color: #a73529;
   font-size: 14px;
   line-height: 1.5;
+  text-align: center;
   white-space: nowrap;
 }
 .chat-message.is-sticker {
@@ -1527,6 +1552,12 @@ button.chat-info-row:hover {
     .chat-main:has(+ .chat-info)
     .chat-form {
     padding-right: 14px;
+  }
+}
+/* So narrow that what Masha says would not fit beside her */
+@container chat (max-width: 350px) {
+  .chat-greeter {
+    zoom: 0.8;
   }
 }
 /* The small chat and phones */

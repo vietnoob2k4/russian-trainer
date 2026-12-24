@@ -37,7 +37,7 @@ const ALERT_AFTER_MS = 900;
 // After this time out of view, a phone may have lost events unnoticed.
 const AWAY_MS = 20000;
 // Changes that only concern the open conversation or nobody's list.
-const PASSING = new Set(["typing", "signal", "notification", "seen"]);
+const PASSING = new Set(["typing", "signal", "notification", "seen", "social"]);
 
 export function useChat() {
   return useContext(ChatContext);
@@ -263,6 +263,10 @@ export function ChatProvider({ children }) {
         // The bell of the top bar listens; it is not on every page.
         window.dispatchEvent(new Event(NOTIFICATIONS_EVENT));
         break;
+      case "social":
+        // The community listens, while it is open.
+        tell({ type, ...payload });
+        break;
       default:
     }
   });
@@ -407,6 +411,11 @@ export function ChatProvider({ children }) {
         askAbout(question) {
           setAttachment(question);
           navigate("/messages");
+        },
+        /** Goes to a page from the chat, which covers that page on phones. */
+        visit(path) {
+          if (window.matchMedia("(max-width: 700px)").matches) setPanel(null);
+          navigate(path);
         },
         act,
         change,

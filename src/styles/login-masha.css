@@ -2,7 +2,7 @@
    it, follows the typing with her eyes and covers them for the password.
    One unit of her drawing is --masha-unit wide. */
 .auth-page {
-  --masha-unit: 0.78px;
+  --masha-unit: 0.86px;
   /* From the field to the top of her head or hat. */
   --masha-tall: 126;
   --masha-scarf: #d9513f;
@@ -45,9 +45,9 @@
   --masha-dress-dark: #3f1f75;
 }
 
-/* The label beside her takes 30px of the room she needs. */
+/* Room for her between the heading and the field. */
 .auth-login-form.has-masha {
-  margin-top: max(24px, calc(var(--masha-tall) * var(--masha-unit) - 20px));
+  margin-top: calc(var(--masha-tall) * var(--masha-unit) + 20px);
 }
 .login-masha-seat {
   position: relative;
@@ -63,8 +63,7 @@
 }
 .login-masha svg {
   position: absolute;
-  /* Clear of the label on the narrowest phones. */
-  left: max(50%, 172px);
+  left: 50%;
   width: calc(180 * var(--masha-unit));
   translate: -50%;
   pointer-events: none;
@@ -221,13 +220,10 @@
 
 @media (max-width: 760px) {
   .auth-page {
-    --masha-unit: 0.56px;
+    --masha-unit: 0.7px;
   }
-}
-/* In one column the login button stays in view below her. */
-@media (max-width: 760px) {
-  .auth-modal:has(.login-masha) .auth-art {
-    height: 78px;
+  .auth-login-form.has-masha {
+    margin-top: calc(var(--masha-tall) * var(--masha-unit) + 12px);
   }
 }
 

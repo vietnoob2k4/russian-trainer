@@ -4,89 +4,11 @@ import { useState } from "react";
 import { useTrainer } from "@/providers/trainer-provider";
 import { pick } from "@/lib/shared/i18n";
 import { GOOGLE_LOGIN_PATH } from "@/lib/client/google-login";
+import { useRussoTheme } from "@/lib/client/theme";
+import { SeasonFall } from "@/components/ui/season-art";
 import { GoogleButton } from "./google-button";
 import { LoginMasha } from "./login-masha";
-
-const skillPills = [
-  {
-    key: "read",
-    viLabel: "Đọc hiểu",
-    ruLabel: "Чтение",
-    icon: (
-      <svg
-        key="read"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.85"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" />
-        <path d="M8 7h8M8 11h8" />
-      </svg>
-    ),
-  },
-  {
-    key: "listen",
-    viLabel: "Nghe hiểu",
-    ruLabel: "Аудирование",
-    icon: (
-      <svg
-        key="listen"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.85"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M4 13a8 8 0 0 1 16 0v5a2 2 0 0 1-2 2h-2v-6h4M4 18a2 2 0 0 0 2 2h2v-6H4z" />
-      </svg>
-    ),
-  },
-  {
-    key: "speak",
-    viLabel: "Luyện nói",
-    ruLabel: "Говорение",
-    icon: (
-      <svg
-        key="speak"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.85"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <rect x="9" y="3" width="6" height="11" rx="3" />
-        <path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8" />
-      </svg>
-    ),
-  },
-  {
-    key: "write",
-    viLabel: "Viết câu",
-    ruLabel: "Письмо",
-    icon: (
-      <svg
-        key="write"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.85"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
-      </svg>
-    ),
-  },
-];
+import { LoginOrnament } from "./login-ornament";
 
 const recoveryModes = [
   ["request", "Gửi yêu cầu", "Заявка"],
@@ -94,6 +16,29 @@ const recoveryModes = [
   ["reset-with-master", "Khóa hệ thống", "Мастер-ключ"],
 ];
 
+/** The person or the padlock at the start of a login field. */
+function FieldIcon({ children }) {
+  return (
+    <svg
+      className="auth-field-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+/**
+ * A password with an eye button that shows it. With `shown` set, a control
+ * elsewhere in the form does that and there is no button; `icon` stands at the
+ * start of the field.
+ */
 function PasswordInput({
   id,
   name,
@@ -104,11 +49,13 @@ function PasswordInput({
   onChange,
   onFocus,
   onBlur,
-  onReveal,
+  shown,
+  icon,
   placeholder,
 }) {
   const { lang } = useTrainer();
-  const [visible, setVisible] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const visible = shown ?? revealed;
   return (
     <div className="auth-password-wrap" onFocus={onFocus} onBlur={onBlur}>
       <input
@@ -123,47 +70,47 @@ function PasswordInput({
         placeholder={placeholder}
         onChange={onChange}
       />
-      <button
-        type="button"
-        className="auth-eye-btn"
-        aria-label={
-          visible
-            ? pick(lang, "Ẩn mật khẩu", "Скрыть пароль")
-            : pick(lang, "Hiện mật khẩu", "Показать пароль")
-        }
-        aria-pressed={visible}
-        onClick={() => {
-          setVisible(!visible);
-          onReveal?.(!visible);
-        }}
-      >
-        {visible ? (
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            aria-hidden="true"
-          >
-            <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 4.2A10.9 10.9 0 0 1 12 4c5.5 0 9.6 3.5 11 8-0.6 1.9-1.7 3.6-3.2 5M6.6 6.6C4.6 8 3.2 9.9 2 12c1.4 4.5 5.5 8 11 8 1.5 0 2.9-.3 4.2-.8" />
-          </svg>
-        ) : (
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            aria-hidden="true"
-          >
-            <path d="M2 12c1.4-4.5 5.5-8 10-8s8.6 3.5 10 8c-1.4 4.5-5.5 8-10 8s-8.6-3.5-10-8z" />
-            <circle cx="12" cy="12" r="3" />
-          </svg>
-        )}
-      </button>
+      {icon}
+      {shown === undefined && (
+        <button
+          type="button"
+          className="auth-eye-btn"
+          aria-label={
+            visible
+              ? pick(lang, "Ẩn mật khẩu", "Скрыть пароль")
+              : pick(lang, "Hiện mật khẩu", "Показать пароль")
+          }
+          aria-pressed={visible}
+          onClick={() => setRevealed(!visible)}
+        >
+          {visible ? (
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              aria-hidden="true"
+            >
+              <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 4.2A10.9 10.9 0 0 1 12 4c5.5 0 9.6 3.5 11 8-0.6 1.9-1.7 3.6-3.2 5M6.6 6.6C4.6 8 3.2 9.9 2 12c1.4 4.5 5.5 8 11 8 1.5 0 2.9-.3 4.2-.8" />
+            </svg>
+          ) : (
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              aria-hidden="true"
+            >
+              <path d="M2 12c1.4-4.5 5.5-8 10-8s8.6 3.5 10 8c-1.4 4.5-5.5 8-10 8s-8.6-3.5-10-8z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          )}
+        </button>
+      )}
     </div>
   );
 }
@@ -251,9 +198,6 @@ function ForgotPasswordForm({ onBack }) {
         >
           {pick(lang, "← Quay lại đăng nhập", "← Назад ко входу")}
         </button>
-        <div className="eyebrow">
-          {pick(lang, "KHÔI PHỤC TÀI KHOẢN", "ВОССТАНОВЛЕНИЕ ДОСТУПА")}
-        </div>
         <h1 id="login-heading">
           {pick(lang, "Quên mật khẩu", "Забыли пароль?")}
         </h1>
@@ -433,7 +377,7 @@ function ForgotPasswordForm({ onBack }) {
           </div>
         )}
 
-        <button className="primary full auth-submit-btn" disabled={busy}>
+        <button className="primary auth-submit-btn" disabled={busy}>
           {busy
             ? pick(lang, "Đang xử lý…", "Обработка…")
             : mode === "request"
@@ -447,6 +391,7 @@ function ForgotPasswordForm({ onBack }) {
 
 export function AccountForm() {
   const { status, authenticate, busy, error, setError, lang } = useTrainer();
+  const theme = useRussoTheme();
   const setup = !status.accountsConfigured;
   const [fields, setFields] = useState({});
   const [forgot, setForgot] = useState(false);
@@ -463,6 +408,8 @@ export function AccountForm() {
           : "idle";
 
   function credentials(prefix, label, hint) {
+    // The login fields are named by their icon and placeholder.
+    const labelClass = setup ? "field-label" : "sr-only";
     const username = (
       <input
         id={`${prefix}-username`}
@@ -489,7 +436,7 @@ export function AccountForm() {
       <fieldset className="account-fields" disabled={busy}>
         {label && <legend>{label}</legend>}
         {hint && <p className="auth-fieldset-hint">{hint}</p>}
-        <label className="field-label" htmlFor={`${prefix}-username`}>
+        <label className={labelClass} htmlFor={`${prefix}-username`}>
           {pick(lang, "Tên đăng nhập", "Логин")}
         </label>
         {setup ? (
@@ -497,31 +444,19 @@ export function AccountForm() {
         ) : (
           <div className="login-masha-seat">
             {username}
+            <FieldIcon>
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6" />
+            </FieldIcon>
             <LoginMasha
               mode={mashaMode}
               field={`${prefix}-${mashaMode === "peek" ? "password" : "username"}`}
             />
           </div>
         )}
-        <div className="auth-label-row">
-          <label className="field-label" htmlFor={`${prefix}-password`}>
-            {pick(lang, "Mật khẩu", "Пароль")}
-          </label>
-          {!setup && (
-            <button
-              type="button"
-              className="auth-forgot-link"
-              onClick={() => {
-                setError("");
-                setActive(null);
-                setRevealed(false);
-                setForgot(true);
-              }}
-            >
-              {pick(lang, "Quên mật khẩu?", "Забыли пароль?")}
-            </button>
-          )}
-        </div>
+        <label className={labelClass} htmlFor={`${prefix}-password`}>
+          {pick(lang, "Mật khẩu", "Пароль")}
+        </label>
         <PasswordInput
           id={`${prefix}-password`}
           name={`${prefix}-password`}
@@ -536,11 +471,43 @@ export function AccountForm() {
           value={fields[`${prefix}Password`] || ""}
           onFocus={() => setActive("password")}
           onBlur={() => setActive(null)}
-          onReveal={setRevealed}
+          shown={setup ? undefined : revealed}
+          icon={
+            !setup && (
+              <FieldIcon>
+                <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
+                <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2" />
+              </FieldIcon>
+            )
+          }
           onChange={(e) =>
             setFields({ ...fields, [`${prefix}Password`]: e.target.value })
           }
         />
+        {!setup && (
+          <div className="auth-options">
+            <label>
+              <input
+                type="checkbox"
+                checked={revealed}
+                onChange={(e) => setRevealed(e.target.checked)}
+              />
+              {pick(lang, "Hiện mật khẩu", "Показать пароль")}
+            </label>
+            <button
+              type="button"
+              className="auth-forgot-link"
+              onClick={() => {
+                setError("");
+                setActive(null);
+                setRevealed(false);
+                setForgot(true);
+              }}
+            >
+              {pick(lang, "Quên mật khẩu?", "Забыли пароль?")}
+            </button>
+          </div>
+        )}
         {setup && (
           <>
             <label className="field-label" htmlFor={`${prefix}-confirm`}>
@@ -677,260 +644,241 @@ export function AccountForm() {
   }
 
   return (
-    <section className="auth-modal" aria-labelledby="login-heading">
-      <div className="auth-showcase">
-        <div className="auth-showcase-copy">
-          <h2 className="auth-default">
-            {pick(
-              lang,
-              <>
-                Học chậm cũng được,
-                <br />
-                <em>miễn là mỗi ngày.</em>
-              </>,
-              <>
-                Можно не спешить,
-                <br />
-                <em>главное — каждый день.</em>
-              </>,
-            )}
-          </h2>
-          <h2 className="auth-social">
-            {pick(
-              lang,
-              <>
-                Học tập hôm nay,
-                <br />
-                <em>vững bước ngày mai.</em>
-              </>,
-              <>
-                Учёба сегодня —
-                <br />
-                <em>уверенность завтра.</em>
-              </>,
-            )}
-          </h2>
-          <h2 className="auth-christmas">
-            {pick(
-              lang,
-              <>
-                Mùa đông ấm áp,
-                <br />
-                <em>bền bỉ từng câu.</em>
-              </>,
-              <>
-                Тёплый зимний вечер,
-                <br />
-                <em>шаг за шагом к русскому.</em>
-              </>,
-            )}
-          </h2>
-          <h2 className="auth-tet">
-            {pick(
-              lang,
-              <>
-                Khai xuân rạng rỡ,
-                <br />
-                <em>khởi đầu vững vàng.</em>
-              </>,
-              <>
-                Весеннее обновление —
-                <br />
-                <em>уверенный старт в новом году.</em>
-              </>,
-            )}
-          </h2>
-          <h2 className="auth-halloween">
-            {pick(
-              lang,
-              <>
-                Đêm hội hóa trang,
-                <br />
-                <em>hết sợ ngữ pháp.</em>
-              </>,
-              <>
-                Ночь Хэллоуина —
-                <br />
-                <em>грамматика не страшна.</em>
-              </>,
-            )}
-          </h2>
-          <p className="auth-default">
-            {pick(
-              lang,
-              "Một chút tiếng Nga mỗi ngày cùng với những bài tập nhẹ nhàng.",
-              "Немного русского языка каждый день с понятными упражнениями.",
-            )}
-          </p>
-          <p className="auth-social">
-            {pick(
-              lang,
-              "Rèn luyện từng bước vững chắc để chinh phục tiếng Nga mỗi ngày.",
-              "Системные шаги каждый день для уверенного владения русским.",
-            )}
-          </p>
-          <p className="auth-christmas">
-            {pick(
-              lang,
-              "Thắp sáng mùa Giáng sinh bằng vài phút tiếng Nga thật thư thái.",
-              "Проведите уютный рождественский вечер за спокойной практикой.",
-            )}
-          </p>
-          <p className="auth-tet">
-            {pick(
-              lang,
-              "Đón năm mới thêm hứng khởi với những bài tiếng Nga nhẹ nhàng mỗi ngày.",
-              "Встречайте новый год с вдохновением и лёгкими ежедневными уроками.",
-            )}
-          </p>
-          <p className="auth-halloween">
-            {pick(
-              lang,
-              "Mỗi tối nhặt vài từ tiếng Nga như nhặt kẹo, nhẹ nhàng mà nhớ lâu.",
-              "Собирайте русские слова, как конфеты: понемногу каждый вечер.",
-            )}
-          </p>
-        </div>
-
-        <div className="auth-art">
-          <img
-            className="auth-illustration auth-default"
-            src="/images/login-study-cutout.webp"
-            alt={pick(
-              lang,
-              "Minh họa học tiếng Nga Russo",
-              "Иллюстрация учебного пространства Russo",
-            )}
-            width={1536}
-            height={1024}
-          />
-          <img
-            className="auth-illustration auth-social"
-            src="/images/login-poster-cutout.png"
-            alt={pick(
-              lang,
-              "Tranh cổ động hai người học tiếng Nga với sách và biểu tượng Moscow",
-              "Плакат с двумя учениками, книгами и видами Москвы",
-            )}
-            width={1536}
-            height={1024}
-          />
-          <img
-            className="auth-illustration auth-christmas"
-            src="/images/login-christmas-cutout.png"
-            alt={pick(
-              lang,
-              "Minh họa học tiếng Nga chủ đề Giáng sinh mùa đông nước Nga",
-              "Зимняя рождественская иллюстрация к изучению русского языка",
-            )}
-            width={1536}
-            height={1024}
-          />
-          <img
-            className="auth-illustration auth-tet"
-            src="/images/login-tet-cutout.png"
-            alt={pick(
-              lang,
-              "Minh họa học tiếng Nga chủ đề Tết với hoa mai hoa đào và Moscow",
-              "Праздничная иллюстрация Тет с цветами и видами Москвы",
-            )}
-            width={1536}
-            height={1024}
-          />
-          <img
-            className="auth-illustration auth-halloween"
-            src="/images/login-halloween-cutout.webp"
-            alt={pick(
-              lang,
-              "Minh họa học tiếng Nga chủ đề Halloween với bí ngô, trăng tròn và Moscow",
-              "Иллюстрация к Хэллоуину с тыквами, полной луной и видами Москвы",
-            )}
-            width={1536}
-            height={1024}
-            loading="lazy"
-          />
-        </div>
-
-        <ul
-          className="auth-skills"
-          aria-label={pick(lang, "4 kỹ năng luyện tập", "4 навыка практики")}
-        >
-          {skillPills.map((skill) => (
-            <li key={skill.key} className={`auth-skill-card is-${skill.key}`}>
-              <span className="auth-skill-icon">{skill.icon}</span>
-              <span className="auth-skill-title">
-                {pick(lang, skill.viLabel, skill.ruLabel)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {forgot ? (
-        <ForgotPasswordForm onBack={() => setForgot(false)} />
-      ) : (
-        <div className="auth-form-pane">
-          <div className="auth-form-head">
-            <div className="eyebrow">
-              {pick(lang, "CỔNG ĐĂNG NHẬP", "ВХОД В СИСТЕМУ")}
-            </div>
-            <h1 id="login-heading">
-              {pick(lang, "Chào mừng trở lại", "С возвращением")}
-            </h1>
-            <p>
+    <div className="auth-frame">
+      <section className="auth-modal" aria-labelledby="login-heading">
+        <div className="auth-showcase">
+          <div className="auth-showcase-fall" aria-hidden="true">
+            <SeasonFall theme={theme} />
+          </div>
+          <div className="auth-showcase-copy">
+            <h2 className="auth-default">
               {pick(
                 lang,
-                "Đăng nhập để tiếp tục luyện tiếng Nga hoặc quản lý kho đề của bạn.",
-                "Войдите, чтобы продолжить практику или управлять базой заданий.",
+                <>
+                  Học chậm cũng được,
+                  <br />
+                  <em>miễn là mỗi ngày.</em>
+                </>,
+                <>
+                  Можно не спешить,
+                  <br />
+                  <em>главное — каждый день.</em>
+                </>,
+              )}
+            </h2>
+            <h2 className="auth-social">
+              {pick(
+                lang,
+                <>
+                  Học tập hôm nay,
+                  <br />
+                  <em>vững bước ngày mai.</em>
+                </>,
+                <>
+                  Учёба сегодня —
+                  <br />
+                  <em>уверенность завтра.</em>
+                </>,
+              )}
+            </h2>
+            <h2 className="auth-christmas">
+              {pick(
+                lang,
+                <>
+                  Mùa đông ấm áp,
+                  <br />
+                  <em>bền bỉ từng câu.</em>
+                </>,
+                <>
+                  Тёплый зимний вечер,
+                  <br />
+                  <em>шаг за шагом к русскому.</em>
+                </>,
+              )}
+            </h2>
+            <h2 className="auth-tet">
+              {pick(
+                lang,
+                <>
+                  Khai xuân rạng rỡ,
+                  <br />
+                  <em>khởi đầu vững vàng.</em>
+                </>,
+                <>
+                  Весеннее обновление —
+                  <br />
+                  <em>уверенный старт в новом году.</em>
+                </>,
+              )}
+            </h2>
+            <h2 className="auth-halloween">
+              {pick(
+                lang,
+                <>
+                  Đêm hội hóa trang,
+                  <br />
+                  <em>hết sợ ngữ pháp.</em>
+                </>,
+                <>
+                  Ночь Хэллоуина —
+                  <br />
+                  <em>грамматика не страшна.</em>
+                </>,
+              )}
+            </h2>
+            <p className="auth-default">
+              {pick(
+                lang,
+                "Một chút tiếng Nga mỗi ngày cùng với những bài tập nhẹ nhàng.",
+                "Немного русского языка каждый день с понятными упражнениями.",
+              )}
+            </p>
+            <p className="auth-social">
+              {pick(
+                lang,
+                "Rèn luyện từng bước vững chắc để chinh phục tiếng Nga mỗi ngày.",
+                "Системные шаги каждый день для уверенного владения русским.",
+              )}
+            </p>
+            <p className="auth-christmas">
+              {pick(
+                lang,
+                "Thắp sáng mùa Giáng sinh bằng vài phút tiếng Nga thật thư thái.",
+                "Проведите уютный рождественский вечер за спокойной практикой.",
+              )}
+            </p>
+            <p className="auth-tet">
+              {pick(
+                lang,
+                "Đón năm mới thêm hứng khởi với những bài tiếng Nga nhẹ nhàng mỗi ngày.",
+                "Встречайте новый год с вдохновением и лёгкими ежедневными уроками.",
+              )}
+            </p>
+            <p className="auth-halloween">
+              {pick(
+                lang,
+                "Mỗi tối nhặt vài từ tiếng Nga như nhặt kẹo, nhẹ nhàng mà nhớ lâu.",
+                "Собирайте русские слова, как конфеты: понемногу каждый вечер.",
               )}
             </p>
           </div>
 
-          <form className="auth-login-form has-masha" onSubmit={handleSubmit}>
-            {credentials("login")}
-            {error && (
-              <div className="error" role="alert">
-                {error}
+          {/* Lazy, so that only the picture of the theme in use is fetched. */}
+          <div className="auth-art">
+            <img
+              className="auth-illustration auth-default"
+              src="/images/login-study-cutout.webp"
+              alt={pick(
+                lang,
+                "Minh họa học tiếng Nga Russo",
+                "Иллюстрация учебного пространства Russo",
+              )}
+              width={1536}
+              height={1024}
+              loading="lazy"
+            />
+            <img
+              className="auth-illustration auth-social"
+              src="/images/login-poster-cutout.png"
+              alt={pick(
+                lang,
+                "Tranh cổ động hai người học tiếng Nga với sách và biểu tượng Moscow",
+                "Плакат с двумя учениками, книгами и видами Москвы",
+              )}
+              width={1536}
+              height={1024}
+              loading="lazy"
+            />
+            <img
+              className="auth-illustration auth-christmas"
+              src="/images/login-christmas-cutout.png"
+              alt={pick(
+                lang,
+                "Minh họa học tiếng Nga chủ đề Giáng sinh mùa đông nước Nga",
+                "Зимняя рождественская иллюстрация к изучению русского языка",
+              )}
+              width={1536}
+              height={1024}
+              loading="lazy"
+            />
+            <img
+              className="auth-illustration auth-tet"
+              src="/images/login-tet-cutout.png"
+              alt={pick(
+                lang,
+                "Minh họa học tiếng Nga chủ đề Tết với hoa mai hoa đào và Moscow",
+                "Праздничная иллюстрация Тет с цветами и видами Москвы",
+              )}
+              width={1536}
+              height={1024}
+              loading="lazy"
+            />
+            <img
+              className="auth-illustration auth-halloween"
+              src="/images/login-halloween-cutout.webp"
+              alt={pick(
+                lang,
+                "Minh họa học tiếng Nga chủ đề Halloween với bí ngô, trăng tròn và Moscow",
+                "Иллюстрация к Хэллоуину с тыквами, полной луной и видами Москвы",
+              )}
+              width={1536}
+              height={1024}
+              loading="lazy"
+            />
+          </div>
+        </div>
+
+        {forgot ? (
+          <ForgotPasswordForm onBack={() => setForgot(false)} />
+        ) : (
+          <div className="auth-form-pane">
+            <div className="auth-form-head">
+              <h1 id="login-heading">
+                {pick(lang, "Cổng đăng nhập", "Вход в систему")}
+              </h1>
+            </div>
+
+            <form className="auth-login-form has-masha" onSubmit={handleSubmit}>
+              {credentials("login")}
+              {error && (
+                <div className="error" role="alert">
+                  {error}
+                </div>
+              )}
+              <button className="primary auth-submit-btn" disabled={busy}>
+                {busy
+                  ? pick(lang, "Đang đăng nhập…", "Входим…")
+                  : pick(lang, "Đăng nhập", "Войти")}
+              </button>
+            </form>
+
+            {status?.google && (
+              <div className="auth-google">
+                <p className="auth-or">{pick(lang, "hoặc", "или")}</p>
+                <GoogleButton href={GOOGLE_LOGIN_PATH}>
+                  {pick(lang, "Đăng nhập bằng Google", "Войти через Google")}
+                </GoogleButton>
+                <p className="tiny">
+                  {pick(
+                    lang,
+                    "Lần đầu dùng Google, Russo sẽ tạo cho bạn một tài khoản học viên.",
+                    "При первом входе через Google мы создадим вам аккаунт ученика.",
+                  )}
+                </p>
               </div>
             )}
-            <button className="primary full auth-submit-btn" disabled={busy}>
-              {busy
-                ? pick(lang, "Đang đăng nhập…", "Входим…")
-                : pick(lang, "Đăng nhập vào không gian học", "Войти на портал")}
-            </button>
-          </form>
 
-          {status?.google && (
-            <div className="auth-google">
-              <p className="auth-or">{pick(lang, "hoặc", "или")}</p>
-              <GoogleButton href={GOOGLE_LOGIN_PATH}>
-                {pick(lang, "Đăng nhập bằng Google", "Войти через Google")}
-              </GoogleButton>
-              <p className="tiny">
-                {pick(
-                  lang,
-                  "Lần đầu dùng Google, Russo sẽ tạo cho bạn một tài khoản học viên.",
-                  "При первом входе через Google мы создадим вам аккаунт ученика.",
-                )}
-              </p>
-            </div>
-          )}
-
-          <p className="tiny auth-form-note">
-            {pick(
-              lang,
-              <>
-                Phiên làm việc được bảo mật trong 12 giờ. Cần hỗ trợ tài khoản?
-                Dùng mục <strong>Quên mật khẩu?</strong> ở trên.
-              </>,
-              <>
-                Сеанс защищён на 12 часов. Нужна помощь с доступом? Нажмите{" "}
-                <strong>Забыли пароль?</strong> выше.
-              </>,
-            )}
-          </p>
-        </div>
-      )}
-    </section>
+            <p className="auth-form-note">
+              {pick(
+                lang,
+                "Phiên làm việc được bảo mật trong 12 giờ.",
+                "Сеанс защищён на 12 часов.",
+              )}
+            </p>
+          </div>
+        )}
+      </section>
+      <LoginOrnament key={theme} theme={theme} lang={lang} />
+    </div>
   );
 }

@@ -8,6 +8,7 @@ import { useRussoTheme } from "@/lib/client/theme";
 import { getBlogData, localizeBlogPost } from "@/lib/shared/blog-posts-ru";
 import { pick } from "@/lib/shared/i18n";
 import { isAdminWorkspaceUser, landingPathFor } from "@/lib/shared/permissions";
+import { socialPath } from "@/lib/shared/social";
 import { BlogHeader } from "./blog-header";
 import { speakRussian } from "@/lib/client/speech";
 import { BlogCtaArtwork } from "./blog-artwork";
@@ -200,6 +201,16 @@ export function BlogPostScreen({ post, related: initialRelated = [] }) {
 
             <h1>{localized.title}</h1>
             <p className="blog-article-excerpt">{localized.excerpt}</p>
+            <Link
+              className="blog-share-link"
+              href={socialPath({ share: post.slug })}
+            >
+              {pick(
+                lang,
+                "Chia sẻ lên Cộng đồng →",
+                "Поделиться в сообществе →",
+              )}
+            </Link>
 
             <div className="blog-article-quote">
               <span lang="ru">«{localized.previewRu}»</span>

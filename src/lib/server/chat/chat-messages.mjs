@@ -21,11 +21,12 @@ import {
   textOf,
 } from "./chat-input.mjs";
 import { publicMessage } from "./chat-store.mjs";
+import { sharedOf } from "../social/social-context.mjs";
 
 const MAX_FORWARDS = 20;
 const TEXT_NEEDED = `Tin nhắn cần 1–${MAX_TEXT} ký tự.`;
 // Parts of a message that forwarding copies.
-const FORWARDED = ["text", "files", "sticker", "place", "question"];
+const FORWARDED = ["text", "files", "sticker", "place", "question", "shared"];
 
 const pageIdOf = (value) =>
   value === undefined ? undefined : messageIdOf(value, "Trang không hợp lệ.");
@@ -65,7 +66,7 @@ const pollOptionOf = (text, by) => ({
   by,
 });
 
-function pollOf(poll, userId) {
+export function pollOf(poll, userId) {
   const count = `Bình chọn cần 2–${MAX_POLL_OPTIONS} lựa chọn khác nhau.`;
   const texts = listOf(
     poll?.options,
@@ -109,7 +110,7 @@ function contentOf(body, userId) {
     throw fail("Tệp đính kèm không hợp lệ.");
   return {
     text: textOf(body.text, {
-      min: files.length ? 0 : 1,
+      min: files.length || body.shared ? 0 : 1,
       max: MAX_TEXT,
       message: TEXT_NEEDED,
     }),
@@ -215,6 +216,7 @@ export const messageActions = {
         connection.forUser(user.id),
         body.question,
       );
+    if (body.shared) content.shared = await sharedOf(ctx, body.shared);
     if (quoted) {
       const row = await connection.chat.message(
         chat.conversation,

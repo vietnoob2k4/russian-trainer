@@ -31,6 +31,17 @@ export const modules = [
     ],
   },
   {
+    code: "SOCIAL",
+    name: ["Cộng đồng", "Сообщество"],
+    operations: [
+      [
+        "SOCIAL_MODERATE",
+        "Xử lý báo cáo, gỡ bài viết và bình luận",
+        "Разбирать жалобы, удалять публикации и комментарии",
+      ],
+    ],
+  },
+  {
     code: "OVERVIEW",
     section: "overview",
     view: "OVERVIEW_VIEW",
@@ -54,6 +65,11 @@ export const modules = [
         "USER_PASSWORD",
         "Đặt lại mật khẩu, cấp mã khôi phục",
         "Сбрасывать пароли, выдавать коды",
+      ],
+      [
+        "USER_ACTIVITY",
+        "Xem nhật ký hoạt động của mọi tài khoản",
+        "Видеть журнал действий всех аккаунтов",
       ],
     ],
   },
@@ -84,6 +100,29 @@ export const modules = [
     name: ["Câu hỏi", "Вопросы"],
     operations: [
       ["QUESTION_VIEW", "Xem câu hỏi và đáp án", "Видеть вопросы и ответы"],
+    ],
+  },
+  {
+    code: "CLASSES",
+    section: "classes",
+    view: "CLASS_VIEW",
+    name: ["Lớp học & Giao bài", "Классы и задания"],
+    operations: [
+      [
+        "CLASS_VIEW",
+        "Xem lớp học và tiến độ học viên",
+        "Видеть классы и задания",
+      ],
+      [
+        "CLASS_MANAGE",
+        "Tạo, sửa lớp và quản lý học viên trong lớp",
+        "Управлять классами и составом учеников",
+      ],
+      [
+        "ASSIGNMENT_MANAGE",
+        "Giao bài tập cho lớp và theo dõi bài nộp",
+        "Назначать задания классам и проверять сдачу",
+      ],
     ],
   },
   {
@@ -149,16 +188,21 @@ export const ADMIN_ROLE = "admin";
 export const ADMIN_PERMISSIONS = [
   "CHAT_USE",
   "CHAT_ANYONE",
+  "SOCIAL_MODERATE",
   "OVERVIEW_VIEW",
   "USER_VIEW",
   "USER_CREATE",
   "USER_UPDATE",
   "USER_PASSWORD",
+  "USER_ACTIVITY",
   "ROLE_VIEW",
   "ROLE_MANAGE",
   "EXAM_VIEW",
   "EXAM_MANAGE",
   "QUESTION_VIEW",
+  "CLASS_VIEW",
+  "CLASS_MANAGE",
+  "ASSIGNMENT_MANAGE",
   "BLOG_VIEW",
   "BLOG_MODERATE",
   "BLOG_CREATE",
@@ -177,10 +221,40 @@ export const builtInRoles = {
   },
   teacher: {
     name: ["Người ra đề", "Составитель"],
-    permissions: ["EXAM_GENERATE", "EXAM_SEED", "CHAT_USE", "CHAT_ANYONE"],
+    permissions: [
+      "EXAM_GENERATE",
+      "EXAM_SEED",
+      "CHAT_USE",
+      "CHAT_ANYONE",
+      "CLASS_VIEW",
+      "CLASS_MANAGE",
+      "ASSIGNMENT_MANAGE",
+    ],
   },
   student: { name: ["Người làm bài", "Ученик"], permissions: ["CHAT_USE"] },
 };
+
+/** Rights that teacher roles may never hold: account management & role/permission setup. */
+export const TEACHER_RESTRICTED_PERMISSIONS = [
+  "USER_VIEW",
+  "USER_CREATE",
+  "USER_UPDATE",
+  "USER_PASSWORD",
+  "USER_ACTIVITY",
+  "ROLE_VIEW",
+  "ROLE_MANAGE",
+];
+
+export function isTeacherRoleCode(code = "") {
+  const c = String(code || "")
+    .trim()
+    .toLowerCase();
+  return c === "teacher" || /^giao[-_]?vien/.test(c);
+}
+
+export const isTeacherUser = (user) =>
+  !user?.isAdmin &&
+  (user?.roles || []).some((role) => isTeacherRoleCode(role.code));
 
 /** Known codes only, in catalogue order, with each module's `view` implied. */
 export function normalizePermissions(codes) {
@@ -205,6 +279,7 @@ export const adminSections = (user) =>
 
 const STUDY_PATHS = [
   "/portal",
+  "/assignments",
   "/practice",
   "/library",
   "/history",
@@ -247,8 +322,12 @@ export function landingPathFor(user) {
   if (user.isAdmin) return "/admin";
   const sections = adminSections(user);
   if (!sections.length) return "/portal";
+  if (isTeacherUser(user) && hasPermissions(user, ["CLASS_VIEW"])) {
+    return "/admin/classes";
+  }
   if (hasPermissions(user, ["OVERVIEW_VIEW"])) return "/admin";
   if (hasPermissions(user, ["BLOG_VIEW"])) return "/admin/posts";
+  if (hasPermissions(user, ["CLASS_VIEW"])) return "/admin/classes";
   if (hasPermissions(user, ["EXAM_VIEW"])) return "/admin/exercises";
   if (hasPermissions(user, ["USER_VIEW"])) return "/admin/users";
   if (hasPermissions(user, ["ROLE_VIEW"])) return "/admin/roles";

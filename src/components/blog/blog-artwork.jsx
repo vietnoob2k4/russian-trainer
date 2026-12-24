@@ -609,6 +609,14 @@ export function BlogStickyLeft({
           </button>
           <button
             type="button"
+            className="xhcn-nav-btn"
+            onClick={() => handlePick("community")}
+          >
+            <span>{pick(lang, "Cộng đồng", "Сообщество")}</span>
+            <span aria-hidden="true">→</span>
+          </button>
+          <button
+            type="button"
             className={`xhcn-nav-btn${activeTab === "roadmap" ? " active" : ""}`}
             onClick={() => handlePick("roadmap")}
           >
@@ -681,6 +689,14 @@ export function BlogStickyLeft({
           onClick={() => handlePick("articles")}
         >
           <span>{pick(lang, "Bài viết", "Статьи")}</span>
+          <span aria-hidden="true">→</span>
+        </button>
+        <button
+          type="button"
+          className="blog-rail-nav-item"
+          onClick={() => handlePick("community")}
+        >
+          <span>{pick(lang, "Cộng đồng", "Сообщество")}</span>
           <span aria-hidden="true">→</span>
         </button>
         <button

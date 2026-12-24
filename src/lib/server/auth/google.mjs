@@ -124,7 +124,7 @@ export function createGoogleLogin({ env, now, secret }) {
     };
   }
 
-  async function finish(request, { accounts, profile }) {
+  async function finish(request, { accounts, profile }, onSignIn) {
     const query = new URL(request.url).searchParams;
     const flow = readFlow(request);
     const done = flowCookie(request, null);
@@ -136,7 +136,8 @@ export function createGoogleLogin({ env, now, secret }) {
           : new Error(`Google answered ${query.get("error")}`);
       const identity = await identify(request, query.get("code") || "", flow);
       if (flow.session) {
-        await accounts.linkGoogle(flow.session, identity);
+        const { id } = await accounts.linkGoogle(flow.session, identity);
+        onSignIn?.({ kind: "google-link", userId: id });
         return redirect("/profile?google=linked", done);
       }
       const { user, created } = await accounts.loginWithGoogle(identity);
@@ -148,6 +149,10 @@ export function createGoogleLogin({ env, now, secret }) {
           })
           .catch(() => {});
       const token = await accounts.createSession(user);
+      onSignIn?.({
+        kind: created ? "register" : "login-google",
+        userId: user.id,
+      });
       return redirect(
         landingPathFor(user),
         done,
@@ -165,13 +170,16 @@ export function createGoogleLogin({ env, now, secret }) {
 
   return {
     enabled,
-    /** Answers with redirects only: the browser itself opens these addresses. */
-    async handle(request, { connection, user, rateLimited }) {
+    /**
+     * Answers with redirects only: the browser itself opens these addresses.
+     * `onSignIn` is told who signed in or linked their account.
+     */
+    async handle(request, { connection, user, rateLimited, onSignIn }) {
       if (!enabled() || !connection) return redirect("/login?google=failed");
       if (new URL(request.url).pathname !== CALLBACK_PATH)
         return start(request, user);
       if (rateLimited()) return redirect("/login?google=busy");
-      return finish(request, connection);
+      return finish(request, connection, onSignIn);
     },
   };
 }

@@ -10,9 +10,11 @@ import { ChatIcon } from "./chat-icon";
 import { ChatVoice } from "./chat-voice";
 
 const isPicture = (file) => file.kind === "image" || file.kind === "video";
+// Pictures of the community come with an address of their own.
+const urlOf = (file) => file.url || fileUrl(file.id);
 
 /** One picture or video at a time, with the ones before and after it. */
-function ChatViewer({ files, start, onClose }) {
+export function ChatViewer({ files, start, onClose }) {
   const { lang } = useTrainer();
   const [index, setIndex] = useState(start);
   const file = files[index];
@@ -37,9 +39,9 @@ function ChatViewer({ files, start, onClose }) {
         }}
       >
         {file.kind === "video" ? (
-          <video key={file.id} src={fileUrl(file.id)} controls autoPlay />
+          <video key={file.id} src={urlOf(file)} controls autoPlay />
         ) : (
-          <img key={file.id} src={fileUrl(file.id)} alt={file.name} />
+          <img key={file.id} src={urlOf(file)} alt={file.name} />
         )}
         {files.length > 1 && (
           <>
@@ -63,7 +65,7 @@ function ChatViewer({ files, start, onClose }) {
         )}
       </div>
       <footer>
-        <a className="chat-button" href={downloadUrl(file.id)} download>
+        <a className="chat-button" href={`${urlOf(file)}?download`} download>
           <ChatIcon name="download" />
           {pick(lang, "Tải xuống", "Скачать")} · {sizeText(file.size)}
         </a>

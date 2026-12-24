@@ -3,15 +3,33 @@
 import { useTrainer } from "@/providers/trainer-provider";
 import { Pagination } from "@/components/ui/pagination";
 import { usePaginatedResource } from "@/lib/client/use-paginated-resource";
-import { formatDate } from "@/lib/client/constants";
+import { formatDate, levels } from "@/lib/client/constants";
+import { foundIn } from "@/lib/shared/text-match";
+import {
+  AdminSearchCard,
+  AdminSearchToggleButton,
+} from "@/components/admin/admin-list-chrome";
+import { useSearchPanel } from "@/lib/client/use-search-panel";
 import { pick } from "@/lib/shared/i18n";
+
+const NO_FILTER = { search: "", level: "", sessionMode: "" };
+
+/** The server filters saved attempts; this does it for the ones kept here. */
+const matches = (entry, { search, level, sessionMode }) =>
+  (!level || entry.level === level) &&
+  (!sessionMode ||
+    (entry.sessionMode === "exam") === (sessionMode === "exam")) &&
+  foundIn([entry.title, entry.level], search);
 
 export function HistoryScreen() {
   const { connected, history, navigate, persistHistory, busy, lang } =
     useTrainer();
-  const resource = usePaginatedResource("/api/history");
-  const records = connected ? resource.data?.attempts || [] : history;
-  const local = history.filter((entry) => !entry.cloud);
+  const panel = useSearchPanel(NO_FILTER);
+  const resource = usePaginatedResource("/api/history", panel.applied);
+  const filtered = Object.values(panel.applied).some(Boolean);
+  const kept = history.filter((entry) => matches(entry, panel.applied));
+  const records = connected ? resource.data?.attempts || [] : kept;
+  const local = kept.filter((entry) => !entry.cloud);
   function summaries(entries) {
     return (
       <div className="history-list">
@@ -66,10 +84,13 @@ export function HistoryScreen() {
       <div className="eyebrow">
         {pick(lang, "NHÌN LẠI ĐỂ TIẾN XA", "АНАЛИЗ РЕЗУЛЬТАТОВ")}
       </div>
-      <h1>
-        {pick(lang, "Lịch sử ", "История ")}
-        <em>{pick(lang, "làm bài.", "попыток.")}</em>
-      </h1>
+      <div className="search-head">
+        <h1>
+          {pick(lang, "Lịch sử ", "История ")}
+          <em>{pick(lang, "làm bài.", "попыток.")}</em>
+        </h1>
+        <AdminSearchToggleButton {...panel.toggle} lang={lang} />
+      </div>
       <p className="lead">
         {connected
           ? pick(
@@ -83,6 +104,36 @@ export function HistoryScreen() {
               "MongoDB не подключена. Ниже показаны краткие записи на этом устройстве.",
             )}
       </p>
+      <AdminSearchCard {...panel.card} lang={lang}>
+        <label className="admin-horiz-field">
+          <span>{pick(lang, "Từ khóa", "Поиск")}</span>
+          <input
+            type="search"
+            maxLength={120}
+            {...panel.field("search")}
+            placeholder={pick(lang, "Tên bài đã làm…", "Название теста…")}
+          />
+        </label>
+        <label className="admin-horiz-field">
+          <span>{pick(lang, "Trình độ", "Уровень")}</span>
+          <select {...panel.field("level")}>
+            <option value="">{pick(lang, "-- Tất cả --", "-- Все --")}</option>
+            {levels.map((level) => (
+              <option key={level}>{level}</option>
+            ))}
+          </select>
+        </label>
+        <label className="admin-horiz-field">
+          <span>{pick(lang, "Hình thức", "Режим")}</span>
+          <select {...panel.field("sessionMode")}>
+            <option value="">{pick(lang, "-- Tất cả --", "-- Все --")}</option>
+            <option value="practice">
+              {pick(lang, "Luyện tập", "Тренировка")}
+            </option>
+            <option value="exam">{pick(lang, "Thi", "Экзамен")}</option>
+          </select>
+        </label>
+      </AdminSearchCard>
       {connected && (
         <div className="result-actions">
           <button
@@ -94,7 +145,7 @@ export function HistoryScreen() {
           </button>
         </div>
       )}
-      {resource.loading && (
+      {resource.loading && !resource.data && (
         <p role="status">
           {pick(lang, "Đang tải lịch sử…", "Загружаем историю…")}
         </p>
@@ -110,18 +161,30 @@ export function HistoryScreen() {
           !resource.error && (
             <section className="panel empty">
               <h2>
-                {pick(
-                  lang,
-                  "Chưa có bài làm đã hoàn thành",
-                  "Завершённых попыток пока нет",
-                )}
+                {filtered
+                  ? pick(
+                      lang,
+                      "Không có bài làm nào khớp",
+                      "Подходящих попыток не найдено",
+                    )
+                  : pick(
+                      lang,
+                      "Chưa có bài làm đã hoàn thành",
+                      "Завершённых попыток пока нет",
+                    )}
               </h2>
               <p>
-                {pick(
-                  lang,
-                  "Hoàn thành và nộp một bài để lưu kết quả tại đây.",
-                  "Завершите и отправьте тест, чтобы сохранить результат здесь.",
-                )}
+                {filtered
+                  ? pick(
+                      lang,
+                      "Thử từ khóa ngắn hơn hoặc bấm “Đặt lại” trong khung tìm kiếm.",
+                      "Сократите запрос или нажмите «Сбросить» в панели поиска.",
+                    )
+                  : pick(
+                      lang,
+                      "Hoàn thành và nộp một bài để lưu kết quả tại đây.",
+                      "Завершите и отправьте тест, чтобы сохранить результат здесь.",
+                    )}
               </p>
             </section>
           )}

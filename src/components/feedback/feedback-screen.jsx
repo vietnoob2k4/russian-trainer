@@ -7,7 +7,11 @@ import { Pagination } from "@/components/ui/pagination";
 import { formatDate } from "@/lib/client/constants";
 import { hasPermissions, roleName } from "@/lib/shared/permissions";
 import { pick } from "@/lib/shared/i18n";
-import { AdminListBar } from "@/components/admin/admin-list-chrome";
+import {
+  AdminListBar,
+  AdminSearchCard,
+  AdminSearchToggleButton,
+} from "@/components/admin/admin-list-chrome";
 
 const CATEGORY_OPTIONS = [
   { id: "lesson", vi: "Nội dung bài học / bài viết", ru: "Материал / статья" },
@@ -86,6 +90,7 @@ export function FeedbackScreen() {
   const [submitSuccess, setSubmitSuccess] = useState("");
 
   const [stateTab, setStateTab] = useState("all");
+  const [showSearch, setShowSearch] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -457,20 +462,42 @@ export function FeedbackScreen() {
                 )}
               </h2>
             </div>
-            <input
-              type="search"
-              className="fb-history-search"
-              maxLength={120}
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder={pick(
-                lang,
-                "Tìm trong lịch sử gửi…",
-                "Поиск по истории…",
-              )}
-              aria-label={pick(lang, "Tìm góp ý đã gửi", "Поиск по обращениям")}
+            <AdminSearchToggleButton
+              open={showSearch}
+              onToggle={() => setShowSearch((v) => !v)}
+              activeCount={searchInput.trim() ? 1 : 0}
+              lang={lang}
             />
           </div>
+
+          <AdminSearchCard
+            open={showSearch}
+            lang={lang}
+            onSubmit={() => {
+              setDebouncedSearch(searchInput);
+              setPage(0);
+            }}
+            onReset={() => {
+              setSearchInput("");
+              setDebouncedSearch("");
+              setPage(0);
+            }}
+          >
+            <label className="admin-horiz-field">
+              <span>{pick(lang, "Từ khóa", "Поиск")}</span>
+              <input
+                type="search"
+                maxLength={120}
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder={pick(
+                  lang,
+                  "Tiêu đề, nội dung, phản hồi…",
+                  "Тема, текст, ответ…",
+                )}
+              />
+            </label>
+          </AdminSearchCard>
 
           <div className="admin-underline-tabs" role="tablist">
             {[
@@ -515,11 +542,17 @@ export function FeedbackScreen() {
           ) : !rows.length ? (
             <div className="admin-empty-mini">
               <p>
-                {pick(
-                  lang,
-                  "Bạn chưa có góp ý hay phản ánh nào trong mục này.",
-                  "В этом списке пока нет обращений.",
-                )}
+                {debouncedSearch.trim()
+                  ? pick(
+                      lang,
+                      "Không có góp ý nào khớp từ khóa.",
+                      "По этому запросу обращений нет.",
+                    )
+                  : pick(
+                      lang,
+                      "Bạn chưa có góp ý hay phản ánh nào trong mục này.",
+                      "В этом списке пока нет обращений.",
+                    )}
               </p>
             </div>
           ) : (

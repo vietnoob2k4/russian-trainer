@@ -60,10 +60,12 @@ export function DashboardScreen() {
   const historyResource = usePaginatedResource("/api/history");
   const examsResource = usePaginatedResource("/api/exams");
   const [dbStats, setDbStats] = useState(null);
+  const [assignmentsData, setAssignmentsData] = useState(null);
 
   useEffect(() => {
     if (!connected) {
       setDbStats(null);
+      setAssignmentsData(null);
       return;
     }
     let cancelled = false;
@@ -71,6 +73,12 @@ export function DashboardScreen() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!cancelled && data) setDbStats(data);
+      })
+      .catch(() => {});
+    fetch("/api/assignments", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setAssignmentsData(data);
       })
       .catch(() => {});
     return () => {
@@ -244,6 +252,48 @@ export function DashboardScreen() {
           >
             {pick(lang, "Tiếp tục làm bài →", "Продолжить →")}
           </button>
+        </section>
+      )}
+
+      {(assignmentsData?.assignments || []).filter((a) => !a.completed).length >
+        0 && (
+        <section className="panel dash-resume-banner">
+          <div>
+            <span className="badge">
+              {pick(
+                lang,
+                `BÀI TẬP ĐƯỢC GIAO (${assignmentsData.summary.pending})`,
+                `НАЗНАЧЕННЫЕ ЗАДАНИЯ (${assignmentsData.summary.pending})`,
+              )}
+            </span>
+            <h3>
+              {assignmentsData.assignments.find((a) => !a.completed)?.title}
+            </h3>
+            <p className="tiny">
+              {assignmentsData.assignments.find((a) => !a.completed)?.className}
+              {assignmentsData.assignments.find((a) => !a.completed)?.dueAt
+                ? ` · ${pick(lang, "Hạn:", "Срок:")} ${assignmentsData.assignments.find((a) => !a.completed).dueAt}`
+                : ""}
+            </p>
+          </div>
+          <div className="cls-row-actions">
+            <Link className="secondary" href="/assignments">
+              {pick(lang, "Xem tất cả", "Все задания")}
+            </Link>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() =>
+                start({
+                  examId: assignmentsData.assignments.find((a) => !a.completed)
+                    .examId,
+                })
+              }
+            >
+              {pick(lang, "Làm bài ngay →", "Начать →")}
+            </button>
+          </div>
         </section>
       )}
 

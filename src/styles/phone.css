@@ -406,10 +406,6 @@
   .auth-recovery-tabs button {
     min-height: 40px;
   }
-  .auth-submit-btn {
-    margin-top: 16px;
-    font-size: 16px;
-  }
 
   /* Small controls keep their look; a finger gets a larger area around them. */
   .admin-link-action,
@@ -497,6 +493,17 @@
   }
   .chat :is(.chat-banner, .chat-heading) {
     height: 56px;
+  }
+  /* Masha beside the text, so that all of her is in view. */
+  .chat-empty {
+    grid-auto-flow: column;
+    align-items: center;
+    padding: 0;
+  }
+  .chat-greeter,
+  .chat-empty > .doll {
+    margin-right: 0;
+    zoom: 0.8;
   }
   /* The keyboard is a low sheet: every row in view, the question above it. */
   .cyrillic-keyboard {

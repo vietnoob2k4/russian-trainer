@@ -9,6 +9,7 @@ import {
   ADMIN_PERMISSIONS,
   adminSections,
   allPermissions,
+  builtInRoles,
   canUseStudyRoutes,
   isAdminWorkspaceUser,
   isStudyPathname,
@@ -422,8 +423,70 @@ test("accounts saved before roles existed keep their rights", async (t) => {
     admin: ADMIN_PERMISSIONS,
     operator: ["CHAT_USE"],
     learner: ["CHAT_USE"],
-    author: ["EXAM_GENERATE", "EXAM_SEED", "CHAT_USE", "CHAT_ANYONE"],
+    author: builtInRoles.teacher.permissions,
   });
+});
+
+test("teacher roles cannot receive account/role permissions and manage classes + assignments cleanly", async (t) => {
+  const f = await fixture(t);
+  // Attempting to add USER_VIEW or ROLE_VIEW to teacher or a custom giao-vien role is rejected
+  const editBuiltInTeacher = await f.call("roles", {
+    action: "update",
+    code: "teacher",
+    permissions: ["CLASS_VIEW", "USER_VIEW"],
+  });
+  assert.equal(editBuiltInTeacher.status, 400);
+
+  const createGiaoVienBad = await f.call("roles", {
+    action: "create",
+    name: "Giáo viên A1",
+    permissions: ["CLASS_VIEW", "ROLE_MANAGE"],
+  });
+  assert.equal(createGiaoVienBad.status, 400);
+
+  const createGiaoVienOk = await f.call("roles", {
+    action: "create",
+    name: "Giáo viên lớp",
+    permissions: ["CLASS_VIEW", "CLASS_MANAGE", "ASSIGNMENT_MANAGE"],
+  });
+  assert.equal(createGiaoVienOk.status, 200);
+  const gvCode = createGiaoVienOk.body.role.code;
+
+  // Even if legacy DB data persisted USER_VIEW/ROLE_VIEW on teacher/giao-vien, rolesOf strips them
+  f.rows.accounts[0].roles.push({
+    code: "giao-vien",
+    name: "Giảng viên",
+    permissions: [
+      "USER_VIEW",
+      "ROLE_MANAGE",
+      "CLASS_VIEW",
+      "CLASS_MANAGE",
+      "ASSIGNMENT_MANAGE",
+    ],
+    active: true,
+  });
+  const roles = await f.accounts.listRoles();
+  const gv = roles.find((r) => r.code === "giao-vien");
+  assert.ok(!gv.permissions.includes("USER_VIEW"));
+  assert.ok(!gv.permissions.includes("ROLE_MANAGE"));
+  assert.ok(gv.permissions.includes("CLASS_VIEW"));
+
+  // Teacher cannot reach users/roles/modules/operations APIs
+  const gvUser = await f.call("users", {
+    action: "create",
+    username: "gv1",
+    password: "gv-password-123",
+    roles: [gvCode],
+  });
+  assert.equal(gvUser.status, 200);
+  const gvCookie = await f.signIn({
+    username: "gv1",
+    password: "gv-password-123",
+  });
+  for (const sec of ["users", "roles", "modules", "operations"]) {
+    const res = await f.call(sec, {}, gvCookie);
+    assert.equal(res.status, 403, `Expected 403 for teacher on ${sec}`);
+  }
 });
 
 test("role routing keeps bloggers and non-study staff out of learner routes", () => {

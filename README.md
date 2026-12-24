@@ -75,9 +75,10 @@ Trang `/messages` để nhắn tin riêng, lập nhóm, gọi thoại và gọi 
 
 - Nút tin nhắn ở góc phải màn hình mở khung chat nhỏ trên mọi trang (trừ `/messages`); nút mở rộng dẫn sang trang chat với đúng cuộc trò chuyện đang mở.
 - **Tin nhắn**: trả lời, thả cảm xúc, sửa trong 15 phút, thu hồi với mọi người, gỡ ở phía mình, chuyển tiếp, ghim, nhãn dán, vị trí. Trong nhóm có thêm bình chọn, nhắc tên bằng `@tên` và `@all`. Tìm được tin trong một cuộc trò chuyện hoặc trong tất cả, gõ không dấu vẫn ra.
+- Cuộc trò chuyện chưa có tin nào hiện Masha; nhấn vào thì gửi ngay «Здравствуйте!».
 - **Từng cuộc trò chuyện**: tắt thông báo, ghim lên đầu, lưu trữ, đánh dấu chưa đọc, xóa ở phía mình, chặn; đổi biệt danh, chủ đề, emoji gửi nhanh; đặt tin nhắn tự xóa sau 24 giờ hoặc 7 ngày.
 - Nút cài đặt cạnh ô tìm kiếm tắt được trạng thái hoạt động (khi đó cũng không thấy của người khác), âm báo và thông báo trên màn hình. Thông báo chỉ đến khi trang còn mở ở một tab nào đó.
-- Chưa có: mã hóa đầu cuối, thông báo khi đã đóng trang, tìm ảnh GIF, xem trước liên kết, tin 24 giờ, tin nhắn chờ và link mời vào nhóm.
+- Chưa có: mã hóa đầu cuối, thông báo khi đã đóng trang, tìm ảnh GIF, xem trước liên kết, tin nhắn chờ và link mời vào nhóm. Tin 24 giờ nằm ở [Cộng đồng](#cộng-đồng).
 
 ### Nhóm
 
@@ -108,16 +109,60 @@ Trang `/messages` để nhắn tin riêng, lập nhóm, gọi thoại và gọi 
 - Mỗi tin tối đa 2000 ký tự, mỗi tài khoản gửi tối đa 30 tin/phút. Dữ liệu nằm ở `chat_conversations`, `chat_messages` và `chat_settings`; hội thoại từ phiên bản trước dùng tiếp được, không cần chuyển đổi.
 - Giới hạn và câu chữ dùng chung cho server và giao diện nằm ở `src/lib/shared/chat.js`. Màu và ảnh của chat theo chủ đề trang nằm ở các biến `--chat-*` đầu file `src/styles/chat.css`; chủ đề riêng của từng cuộc trò chuyện ở đầu file `src/styles/chat-thread.css`. Mỗi chủ đề trang có bốn ảnh PNG trong `public/images/chat/`: `doll` (cũng là nhãn dán), `hero`, `corner`, `pattern`.
 
+## Cộng đồng
+
+Mục **Cộng đồng** ở trang blog (`/?tab=community`) là mạng xã hội của Russo. Tài khoản nào đăng nhập cũng dùng được; khách chỉ đọc được bài công khai.
+
+- **Bài viết**: chữ, tối đa 10 ảnh hoặc video, nền màu, cảm xúc, gắn thẻ người, `@tên`, `#chủđề`, bình chọn, kèm bài blog. Sửa, xóa, ghim lên trang của mình, tắt bình luận, lưu, ẩn, chia sẻ lại. Nút **Chia sẻ lên Cộng đồng** trong mỗi bài blog mở sẵn khung đăng.
+- **Tương tác**: sáu loại cảm xúc, bình luận và trả lời kèm ảnh hoặc nhãn dán, nghe câu tiếng Nga và dịch ngay dưới bài.
+- **Tin 24 giờ**: ảnh, video hoặc chữ trên nền màu; người đăng biết ai đã xem.
+- **Mọi người**: trang cá nhân có ảnh bìa và lời giới thiệu, kết bạn, theo dõi, gợi ý kết bạn, chặn. Một người chỉ xuất hiện trong danh sách sau khi đã mở Cộng đồng lần đầu và chưa chọn ẩn mình.
+- **Nối với tin nhắn**: gửi bài và tin 24 giờ vào cuộc trò chuyện dưới dạng thẻ; trả lời tin 24 giờ thành tin nhắn riêng; đăng bài cho một nhóm chat; mở trang cá nhân từ thông tin cuộc trò chuyện; danh sách chặn dùng chung. Người nhận thẻ chỉ mở được bài nếu bài cho phép họ xem.
+- Bài mới, bình luận và cảm xúc đến ngay qua Socket.IO; chuông báo khi có người tương tác, nhắc tên, gắn thẻ hoặc kết bạn.
+
+### Ai xem được gì
+
+- Mỗi bài chọn một trong năm mức: công khai (cả khách), thành viên Russo, bạn bè, một nhóm chat, chỉ mình tôi. Server lọc ở mỗi yêu cầu, kể cả khi tải ảnh.
+- Kết bạn **không** mở quyền nhắn tin: học viên vẫn chỉ nhắn được cho nhau khi vai trò của họ có `CHAT_ANYONE`.
+- Email, số điện thoại và phần giới thiệu trong hồ sơ không hiện ở Cộng đồng. Bài của tài khoản bị khóa cũng biến mất cho đến khi mở khóa.
+- Ai cũng báo cáo được bài và bình luận. Người có `SOCIAL_MODERATE` (mặc định chỉ `admin`) thấy mục **Báo cáo**, mở được nội dung bị báo cáo để bỏ qua hoặc xóa.
+
+### Dữ liệu và giới hạn
+
+- Các collection có tiền tố `social_`: `posts`, `comments`, `stories` (TTL 24 giờ), `people`, `friends`, `reports`, `files`, `file_chunks`.
+- Bài tối đa 5000 ký tự, bình luận 2000, video 15 MB; ảnh được thu nhỏ trên máy người đăng. Mỗi phút một tài khoản đăng được 10 bài và 30 bình luận.
+- Ảnh và video chiếm tối đa 100 MB trong MongoDB, mỗi người không quá một phần tư; đổi bằng biến môi trường `SOCIAL_STORAGE_MB`.
+- Giới hạn và câu chữ dùng chung nằm ở `src/lib/shared/social.js`.
+- Chưa có: trang doanh nghiệp, sự kiện, chợ, phát trực tiếp và xếp bài theo thuật toán (bảng tin luôn xếp mới nhất trước).
+
 ### Nền động của header và footer
 
-`TopbarScene` vẽ nền theo chủ đề (dãy nhà trôi ngang, chữ, sao, tuyết, cánh hoa hoặc lá rơi) cho header khu làm việc và cho header, footer của blog và trang đăng nhập. Màu và ảnh từng chủ đề nằm ở `src/styles/season.css`, phần riêng của blog ở `src/styles/blog-scene.css`, của trang đăng nhập ở `src/styles/login-scene.css` (chủ đề nền tối dùng ảnh ban đêm `public/images/topbar/*-night.svg`). Người bật giảm chuyển động trên thiết bị thấy nền đứng yên.
+`TopbarScene` vẽ nền theo chủ đề (dãy nhà trôi ngang, chữ, sao, tuyết, cánh hoa hoặc lá rơi) cho header khu làm việc, cho header và footer của blog, và cho cả nền trang đăng nhập. Màu và ảnh từng chủ đề nằm ở `src/styles/season.css`, phần riêng của blog ở `src/styles/blog-scene.css`, của trang đăng nhập ở `src/styles/login-scene.css` (chủ đề nền tối dùng ảnh ban đêm `public/images/topbar/*-night.svg`). Người bật giảm chuyển động trên thiết bị thấy nền đứng yên.
 
 ## Thông báo và hòm thư
 
 - Header (khu làm việc và blog) có hai nút khi đã đăng nhập: hòm thư liệt kê các cuộc trò chuyện gần nhất (cần `CHAT_USE`), chuông liệt kê thông báo. Trên điện thoại, header của blog chỉ có chuông; hòm thư ở đó là nút chat nổi.
 - Có thông báo khi: có góp ý mới (gửi cho người có `FEEDBACK_VIEW`), góp ý được trả lời hoặc xử lý (gửi cho người góp ý), bài viết chờ duyệt (gửi cho người có `BLOG_MODERATE`), bài được duyệt, bị từ chối hoặc bị ẩn (gửi cho tác giả). Quản trị viên gửi được thông báo chung tới mọi tài khoản đang hoạt động, ngay trong bảng của chuông.
-- Dữ liệu nằm ở `notifications`, mỗi người nhận một bản ghi và tự xóa sau 90 ngày. Bản ghi chỉ lưu loại và dữ liệu; câu chữ Việt/Nga nằm ở `src/components/layout/notification-menu.jsx`.
+- Học viên được báo khi lớp có bài tập mới.
+- Cộng đồng báo khi có người bày tỏ cảm xúc, bình luận, chia sẻ, nhắc tên, gắn thẻ, gửi hoặc nhận lời kết bạn.
+- **Nhắc việc**: server quét dữ liệu 5 phút một lần (`src/lib/server/notifications/alerts.mjs`, các mốc là hằng số ở đầu file). Bài chưa nộp được nhắc khi còn 3 ngày, còn 1 ngày và khi quá hạn (quá 7 ngày thì thôi); giáo viên nhận số bài đã nộp khi hết hạn. Người có `BLOG_MODERATE` hoặc `FEEDBACK_MANAGE` được nhắc mỗi ngày một lần khi có bài viết hoặc góp ý chờ quá 3 ngày. Trường `once` của bản ghi giữ cho mỗi mốc chỉ báo một lần; đổi hạn nộp thì nhắc lại từ đầu. Lời nhắc chưa đọc tự biến mất khi việc đã xong.
+- Thông báo đến lúc đang mở trang thì hiện popup, tối đa 3 cái, tự đóng sau 8 giây; popup nhắc việc ở lại tới khi bấm **Đã xem**. Đang làm bài thì popup chờ đến khi rời trang làm bài.
+- Trang `/notifications` liệt kê toàn bộ thông báo, lọc được mục chưa đọc.
+- Dữ liệu nằm ở `notifications`, mỗi người nhận một bản ghi và tự xóa sau 90 ngày. Bản ghi chỉ lưu loại và dữ liệu; câu chữ Việt/Nga nằm ở `src/components/notifications/notification-kinds.js`.
 - Thông báo mới đến ngay qua kết nối Socket.IO của phần tin nhắn; tài khoản không có `CHAT_USE` thấy sau tối đa một phút.
+
+### Trang đăng nhập
+
+Một thẻ hai nửa: tranh và khẩu hiệu của chủ đề bên trái, form bên phải; trên điện thoại hai phần xếp dọc. Bố cục và màu nằm ở `src/styles/globals.css`: mỗi chủ đề chỉ đặt lại các biến `--auth-*` của `.auth-page`.
+
+Trên thẻ có đồ trang trí chơi được (`src/components/auth/login-ornament.jsx`, `src/styles/login-ornament.css`), trừ chủ đề Thường:
+
+- **Giáng sinh**: dây đèn, bấm từng bóng để tắt hoặc bật, giật ngôi sao để tắt hoặc bật cả dây.
+- **Halloween**: mạng nhện rung khi chạm, con nhện thả tơ xuống rồi leo lên khi bấm.
+- **Tết**: cành đào, bấm nụ thì nở, bấm cành hoặc bao lì xì thì rung và rơi cánh hoa.
+- **CCCP**: dây cờ đuôi nheo ghép chữ «УЧИТЬСЯ», bấm lá cờ thì lật, bấm vệ tinh Sputnik thì phóng.
+
+Các mảnh nhỏ chỉ nhận chuột và cảm ứng. Mỗi chủ đề có một nút chính dùng được bằng bàn phím, đứng sau form trong thứ tự Tab. Người bật giảm chuyển động vẫn tắt bật được đèn, nụ hoa, cờ và nhện, nhưng không có hoạt ảnh.
 
 ## Trợ lý Masha
 
@@ -130,7 +175,7 @@ Búp bê matryoshka ở góc trái màn hình là chatbot tư vấn, có trên m
 - Mỗi người hỏi tối đa 40 câu/phút, mỗi câu tối đa 400 ký tự.
 - **Dịch** (`translator.mjs`) dịch Nga → Việt và Việt → Nga, tự nhận ra chiều dịch theo bảng chữ cái. Chế độ này gửi đoạn cần dịch tới OpenAI (`OPENAI_API_KEY`, `store: false`) nên có tính phí; không có khóa thì nút **Dịch** bị ẩn. Cần đăng nhập, tối đa 15 lần/phút và 1000 ký tự mỗi lần. 500 bản dịch gần nhất được giữ trong bộ nhớ để không gọi lại, không lưu vào database.
 - Ảnh `public/images/chat/*-doll.png` là dải 7 khung hình 240×272 (bình thường, chớp mắt, nói, cười, ba khung suy nghĩ); hoạt ảnh nằm trong `src/styles/assistant.css`.
-- Ở trang đăng nhập, Masha đứng sau ô tên đăng nhập và bám tay lên đó: mắt nhìn theo con trỏ khi gõ tên, lấy tay che mắt khi nhập mật khẩu, ti hí qua kẽ tay trái khi bấm hiện mật khẩu. Hình là SVG (`src/components/auth/login-masha.jsx`), mũ của từng chủ đề ở `masha-hats.jsx`, màu áo và hoạt ảnh ở `src/styles/login-masha.css`. Vị trí con trỏ được đo ngay trên trình duyệt; với ô mật khẩu thì chỉ đo khi mật khẩu đang hiện.
+- Ở trang đăng nhập, Masha đứng sau ô tên đăng nhập và bám tay lên đó: mắt nhìn theo con trỏ khi gõ tên, lấy tay che mắt khi nhập mật khẩu, ti hí qua kẽ tay trái khi chọn **Hiện mật khẩu**. Hình là SVG (`src/components/auth/login-masha.jsx`), mũ của từng chủ đề ở `masha-hats.jsx`, màu áo và hoạt ảnh ở `src/styles/login-masha.css`. Vị trí con trỏ được đo ngay trên trình duyệt; với ô mật khẩu thì chỉ đo khi mật khẩu đang hiện.
 
 ## Bàn phím Cyrillic
 
@@ -142,6 +187,7 @@ Sau khi đăng nhập, nút **⌨ РУ** luôn nằm ở góc dưới bên phả
 
 - **Tổng quan**: số tài khoản, đề đang hiển thị/đã ẩn, câu hỏi dùng chung, bài đã nộp và kết quả chấm được tái sử dụng.
 - **Tài khoản**: tạo tài khoản, gán một hoặc nhiều vai trò, khóa/mở khóa, đặt lại mật khẩu. Hỗ trợ tối đa 200 tài khoản. Không tự khóa hoặc đổi vai trò của chính mình; phải giữ ít nhất một admin đang hoạt động. Mỗi lần đổi vai trò, khóa/mở khóa hoặc đổi mật khẩu đều thu hồi phiên cũ. Các cập nhật tài khoản dùng revision để tránh ghi đè khi hai admin thao tác đồng thời.
+- **Nhật ký hoạt động** (`/admin/activity`): ai đã làm gì, lúc nào, trên thiết bị và địa chỉ IP nào. Xem [bên dưới](#nhật-ký-hoạt-động).
 - **Vai trò & quyền**: tạo, sửa, tắt hoặc xóa vai trò và chọn quyền theo từng module. Chỉ xóa được vai trò không còn tài khoản nào dùng.
 - **Đề thi**: tìm theo tên/chủ đề, lọc trình độ/trạng thái, đổi tên, xem toàn bộ câu hỏi và đáp án, ẩn/khôi phục. Đề bị ẩn không còn trong kho của người học và không góp câu vào đề ngẫu nhiên; bài đã nộp vẫn giữ nguyên. Không xóa câu hỏi dùng chung khi ẩn đề.
 - **Câu hỏi**: tìm trong nội dung, lọc dạng bài, xem đáp án, giải thích và kịch bản nghe. Đây là mục tra cứu ngân hàng câu hỏi; không sửa trực tiếp nội dung bất biến đang được nhiều đề sử dụng.
@@ -149,6 +195,21 @@ Sau khi đăng nhập, nút **⌨ РУ** luôn nằm ở góc dưới bên phả
 - **Hệ thống**: trạng thái DB, việc cấu hình AI, model ra đề và thời hạn phiên. Không trả khóa API, thông tin kết nối hoặc mã băm mật khẩu về giao diện. Trạng thái có khóa AI không đồng nghĩa tài khoản OpenAI còn credit.
 
 Các danh sách đề, câu hỏi và bài làm phân trang 20 mục. Trang quản trị không tự gọi AI. Kho đề/câu hỏi/cache vẫn dùng chung; lịch sử cá nhân tiếp tục chỉ hiện bài của tài khoản đó, ngoài quyền xem toàn bộ của admin. Tài khoản vẫn lưu trong tài liệu `accounts` hiện có; không cần thiết lập lại hai tài khoản ban đầu.
+
+### Khối tìm kiếm thu gọn
+
+Mọi trang danh sách (quản trị, kho đề, lịch sử, bài tập được giao, góp ý, bạn bè, bài viết) dùng chung một kiểu: khối tìm kiếm đóng sẵn khi vào trang, bấm **Tìm kiếm** để mở, **Ẩn tìm kiếm** để thu lại. Thu lại không bỏ điều kiện đang lọc: nút hiện số điều kiện còn áp dụng. Trang mới dùng `AdminSearchToggleButton` và `AdminSearchCard` trong `admin-list-chrome.jsx`, trạng thái lấy từ hook `use-search-panel.js`. Kho đề và lịch sử tìm ở server nên kết quả gồm mọi trang, không phân biệt dấu.
+
+### Nhật ký hoạt động
+
+Mở từ menu **Người dùng & Phân quyền → Nhật ký hoạt động**, hoặc từ một tài khoản: **Thao tác → Nhật ký hoạt động**. Lọc được theo tài khoản, nhóm hoạt động và khoảng ngày, xuất ra CSV (tối đa 5000 dòng mới nhất). Cần quyền `USER_ACTIVITY`; admin có sẵn, vai trò giáo viên không được cấp.
+
+- **Ghi những gì**: đăng nhập (cả lần nhập sai mật khẩu), đăng xuất, đổi mật khẩu và hồ sơ, trang đã mở, làm bài và nộp bài kèm điểm, nhắn tin, gọi điện, góp ý, hoạt động ở cộng đồng, và mọi thao tác thay đổi dữ liệu ở trang quản trị kèm tên đối tượng.
+- **Không ghi**: mật khẩu, nội dung tin nhắn, bài đăng, câu hỏi cho Masha và người nhận tin. Khách chưa đăng nhập không được ghi; tên đăng nhập gõ sai không khớp tài khoản nào thì bỏ qua, vì có người gõ nhầm mật khẩu vào ô đó.
+- Cùng một việc lặp lại liên tiếp trong 10 phút được cộng dồn vào một dòng (`×12`).
+- Lưu trong collection `activity_log`, tự xóa sau 90 ngày bằng TTL index. Ghi nhật ký chạy bên cạnh yêu cầu, nên lỗi khi ghi không làm hỏng thao tác của người dùng.
+
+Server tự nhận ra hoạt động từ yêu cầu API, theo bảng quy tắc trong `activity/activity-log.mjs`. Thêm hoạt động mới: khai báo mã và tên ở `src/lib/shared/activity.js`, rồi gắn vào đường dẫn API trong bảng đó. Thao tác quản trị chỉ cần khai báo mã `mục.thao-tác`.
 
 ## Cấu trúc MongoDB
 
@@ -205,6 +266,7 @@ Chọn chế độ trước khi bắt đầu, ở màn hình thiết kế buổi
 - Ngân hàng bài mẫu có ít nhất 50 câu riêng biệt mỗi trình độ, không dùng AI hoặc DB.
 - Lịch sử đầy đủ lưu trong MongoDB; trình duyệt giữ thêm tóm tắt 50 buổi gần nhất. Bài đang làm được lưu nháp theo tài khoản trong MongoDB và tự khôi phục khi mở lại, cho đến khi đề hết hạn (4 giờ từ lúc bắt đầu).
 - MongoDB lưu đề, kết quả chấm và lịch sử. `attempts` lưu nguyên văn câu trả lời để xem lại; `grades` dùng mã băm câu trả lời để tra cache. Không nhập thông tin riêng tư vào bài tập.
+- Quản trị viên xem được nhật ký hoạt động của từng tài khoản trong 90 ngày, gồm thiết bị và địa chỉ IP, nhưng không gồm nội dung tin nhắn hay mật khẩu.
 - Điểm luyện tập không phải chứng nhận trình độ CEFR. AI có thể tạo/chấm chưa chính xác.
 
 ## Kiểm tra
@@ -276,12 +338,15 @@ src/
     exam/                      # Làm bài, đa phương tiện, ghi âm, bàn phím & kết quả
     history/                   # Danh sách và chi tiết lịch sử làm bài
     chat/                      # Danh sách, khung trò chuyện, bảng thông tin và màn hình gọi
+    social/                    # Cộng đồng: bảng tin, bài viết, tin 24 giờ, trang cá nhân
     admin/                     # Giao diện quản trị và các dialog/bảng chi tiết
   lib/
     shared/
       exercise-types.js        # Định nghĩa dạng bài & hồ sơ kỹ năng
       permissions.js           # Danh mục module/quyền và vai trò có sẵn
+      activity.js              # Danh mục hoạt động của nhật ký và cách gọi tên
       chat.js                  # Giới hạn và câu chữ của tin nhắn
+      social.js                # Giới hạn, đối tượng xem và địa chỉ của Cộng đồng
     client/                    # Hằng số giao diện và hook phân trang
     server/
       backend.mjs              # Backend dùng chung trong tiến trình
@@ -294,8 +359,10 @@ src/
       auth/accounts.mjs        # Tài khoản, băm mật khẩu, phiên & tạm khóa
       auth/roles.mjs           # Vai trò và quyền của tài khoản
       admin/admin.mjs          # Nghiệp vụ và API quản trị
+      activity/                # Nhật ký hoạt động: nhận ra từ yêu cầu API và lưu trữ
       assistant/               # Trợ lý Masha: túi từ, kiến thức, trả lời
       chat/                    # Tin nhắn, nhóm, tệp, cuộc gọi: lưu trữ, API và Socket.IO
+      social/                  # Cộng đồng: lưu trữ, quyền xem và API
       notifications/           # Thông báo: lưu trữ, API và nơi phát
       ai/openai-client.mjs     # OpenAI Responses và schema
       exam/

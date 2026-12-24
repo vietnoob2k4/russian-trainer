@@ -18,8 +18,8 @@ export function AuthScreen() {
 
   return (
     <div className="auth-page">
+      <TopbarScene theme={theme} />
       <div className="auth-topbar">
-        <TopbarScene theme={theme} />
         <div className="auth-topbar-left">
           <Link className="auth-brand" href="/" aria-label="Russo Blog">
             <BrandLogo />
@@ -94,7 +94,6 @@ export function AuthScreen() {
       </main>
 
       <footer className="auth-footer">
-        <TopbarScene theme={theme} />
         <div>
           <p lang="ru">С любовью к русскому языку</p>
           <small>

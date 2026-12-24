@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createAccountStore } from "../src/lib/server/auth/accounts.mjs";
+import { createActivityStore } from "../src/lib/server/activity/activity-store.mjs";
 import { createProfileStore } from "../src/lib/server/auth/profile-store.mjs";
 import { createBackend } from "../src/lib/server/http/api-handler.mjs";
 import { fakeDatabase } from "./helpers/fake-database.mjs";
@@ -34,7 +35,12 @@ async function fixture(t, { env = CLIENT } = {}) {
     env,
     requireAccounts: true,
     databaseSettings: { username: "db-user", password: "db-password" },
-    connect: async () => ({ accounts, profile, close: async () => {} }),
+    connect: async () => ({
+      accounts,
+      profile,
+      activity: createActivityStore(db, now),
+      close: async () => {},
+    }),
     now,
   });
 
@@ -89,7 +95,19 @@ async function fixture(t, { env = CLIENT } = {}) {
   }
   const status = async () => (await visit("/api/status")).json();
   const users = () => rows.accounts[0].users;
-  return { accounts, clock, google, jar, rows, signIn, status, users, visit };
+  const settled = backend.activitySettled;
+  return {
+    accounts,
+    clock,
+    google,
+    jar,
+    rows,
+    settled,
+    signIn,
+    status,
+    users,
+    visit,
+  };
 }
 
 test("the first Google sign-in creates a student, the next one finds it", async (t) => {
@@ -126,6 +144,37 @@ test("the first Google sign-in creates a student, the next one finds it", async 
   await f.signIn({ ...LAN, email: "new-address@gmail.com" });
   assert.equal((await f.status()).user.id, user.id);
   assert.equal(f.users().length, 3);
+});
+
+test("signing in with Google and linking it are in the activity log", async (t) => {
+  const f = await fixture(t);
+  await f.signIn(LAN);
+  await f.visit("/api/auth/logout", {});
+  await f.signIn(LAN);
+  await f.visit("/api/auth/logout", {});
+  await f.visit("/api/auth/login", {
+    username: "student",
+    password: "test-student-password",
+  });
+  await f.signIn(
+    { ...LAN, sub: "google-2" },
+    { path: "/api/auth/google?link=1" },
+  );
+  await f.settled();
+  const [lan, student] = ["lan.nguyen", "student"].map(
+    (name) => f.users().find((user) => user.username === name).id,
+  );
+  assert.deepEqual(
+    f.rows.activity_log.map(({ userId, kind }) => [userId, kind]),
+    [
+      [lan, "register"],
+      [lan, "logout"],
+      [lan, "login-google"],
+      [lan, "logout"],
+      [student, "login"],
+      [student, "google-link"],
+    ],
+  );
 });
 
 test("a matching email or username never opens somebody else's account", async (t) => {

@@ -15,7 +15,7 @@ export function AdminUserDialog({
   onClose,
   onChanged,
 }) {
-  const { user: actor, api, can, lang } = useTrainer();
+  const { user: actor, api, can, lang, navigate } = useTrainer();
   const [roles, setRoles] = useState(() =>
     (target.roles || []).map((r) => r.code),
   );
@@ -198,6 +198,15 @@ export function AdminUserDialog({
                 ? formatDate(target.lastActiveAt, lang)
                 : pick(lang, "Chưa có", "Нет данных")}
             </strong>
+            {can("USER_ACTIVITY") && (
+              <button
+                type="button"
+                className="admin-btn-link activity-open"
+                onClick={() => navigate(`/admin/activity?user=${target.id}`)}
+              >
+                {pick(lang, "Xem nhật ký hoạt động", "Открыть журнал")}
+              </button>
+            )}
           </div>
           {target.googleEmail && (
             <div className="admin-detail-cell is-full">

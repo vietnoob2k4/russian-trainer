@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { previewOf, summaryOf } from "../../shared/chat.js";
 import { accentPattern } from "../../shared/text-match.js";
+import { createTimeIds } from "../db/time-ids.mjs";
 
 const PAGE_SIZE = 30;
 // Parts that only some messages have; they are stored and shown as they are.
@@ -12,6 +13,7 @@ const PARTS = [
   "place",
   "call",
   "event",
+  "shared",
   "replyTo",
   "mentions",
   "forwarded",
@@ -43,12 +45,7 @@ export function createChatStore(db, now = Date.now) {
   const messages = db.collection("chat_messages");
   const settings = db.collection("chat_settings");
 
-  // Ids sort by time, which makes them the paging cursor as well.
-  let lastTime = 0;
-  function newId() {
-    lastTime = Math.max(now(), lastTime + 1);
-    return `${lastTime.toString(36).padStart(9, "0")}-${randomBytes(6).toString("hex")}`;
-  }
+  const newId = createTimeIds(now);
 
   /**
    * Messages of `conversation` that `userId` still has: not removed by them,

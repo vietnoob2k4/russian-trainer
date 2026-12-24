@@ -18,6 +18,12 @@ import { fakeDatabase } from "./helpers/fake-database.mjs";
 // Real ways to ask, with and without accents. The marks in assistant.mjs were
 // tuned on these: run this test after changing the knowledge or the marks.
 const QUESTIONS = {
+  community: [
+    "đăng bài ở chỗ nào vậy",
+    "lam sao de ket ban voi nguoi khac",
+    "cộng đồng có gì",
+    "как добавить друга",
+  ],
   start: [
     "em mới tập tành học tiếng nga thì phải làm gì trước ạ",
     "moi hoc tieng nga nen bat dau tu dau",

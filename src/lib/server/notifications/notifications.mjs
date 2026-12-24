@@ -8,15 +8,19 @@ const json = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 const short = (value, length = 160) => String(value ?? "").slice(0, length);
 
+/** Saves a notification and tells the open tabs of those who got it. */
+export const createDelivery =
+  (notifications, hub) => async (userIds, notification) => {
+    for (const id of await notifications.add(userIds, notification))
+      hub.send(id, "notification", {});
+  };
+
 /**
  * Tells people about what happened elsewhere in the app. The action itself is
  * already saved by then, so a notification that fails never fails the action.
  */
 export function createNotifier({ accounts, notifications } = {}, hub) {
-  async function deliver(userIds, notification) {
-    await notifications.add(userIds, notification);
-    for (const id of userIds) hub.send(id, "notification", {});
-  }
+  const deliver = createDelivery(notifications, hub);
   async function quietly(work) {
     if (!notifications) return;
     try {
@@ -83,6 +87,25 @@ export function createNotifier({ accounts, notifications } = {}, hub) {
           },
         });
       }),
+    /** Reminders of the deadline take the place of this one: see alerts.mjs. */
+    assignmentGiven: ({ id, title, className, dueAt }, studentIds, actor) =>
+      quietly(() =>
+        deliver(studentIds, {
+          kind: "assignment_new",
+          key: `assignment:${id}`,
+          data: { title, className, dueAt, by: actor.username },
+        }),
+      ),
+    /** Something in the community; the page has the words for each `kind`. */
+    social: (userIds, kind, { data, key }) =>
+      quietly(async () => {
+        if (userIds.length)
+          await deliver(userIds, {
+            kind: `social_${kind}`,
+            key: key && `social:${key}`,
+            data,
+          });
+      }),
     /** Unlike the others this is the action itself, so it may fail. */
     async announce({ title, text }, actor) {
       const userIds = await everyoneBut(actor.id);
@@ -124,7 +147,12 @@ export async function handleNotifications(
     if (!body || typeof body !== "object" || Array.isArray(body))
       throw fail("Dữ liệu không hợp lệ.");
     if (body.action === "list")
-      return json(await notifications.list(user.id, idOf(body.before)));
+      return json(
+        await notifications.list(user.id, {
+          before: idOf(body.before),
+          unreadOnly: body.unreadOnly === true,
+        }),
+      );
     if (body.action === "read") {
       await notifications.markRead(user.id, idOf(body.id));
       // The user's other tabs show the same count.

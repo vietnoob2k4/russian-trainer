@@ -14,6 +14,14 @@ export const fold = (text) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
+/** Whether every word of `query` is somewhere in the texts, accents aside. */
+export function foundIn(texts, query) {
+  const text = fold(texts.filter(Boolean).join(" "));
+  return fold(query)
+    .split(" ")
+    .every((word) => text.includes(word));
+}
+
 // Letters that only differ in what `fold` leaves out: е and ё, or a, á and ạ.
 const variants = new Map();
 for (const [first, last] of [

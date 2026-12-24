@@ -40,7 +40,7 @@ export const isGroupId = (id) => typeof id === "string" && id.startsWith("g-");
 export function kindOf(message) {
   if (message.kind) return message.kind;
   if (message.unsent || message.deletedAt) return "unsent";
-  for (const kind of ["event", "call", "poll", "sticker", "place"])
+  for (const kind of ["event", "call", "poll", "sticker", "place", "shared"])
     if (message[kind]) return kind;
   const [first, ...rest] = message.files || [];
   if (!first) return "text";
@@ -246,6 +246,8 @@ export function messageText(message, options) {
       return pick(lang, "Nhãn dán", "Стикер");
     case "place":
       return pick(lang, "Vị trí", "Геопозиция");
+    case "shared":
+      return text || pick(lang, "Đã chia sẻ một bài viết", "Публикация");
     case "image":
       return (
         text ||

@@ -12,7 +12,7 @@ import { ChatDialog } from "./chat-dialog";
 import { ChatIcon } from "./chat-icon";
 
 /** A list to choose people (and groups) from, with a search field. */
-function Picker({ people, chosen, onChoose, label }) {
+export function Picker({ people, chosen, onChoose, label }) {
   const { lang } = useTrainer();
   const [query, setQuery] = useState("");
   const shown = listOf(people, { query });

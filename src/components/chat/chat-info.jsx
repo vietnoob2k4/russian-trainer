@@ -23,6 +23,7 @@ import {
 } from "@/lib/shared/chat";
 import { pick } from "@/lib/shared/i18n";
 import { roleName } from "@/lib/shared/permissions";
+import { socialPath } from "@/lib/shared/social";
 import { ChatAvatar } from "./chat-avatar";
 import {
   ChatGroupDialog,
@@ -429,7 +430,7 @@ function GroupPhoto({ group }) {
  */
 export function ChatInfo({ person, view, onView, onJump }) {
   const { user, lang } = useTrainer();
-  const { change, setSelected } = useChat();
+  const { change, setSelected, visit } = useChat();
   const { enter, current } = useCall();
   const [dialog, setDialog] = useState(null);
   const panel = useRef(null);
@@ -560,6 +561,17 @@ export function ChatInfo({ person, view, onView, onJump }) {
           </div>
         </div>
 
+        <Row
+          icon={isGroup ? "feed" : "person"}
+          text={
+            isGroup
+              ? pick(lang, "Bài viết của nhóm", "Записи группы")
+              : pick(lang, "Xem trang cá nhân", "Открыть страницу")
+          }
+          onClick={() =>
+            visit(socialPath({ [isGroup ? "group" : "user"]: id }))
+          }
+        />
         <Row
           icon="pin"
           text={titles.pins}

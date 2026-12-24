@@ -12,6 +12,8 @@ import "@/styles/inbox.css";
 import "@/styles/assistant.css";
 import "@/styles/login-masha.css";
 import "@/styles/login-scene.css";
+import "@/styles/login-ornament.css";
+import "@/styles/social.css";
 import "@/styles/phone.css";
 import { TrainerProvider } from "@/providers/trainer-provider";
 import { CallProvider } from "@/providers/call-provider";

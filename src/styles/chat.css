@@ -529,9 +529,21 @@
   color: var(--muted);
   text-align: center;
 }
-.chat-empty .chat-hero {
-  width: 210px;
-  height: 160px;
+.chat-empty .doll {
+  position: relative;
+  width: 150px;
+}
+/* Her body stands in the middle; the bubble beside it hangs over. */
+.chat-empty > .doll {
+  margin-right: -21px;
+}
+.chat-greeter {
+  margin-right: -93px;
+  padding: 0 72px 0 0;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .chat-empty p {
   margin: 0;

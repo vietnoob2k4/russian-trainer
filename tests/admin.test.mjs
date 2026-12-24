@@ -6,6 +6,7 @@ import { createBackend } from "../src/lib/server/http/api-handler.mjs";
 import { createExamStore } from "../src/lib/server/db/database.mjs";
 import { allPermissions } from "../src/lib/shared/permissions.js";
 import service from "../src/lib/server/exam/exam-service.mjs";
+import { ownerOf } from "../src/lib/server/db/owner.mjs";
 import { fakeDatabase } from "./helpers/fake-database.mjs";
 
 const credentials = {
@@ -804,4 +805,92 @@ test("modules, operations, dynamic menu, and user-role assignments work cohesive
   assert.ok(!adminMenuUrls.includes("/feedback"));
   assert.ok(adminMenuUrls.includes("/admin/feedback"));
   assert.ok(adminMenuUrls.includes("/messages"));
+  assert.ok(adminMenuUrls.includes("/admin/classes"));
+
+  // Teacher role: manages classes & assigns exercises, sees /admin/classes in menu, never sees /admin/users or /admin/roles
+  const teacherMenuUrls = (
+    await (
+      await f.app.fetch(request("/api/menu", { action: "list" }, teacherCookie))
+    ).json()
+  ).modules.flatMap((m) => (m.operations || []).map((o) => o.url));
+  assert.ok(teacherMenuUrls.includes("/admin/classes"));
+  assert.ok(!teacherMenuUrls.includes("/admin/users"));
+  assert.ok(!teacherMenuUrls.includes("/admin/roles"));
+
+  // Seed a stored exam so teacher can assign it to a class
+  f.rows.exams.push({
+    _id: "exam-cls-1",
+    version: 1,
+    title: "Bài tập Cách 2 · A1",
+    level: "A1",
+    profile: "grammar",
+    count: 10,
+    archived: false,
+    createdAt: new Date(),
+  });
+
+  const stDir = await (
+    await f.call("classes", { action: "students" }, teacherCookie)
+  ).json();
+  const targetStudent = stDir.students.find((s) => s.username === "fb_student");
+  assert.ok(targetStudent);
+
+  const createdClass = await (
+    await f.call(
+      "classes",
+      {
+        action: "create",
+        name: "Lớp Tiếng Nga A1",
+        level: "A1",
+        studentIds: [targetStudent.id],
+      },
+      teacherCookie,
+    )
+  ).json();
+  assert.equal(createdClass.saved, true);
+
+  const assigned = await (
+    await f.call(
+      "classes",
+      {
+        action: "assign",
+        classId: createdClass.classroom.id,
+        examId: "exam-cls-1",
+        title: "Bài tập tuần 1",
+        dueAt: "2027-01-15",
+      },
+      teacherCookie,
+    )
+  ).json();
+  assert.equal(assigned.saved, true);
+
+  const studentAssignments = await (
+    await f.app.fetch(
+      new Request("http://localhost:4173/api/assignments", {
+        method: "GET",
+        headers: { cookie: studentCookie },
+      }),
+    )
+  ).json();
+  assert.equal(studentAssignments.summary.total, 1);
+  assert.equal(studentAssignments.assignments[0].title, "Bài tập tuần 1");
+  assert.equal(studentAssignments.assignments[0].completed, false);
+
+  // Student submits attempt -> teacher detail marks completed with score
+  f.rows.attempts.push({
+    _id: "att-cls-1",
+    owner: ownerOf(targetStudent.id),
+    exam: { examId: "exam-cls-1" },
+    result: { score: 90 },
+    completedAt: new Date(),
+  });
+  const classDetail = await (
+    await f.call(
+      "classes",
+      { action: "detail", id: createdClass.classroom.id },
+      teacherCookie,
+    )
+  ).json();
+  assert.equal(classDetail.assignments[0].completedCount, 1);
+  assert.equal(classDetail.assignments[0].submissions[0].score, 90);
 });

@@ -216,3 +216,36 @@ test("a failed notification does not fail the action behind it", async (t) => {
   assert.equal(f.rows.feedbacks.length, 1);
   await createNotifier(undefined, null).feedbackSubmitted({ message: "x" });
 });
+
+test("giving an assignment tells the learners of the class", async (t) => {
+  const f = await fixture(t);
+  f.rows.exams.push({ _id: "exam", title: "Đề A1", level: "A1", count: 10 });
+  const classes = (body) => f.admin.post("/api/admin/classes", body);
+  const { classroom } = (
+    await classes({
+      action: "create",
+      name: "Lớp A1",
+      studentIds: [f.anna.user.id],
+    })
+  ).body;
+  const given = await classes({
+    action: "assign",
+    classId: classroom.id,
+    examId: "exam",
+    dueAt: "2099-01-15",
+  });
+  assert.equal(given.status, 200, given.body.error);
+  const [row] = (await f.anna.inbox()).rows;
+  assert.equal(row.kind, "assignment_new");
+  assert.deepEqual(row.data, {
+    title: "Đề A1",
+    className: "Lớp A1",
+    dueAt: "2099-01-15",
+    by: "admin",
+  });
+  assert.equal((await f.boris.inbox()).rows.length, 0);
+
+  await f.anna.act("read", { id: row.id });
+  const unread = await f.anna.act("list", { unreadOnly: true });
+  assert.deepEqual(unread.body.rows, []);
+});
