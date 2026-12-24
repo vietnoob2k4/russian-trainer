@@ -9,7 +9,18 @@ import {
   useState,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { hasPermissions } from "@/lib/shared/permissions";
+import { adminSections, hasPermissions } from "@/lib/shared/permissions";
+
+function landingPathFor(u) {
+  if (!u) return "/portal";
+  if (u.isAdmin) return "/admin";
+  const sections = adminSections(u);
+  if (!sections.length) return "/portal";
+  if (hasPermissions(u, ["OVERVIEW_VIEW"])) return "/admin";
+  if (hasPermissions(u, ["BLOG_VIEW"])) return "/admin/posts";
+  if (hasPermissions(u, ["EXAM_VIEW"])) return "/admin/exercises";
+  return "/admin";
+}
 import { defaultSettings } from "@/lib/client/constants";
 import {
   DEFAULT_LANG,
@@ -401,7 +412,7 @@ export function TrainerProvider({ children }) {
     if (needsAuth && !isPublicBlog && pathname !== "/login") {
       router.replace("/login");
     } else if (!needsAuth && pathname === "/login") {
-      router.replace(user?.isAdmin ? "/admin" : "/portal");
+      router.replace(landingPathFor(user));
     } else if (
       user?.isAdmin &&
       !isPublicBlog &&
@@ -411,7 +422,7 @@ export function TrainerProvider({ children }) {
     ) {
       router.replace("/admin");
     }
-  }, [status, needsAuth, isPublicBlog, pathname, router, user?.isAdmin]);
+  }, [status, needsAuth, isPublicBlog, pathname, router, user]);
 
   function updateSettings(patch) {
     setSettings((s) => ({ ...s, ...patch }));
@@ -499,9 +510,7 @@ export function TrainerProvider({ children }) {
       router.push(
         nextStatus.authRequired && !nextStatus.user
           ? "/login"
-          : nextStatus.user?.isAdmin
-            ? "/admin"
-            : "/portal",
+          : landingPathFor(nextStatus.user),
       );
     });
   }
@@ -517,7 +526,7 @@ export function TrainerProvider({ children }) {
       );
       setStatus((s) => ({ ...s, user: data.user, accountsConfigured: true }));
       setHistory([]);
-      router.push(data.user?.isAdmin ? "/admin" : "/portal");
+      router.push(landingPathFor(data.user));
     });
   }
   async function logout() {

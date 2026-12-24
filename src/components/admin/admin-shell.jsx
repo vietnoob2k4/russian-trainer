@@ -9,6 +9,8 @@ import { ThemeSwitch } from "@/components/layout/theme-switch";
 import { UserAvatarBadge, UserMenu } from "@/components/layout/user-menu";
 import { AccountSecurityDialog } from "@/components/layout/account-security-dialog";
 import { useTrainer } from "@/providers/trainer-provider";
+import { useChat } from "@/providers/chat-provider";
+import { adminSections, roleName } from "@/lib/shared/permissions";
 import { pick } from "@/lib/shared/i18n";
 import { ModuleSvgIcon } from "./admin-modules";
 
@@ -122,6 +124,72 @@ const FALLBACK_MODULES = [
     ],
   },
   {
+    id: "mod-teaching",
+    code: "LEARNING",
+    name: "Học tập & Luyện thi",
+    nameRu: "Обучение и тесты",
+    icon: "book",
+    operations: [
+      {
+        id: "op-teaching-portal",
+        code: "TEACHING_PORTAL",
+        name: "Trang chính",
+        nameRu: "Главная",
+        permissionCode: "",
+        url: "/portal",
+      },
+      {
+        id: "op-teaching-practice",
+        code: "TEACHER_PRACTICE",
+        name: "Luyện tập & Tạo đề",
+        nameRu: "Тренировка и тесты",
+        permissionCode: "",
+        url: "/practice",
+      },
+      {
+        id: "op-teaching-library",
+        code: "TEACHER_LIBRARY",
+        name: "Kho đề đã lưu",
+        nameRu: "Банк тестов",
+        permissionCode: "",
+        url: "/library",
+      },
+      {
+        id: "op-teaching-history",
+        code: "LEARNING_HISTORY",
+        name: "Lịch sử làm bài",
+        nameRu: "История попыток",
+        permissionCode: "",
+        url: "/history",
+      },
+      {
+        id: "op-teaching-guide",
+        code: "TEACHER_GUIDE",
+        name: "Cách học hiệu quả",
+        nameRu: "Методика",
+        permissionCode: "",
+        url: "/guide",
+      },
+    ],
+  },
+  {
+    id: "mod-communication",
+    code: "COMMUNICATION",
+    name: "Trao đổi & Tin nhắn",
+    nameRu: "Чат и сообщения",
+    icon: "message",
+    operations: [
+      {
+        id: "op-chat-messages",
+        code: "CHAT_MESSAGES",
+        name: "Tin nhắn trực tuyến",
+        nameRu: "Сообщения",
+        permissionCode: "CHAT_USE",
+        url: "/messages",
+      },
+    ],
+  },
+  {
     id: "mod-system",
     code: "SYSTEM_PROFILE",
     name: "Tài khoản cá nhân",
@@ -171,6 +239,11 @@ function isOperationActive(opUrl, pathname, queryString) {
     }
     return true;
   }
+  if (targetPath === "/practice") {
+    return (
+      pathname === "/practice" || pathname === "/exam" || pathname === "/result"
+    );
+  }
   if (targetPath === "/admin/exercises") {
     const actual = new URLSearchParams(queryString);
     return pathname === "/admin/exercises" && actual.get("tab") !== "questions";
@@ -178,7 +251,13 @@ function isOperationActive(opUrl, pathname, queryString) {
   return pathname === targetPath || pathname.startsWith(`${targetPath}/`);
 }
 
-function AdminDynamicMenu({ modules, pendingCount, lang }) {
+function AdminDynamicMenu({
+  modules,
+  pendingCount,
+  chatUnread,
+  onNavigate,
+  lang,
+}) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const queryString = searchParams.toString();
@@ -235,12 +314,20 @@ function AdminDynamicMenu({ modules, pendingCount, lang }) {
                   );
                   const showBadge =
                     op.url === "/admin/posts" && pendingCount > 0;
+                  const showChatBadge =
+                    op.url === "/messages" && chatUnread > 0;
                   return (
                     <Link
                       key={op.id || op.code}
                       href={op.url}
                       aria-current={active ? "page" : undefined}
                       className={`admin-op-link${active ? " active" : ""}`}
+                      onClick={(e) => {
+                        if (op.url?.startsWith("/") && onNavigate) {
+                          e.preventDefault();
+                          onNavigate(op.url);
+                        }
+                      }}
                     >
                       <span className="admin-op-index">{idx + 1}.</span>
                       <span className="admin-op-label">
@@ -248,6 +335,11 @@ function AdminDynamicMenu({ modules, pendingCount, lang }) {
                       </span>
                       {showBadge && (
                         <span className="admin-nav-badge">{pendingCount}</span>
+                      )}
+                      {showChatBadge && (
+                        <span className="admin-nav-badge">
+                          {chatUnread > 99 ? "99+" : chatUnread}
+                        </span>
                       )}
                       {op.url === "/" && (
                         <span className="admin-op-ext" aria-hidden="true">
@@ -269,6 +361,7 @@ function AdminDynamicMenu({ modules, pendingCount, lang }) {
 export function AdminShell({ children }) {
   const pathname = usePathname();
   const trainer = useTrainer();
+  const chat = useChat();
   const {
     user,
     profile,
@@ -284,15 +377,32 @@ export function AdminShell({ children }) {
   const [menuModules, setMenuModules] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  const canStudyMenu =
+    !user?.isAdmin &&
+    (!user ||
+      adminSections(user).length === 0 ||
+      can("EXAM_GENERATE") ||
+      can("EXAM_SEED"));
+
   const visibleModules =
     menuModules && menuModules.length > 0
       ? menuModules
-      : FALLBACK_MODULES.map((m) => ({
-          ...m,
-          operations: m.operations.filter(
-            (op) => !op.permissionCode || can(op.permissionCode),
-          ),
-        })).filter((m) => m.operations.length > 0);
+      : FALLBACK_MODULES.filter(
+          (m) =>
+            (m.code !== "LEARNING" && m.code !== "TEACHING") || canStudyMenu,
+        )
+          .map((m) => ({
+            ...m,
+            operations: m.operations.filter(
+              (op) =>
+                (!op.permissionCode || can(op.permissionCode)) &&
+                (!user?.isAdmin ||
+                  !/^\/(portal|practice|library|history|guide)/.test(
+                    op.url || "",
+                  )),
+            ),
+          }))
+          .filter((m) => m.operations.length > 0);
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -310,8 +420,11 @@ export function AdminShell({ children }) {
   }, [api, user?.isAdmin, user?.permissions]);
 
   const loadMenu = useCallback(() => {
-    if (!user) return;
-    api("/api/admin/menu", { action: "list" })
+    if (!user) {
+      setMenuModules(null);
+      return;
+    }
+    api("/api/menu", { action: "list" })
       .then((data) => {
         if (Array.isArray(data?.modules)) {
           setMenuModules(data.modules);
@@ -357,11 +470,61 @@ export function AdminShell({ children }) {
                       ? pick(lang, "Góp ý bạn đọc", "Отзывы и предложения")
                       : pathname === "/profile"
                         ? pick(lang, "Thông tin cá nhân", "Личный профиль")
-                        : pick(lang, "Quản trị", "Управление");
+                        : pathname === "/messages"
+                          ? pick(lang, "Tin nhắn trực tuyến", "Сообщения")
+                          : pathname === "/portal"
+                            ? pick(lang, "Trang chính", "Главная")
+                            : pathname === "/practice"
+                              ? pick(lang, "Luyện tập", "Тренировка")
+                              : pathname === "/library"
+                                ? pick(lang, "Kho đề đã lưu", "Банк тестов")
+                                : pathname === "/history"
+                                  ? pick(lang, "Lịch sử làm bài", "История")
+                                  : pathname.startsWith("/history/")
+                                    ? pick(
+                                        lang,
+                                        "Xem lại bài",
+                                        "Разбор попытки",
+                                      )
+                                    : pathname === "/guide"
+                                      ? pick(
+                                          lang,
+                                          "Cách học hiệu quả",
+                                          "Методика",
+                                        )
+                                      : pathname === "/exam"
+                                        ? pick(lang, "Làm bài", "Задание")
+                                        : pathname === "/result"
+                                          ? pick(lang, "Kết quả", "Результаты")
+                                          : pick(
+                                              lang,
+                                              "Quản trị",
+                                              "Управление",
+                                            );
 
-  const displayName = profile?.fullName?.trim() || user?.username || "Admin";
+  const displayName =
+    profile?.fullName?.trim() ||
+    user?.username ||
+    pick(lang, "Học viên", "Ученик");
+  const primaryRole = (user?.roles || []).find((r) => r.code !== "student");
+  const roleBadgeText = user?.isAdmin
+    ? "ADMIN"
+    : primaryRole
+      ? roleName(primaryRole, lang).toUpperCase()
+      : user
+        ? pick(lang, "HỌC VIÊN", "УЧЕНИК")
+        : pick(lang, "KHÁCH", "ГОСТЬ");
+  const hasAdminArea = user?.isAdmin || adminSections(user).length > 0;
+  const workspaceBrandHref = hasAdminArea ? "/admin" : "/portal";
+  const workspaceRootLabel = user?.isAdmin
+    ? pick(lang, "Quản trị", "Управление")
+    : hasAdminArea
+      ? pick(lang, "Cổng công tác", "Портал")
+      : pick(lang, "Không gian học tập", "Учебный портал");
   const isStudyRoute =
-    !pathname.startsWith("/admin") && pathname !== "/profile";
+    !!user?.isAdmin &&
+    !pathname.startsWith("/admin") &&
+    pathname !== "/profile";
 
   return (
     <div className="admin-layout-root">
@@ -384,11 +547,11 @@ export function AdminShell({ children }) {
         <div className="admin-sidebar-top">
           <Link
             className="admin-brand-link"
-            href="/admin"
+            href={workspaceBrandHref}
             aria-label={pick(lang, "Trang chủ quản trị Russo", "Russo Admin")}
           >
             <BrandLogo />
-            <span className="admin-role-chip">ADMIN</span>
+            <span className="admin-role-chip">{roleBadgeText}</span>
           </Link>
         </div>
 
@@ -397,6 +560,11 @@ export function AdminShell({ children }) {
             <AdminDynamicMenu
               modules={visibleModules}
               pendingCount={pendingCount}
+              chatUnread={chat?.unread || 0}
+              onNavigate={(url) => {
+                setDrawerOpen(false);
+                trainer.navigate(url);
+              }}
               lang={lang}
             />
           </Suspense>
@@ -467,7 +635,7 @@ export function AdminShell({ children }) {
               </svg>
             </button>
             <div className="admin-breadcrumb">
-              <span>{pick(lang, "Quản trị", "Управление")}</span>
+              <span>{workspaceRootLabel}</span>
               <span aria-hidden="true">/</span>
               <strong>{pageTitle}</strong>
             </div>

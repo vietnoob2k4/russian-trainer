@@ -467,6 +467,23 @@ export function createBackend({
           );
         }
       }
+      if (url.pathname === "/api/menu") {
+        if (!user) return authRequired();
+        if (request.method !== "GET" && request.method !== "POST") {
+          return methodNotAllowed();
+        }
+        if (!connection?.admin?.menu) {
+          return json(
+            { error: "Hệ thống chưa kết nối được cơ sở dữ liệu." },
+            503,
+          );
+        }
+        try {
+          return json(await connection.admin.menu(user));
+        } catch (error) {
+          return failure(error, "Không tải được danh sách menu.");
+        }
+      }
       if (url.pathname.startsWith("/api/admin/"))
         return handleAdmin(request, connection, user, env);
       if (url.pathname === "/api/profile/avatar") {

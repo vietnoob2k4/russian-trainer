@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
 import { useRussoTheme } from "@/lib/client/theme";
@@ -22,6 +22,7 @@ import { DAILY_VOCAB } from "@/lib/shared/blog-daily-vocab";
 import { DAILY_PROVERBS } from "@/lib/shared/blog-daily-proverbs";
 
 const PAGE_SIZE = 12;
+const PROVERB_INTERVAL_MS = 10000;
 
 export function BlogScreen({
   initialPosts = [],
@@ -40,6 +41,8 @@ export function BlogScreen({
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [proverbIdx, setProverbIdx] = useState(0);
   const [proverbPaused, setProverbPaused] = useState(false);
+  const proverbRemainingRef = useRef(PROVERB_INTERVAL_MS);
+  const proverbStartedAtRef = useRef(0);
   const portalHref = user ? (user.isAdmin ? "/admin" : "/portal") : "/login";
 
   useEffect(() => {
@@ -47,12 +50,25 @@ export function BlogScreen({
   }, []);
 
   useEffect(() => {
+    proverbRemainingRef.current = PROVERB_INTERVAL_MS;
+  }, [proverbIdx]);
+
+  useEffect(() => {
     if (proverbPaused) return;
-    const timer = setInterval(() => {
+    proverbStartedAtRef.current = Date.now();
+    const timer = setTimeout(() => {
+      proverbRemainingRef.current = PROVERB_INTERVAL_MS;
       setProverbIdx((cur) => (cur + 1) % DAILY_PROVERBS.length);
-    }, 10000);
-    return () => clearInterval(timer);
-  }, [proverbPaused]);
+    }, proverbRemainingRef.current);
+    return () => {
+      clearTimeout(timer);
+      const elapsed = Date.now() - proverbStartedAtRef.current;
+      proverbRemainingRef.current = Math.max(
+        150,
+        proverbRemainingRef.current - elapsed,
+      );
+    };
+  }, [proverbIdx, proverbPaused]);
 
   const activeProverb = DAILY_PROVERBS[proverbIdx] || DAILY_PROVERBS[0];
 
@@ -432,6 +448,26 @@ export function BlogScreen({
                       <span className="blog-phrase-vi">
                         {pick(lang, activeProverb.vi, activeProverb.ruTip)}
                       </span>
+                      <div
+                        className="blog-phrase-progress"
+                        aria-hidden="true"
+                        title={pick(
+                          lang,
+                          "Tự động đổi lời khuyên mỗi 10 giây (tạm dừng khi rê chuột)",
+                          "Автосмена каждые 10 сек. (пауза при наведении)",
+                        )}
+                      >
+                        <div
+                          key={proverbIdx}
+                          className="blog-phrase-progress-bar"
+                          style={{
+                            animationDuration: `${PROVERB_INTERVAL_MS}ms`,
+                            animationPlayState: proverbPaused
+                              ? "paused"
+                              : "running",
+                          }}
+                        />
+                      </div>
                     </div>
 
                     {featured && (

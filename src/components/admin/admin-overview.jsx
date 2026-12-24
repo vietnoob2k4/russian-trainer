@@ -607,18 +607,36 @@ export function AdminOverviewScreen() {
         </div>
 
         <div className="admin-quick-links">
-          <Link href="/admin/users" className="admin-quick-pill">
-            {pick(lang, "Quản lý người dùng →", "Пользователи →")}
-          </Link>
-          <Link href="/admin/exercises" className="admin-quick-pill">
-            {pick(lang, "Quản lý bài tập →", "Задания и тесты →")}
-          </Link>
-          <Link href="/admin/posts" className="admin-quick-pill">
-            {pick(lang, "Duyệt bài viết →", "Модерация статей →")}
-          </Link>
-          <Link href="/admin/feedback" className="admin-quick-pill">
-            {pick(lang, "Góp ý bạn đọc →", "Отзывы читателей →")}
-          </Link>
+          {can("USER_VIEW") && (
+            <Link href="/admin/users" className="admin-quick-pill">
+              {pick(lang, "Quản lý người dùng →", "Пользователи →")}
+            </Link>
+          )}
+          {can("EXAM_VIEW") && (
+            <Link href="/admin/exercises" className="admin-quick-pill">
+              {pick(lang, "Quản lý bài tập →", "Задания и тесты →")}
+            </Link>
+          )}
+          {can("BLOG_VIEW") && (
+            <Link href="/admin/posts" className="admin-quick-pill">
+              {pick(lang, "Quản lý bài viết →", "Статьи и модерация →")}
+            </Link>
+          )}
+          {can("FEEDBACK_VIEW") && (
+            <Link href="/admin/feedback" className="admin-quick-pill">
+              {pick(lang, "Góp ý bạn đọc →", "Отзывы читателей →")}
+            </Link>
+          )}
+          {can("EXAM_GENERATE") && (
+            <Link href="/practice" className="admin-quick-pill">
+              {pick(lang, "Tạo đề & Luyện tập →", "Создать тест →")}
+            </Link>
+          )}
+          {can("CHAT_USE") && (
+            <Link href="/messages" className="admin-quick-pill">
+              {pick(lang, "Tin nhắn trực tuyến →", "Сообщения →")}
+            </Link>
+          )}
           <Link href="/" className="admin-quick-pill">
             {pick(lang, "Blog tiếng Nga ↗", "Блог о русском ↗")}
           </Link>

@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { allPermissions, hasPermissions } from "../../shared/permissions.js";
+import {
+  adminSections,
+  allPermissions,
+  hasPermissions,
+} from "../../shared/permissions.js";
 
 const fail = (message, status = 400) =>
   Object.assign(new Error(message), { status });
@@ -19,7 +23,9 @@ export const MODULE_ICONS = [
   "shield",
   "layers",
   "exercises",
+  "book",
   "blog",
+  "message",
   "globe",
   "sliders",
 ];
@@ -70,12 +76,34 @@ const DEFAULT_MODULES = [
     classCss: "",
   },
   {
+    _id: "mod-teaching",
+    code: "LEARNING",
+    name: "Học tập & Luyện thi",
+    nameRu: "Обучение и тесты",
+    icon: "book",
+    order: 5,
+    isShow: true,
+    link: "/portal",
+    classCss: "",
+  },
+  {
+    _id: "mod-communication",
+    code: "COMMUNICATION",
+    name: "Trao đổi & Tin nhắn",
+    nameRu: "Чат и сообщения",
+    icon: "message",
+    order: 6,
+    isShow: true,
+    link: "/messages",
+    classCss: "",
+  },
+  {
     _id: "mod-system",
     code: "SYSTEM_PROFILE",
     name: "Tài khoản cá nhân",
     nameRu: "Личный кабинет",
     icon: "sliders",
-    order: 5,
+    order: 7,
     isShow: true,
     link: "/profile",
     classCss: "",
@@ -86,7 +114,7 @@ const DEFAULT_MODULES = [
     name: "Cổng công khai",
     nameRu: "Публичный блог",
     icon: "globe",
-    order: 6,
+    order: 8,
     isShow: true,
     link: "/",
     classCss: "",
@@ -175,8 +203,8 @@ const DEFAULT_OPERATIONS = [
     _id: "op-posts-moderate",
     moduleId: "mod-content",
     code: "BLOG_POSTS_REVIEW",
-    name: "Duyệt bài viết",
-    nameRu: "Модерация статей",
+    name: "Duyệt & Quản lý bài viết",
+    nameRu: "Статьи и модерация",
     permissionCode: "BLOG_VIEW",
     url: "/admin/posts",
     order: 1,
@@ -191,6 +219,72 @@ const DEFAULT_OPERATIONS = [
     permissionCode: "FEEDBACK_VIEW",
     url: "/admin/feedback",
     order: 2,
+    isShow: true,
+  },
+  {
+    _id: "op-teaching-portal",
+    moduleId: "mod-teaching",
+    code: "TEACHING_PORTAL",
+    name: "Trang chính",
+    nameRu: "Главная",
+    permissionCode: "",
+    url: "/portal",
+    order: 1,
+    isShow: true,
+  },
+  {
+    _id: "op-teaching-practice",
+    moduleId: "mod-teaching",
+    code: "TEACHER_PRACTICE",
+    name: "Luyện tập & Tạo đề",
+    nameRu: "Тренировка и тесты",
+    permissionCode: "",
+    url: "/practice",
+    order: 2,
+    isShow: true,
+  },
+  {
+    _id: "op-teaching-library",
+    moduleId: "mod-teaching",
+    code: "TEACHER_LIBRARY",
+    name: "Kho đề đã lưu",
+    nameRu: "Банк тестов",
+    permissionCode: "",
+    url: "/library",
+    order: 3,
+    isShow: true,
+  },
+  {
+    _id: "op-teaching-history",
+    moduleId: "mod-teaching",
+    code: "LEARNING_HISTORY",
+    name: "Lịch sử làm bài",
+    nameRu: "История попыток",
+    permissionCode: "",
+    url: "/history",
+    order: 4,
+    isShow: true,
+  },
+  {
+    _id: "op-teaching-guide",
+    moduleId: "mod-teaching",
+    code: "TEACHER_GUIDE",
+    name: "Cách học hiệu quả",
+    nameRu: "Методика",
+    permissionCode: "",
+    url: "/guide",
+    order: 5,
+    isShow: true,
+  },
+  {
+    _id: "op-chat-messages",
+    moduleId: "mod-communication",
+    code: "CHAT_MESSAGES",
+    name: "Tin nhắn trực tuyến",
+    nameRu: "Сообщения",
+    permissionCode: "CHAT_USE",
+    url: "/messages",
+    order: 1,
     isShow: true,
   },
   {
@@ -740,8 +834,25 @@ export function createMenuStore(db, now = Date.now) {
           (a.name || "").localeCompare(b.name || "", "vi"),
       );
 
+    const canStudyMenu =
+      !user?.isAdmin &&
+      (adminSections(user).length === 0 ||
+        hasPermissions(user, ["EXAM_GENERATE"]) ||
+        hasPermissions(user, ["EXAM_SEED"]));
+    const modById = new Map(allMods.map((m) => [String(m._id), m]));
+
     const opsByMod = new Map();
     for (const op of visibleOps) {
+      const parentMod = modById.get(String(op.moduleId));
+      const isLearningItem =
+        parentMod?.code === "LEARNING" || parentMod?.code === "TEACHING";
+      if (isLearningItem && !canStudyMenu) continue;
+      if (
+        user?.isAdmin &&
+        /^\/(portal|practice|library|history|guide)/.test(op.url || "")
+      ) {
+        continue;
+      }
       const allowed =
         !op.permissionCode || hasPermissions(user, [op.permissionCode]);
       if (!allowed) continue;
