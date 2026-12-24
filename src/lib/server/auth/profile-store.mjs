@@ -74,6 +74,19 @@ export function createProfileStore(db, now = Date.now) {
       return sanitizeProfile(doc);
     },
 
+    /** Where the pictures of these people are, by their id. */
+    async avatarsOf(userIds) {
+      const rows = await profiles
+        .find(
+          { userId: { $in: userIds } },
+          { projection: { userId: 1, avatarUrl: 1 } },
+        )
+        .toArray();
+      return new Map(
+        rows.map((row) => [row.userId, sanitizeProfile(row).avatarUrl]),
+      );
+    },
+
     async saveProfile(userId, body) {
       if (!userId) throw fail("Chưa xác định tài khoản.", 401);
       if (!body || typeof body !== "object" || Array.isArray(body)) {

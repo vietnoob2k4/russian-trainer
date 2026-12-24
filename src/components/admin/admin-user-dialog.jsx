@@ -199,6 +199,12 @@ export function AdminUserDialog({
                 : pick(lang, "Chưa có", "Нет данных")}
             </strong>
           </div>
+          {target.googleEmail && (
+            <div className="admin-detail-cell is-full">
+              <span>{pick(lang, "Đăng nhập Google", "Вход через Google")}</span>
+              <strong>{target.googleEmail}</strong>
+            </div>
+          )}
           {target.studyGoal && (
             <div className="admin-detail-cell is-full">
               <span>{pick(lang, "Mục tiêu học tập", "Цель обучения")}</span>

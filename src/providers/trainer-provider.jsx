@@ -23,6 +23,7 @@ import {
   pick,
 } from "@/lib/shared/i18n";
 import { applyRussoTheme } from "@/lib/client/theme";
+import { googleResultInUrl, googleResultText } from "@/lib/client/google-login";
 
 const TrainerContext = createContext(null);
 export function useTrainer() {
@@ -37,6 +38,7 @@ export function TrainerProvider({ children }) {
   const [profile, setProfile] = useState(null);
   const [securityOpen, setSecurityOpen] = useState(false);
   const [setupSkipped, setSetupSkipped] = useState(false);
+  const [googleResult, setGoogleResult] = useState(googleResultInUrl);
   const [settings, setSettings] = useState(defaultSettings);
   const [exam, setExam] = useState(null);
   const [answers, setAnswers] = useState([]);
@@ -131,7 +133,8 @@ export function TrainerProvider({ children }) {
         theme === "default" ||
         theme === "red-gold" ||
         theme === "christmas" ||
-        theme === "tet"
+        theme === "tet" ||
+        theme === "halloween"
       ) {
         syncPreferences({ theme });
       }
@@ -140,6 +143,15 @@ export function TrainerProvider({ children }) {
     return () =>
       window.removeEventListener("russo-theme-change", onThemeChange);
   }, [syncPreferences]);
+
+  const reloadStatus = useCallback(
+    () =>
+      fetch("/api/status", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((next) => next && setStatus(next))
+        .catch(() => {}),
+    [],
+  );
 
   const api = useCallback(
     async (path, body) => {
@@ -161,11 +173,7 @@ export function TrainerProvider({ children }) {
           }
           // The server resolves permissions on every request; ours are stale
           // when it refuses, so reload them to bring the menu up to date.
-          if (data.code === "FORBIDDEN")
-            void fetch("/api/status", { cache: "no-store" })
-              .then((r) => (r.ok ? r.json() : null))
-              .then((next) => next && setStatus(next))
-              .catch(() => {});
+          if (data.code === "FORBIDDEN") void reloadStatus();
           if (data.code === "DB_REQUIRED") {
             setStatus((s) => ({ ...s, dbConnected: false }));
             setSetupSkipped(false);
@@ -192,7 +200,7 @@ export function TrainerProvider({ children }) {
         throw error;
       }
     },
-    [resetExamState],
+    [resetExamState, reloadStatus],
   );
 
   useEffect(() => {
@@ -385,6 +393,18 @@ export function TrainerProvider({ children }) {
   useEffect(() => {
     setError("");
   }, [pathname]);
+  // Back from Google: say how it went once, and drop it from the address.
+  useEffect(() => {
+    if (!status || !googleResult) return;
+    const text = googleResultText(
+      googleResult,
+      normalizeLang(document.documentElement.dataset.lang),
+    );
+    if (status.user) setToast(text);
+    else setError(text);
+    setGoogleResult(null);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [status, googleResult]);
 
   useEffect(() => {
     if (!pathname.startsWith("/admin")) return;
@@ -703,6 +723,7 @@ export function TrainerProvider({ children }) {
     status,
     user,
     profile,
+    reloadStatus,
     updateProfile,
     uploadAvatar,
     removeAvatar,
@@ -730,6 +751,7 @@ export function TrainerProvider({ children }) {
     busy,
     error,
     setError,
+    notify: setToast,
     history,
     persistHistory,
     api,

@@ -243,7 +243,7 @@ test("user_preferences validate inputs, merge partial updates, and isolate per a
   assert.equal(p2.lang, "ru");
   assert.equal(p2.theme, "red-gold");
 
-  for (const nextTheme of ["christmas", "tet"]) {
+  for (const nextTheme of ["christmas", "tet", "halloween"]) {
     const res = await app.fetch(
       request("/api/preferences", { theme: nextTheme }, studentCookie),
     );

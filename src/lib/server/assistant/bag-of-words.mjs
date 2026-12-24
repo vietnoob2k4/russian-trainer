@@ -1,3 +1,7 @@
+import { RUSSIAN_ENDING, almostEqual, fold } from "../../shared/text-match.js";
+
+export { fold };
+
 // Words that say nothing about the topic. The first group is matched with its
 // accents, because without them it would hide other words ("thì" and "thi").
 const ACCENTED_STOP_WORDS = new Set(
@@ -45,20 +49,6 @@ const ALIASES = {
   torfl: "трки",
   trki: "трки",
 };
-const RUSSIAN_ENDING =
-  /(иями|ями|ами|ого|его|ому|ему|ыми|ими|ешь|ишь|ете|ите|ать|ять|еть|ить|ся|сь|ов|ев|ей|ой|ый|ий|ая|яя|ое|ее|ые|ие|ую|юю|ом|ем|ым|им|ам|ям|ах|ях|ет|ит|ут|ют|ат|ят|ия|ию|ии|а|я|ы|и|о|е|у|ю|ь)$/u;
-
-/** Lower case without accents, stress marks or punctuation. */
-export const fold = (text) =>
-  String(text ?? "")
-    .toLowerCase()
-    .normalize("NFD")
-    // й is a letter of its own, not и with an accent.
-    .replace(/(?<!и)\u0306|[\u0300-\u0305\u0307-\u036f]/g, "")
-    .normalize("NFC")
-    .replace(/đ/g, "d")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
 
 /** The words of `text` in order, without stop words and Russian endings. */
 export function wordsOf(text) {
@@ -84,22 +74,6 @@ const isLight = (feature) =>
 function featuresOf(text) {
   const words = wordsOf(text);
   return [...words, ...words.slice(1).map((word, i) => `${words[i]} ${word}`)];
-}
-
-/** Whether one typing slip turns `a` into `b`. */
-function almostEqual(a, b) {
-  if (Math.abs(a.length - b.length) > 1 || a[0] !== b[0]) return false;
-  let i = 0;
-  while (i < a.length && a[i] === b[i]) i++;
-  const rest = (s, from) => s.slice(from);
-  return (
-    rest(a, i + 1) === rest(b, i + 1) ||
-    rest(a, i + 1) === rest(b, i) ||
-    rest(a, i) === rest(b, i + 1) ||
-    (a[i] === b[i + 1] &&
-      a[i + 1] === b[i] &&
-      rest(a, i + 2) === rest(b, i + 2))
-  );
 }
 
 /**

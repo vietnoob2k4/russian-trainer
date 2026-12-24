@@ -1,0 +1,311 @@
+/* Masha of the login page: she stands behind the username field, holds on to
+   it, follows the typing with her eyes and covers them for the password.
+   One unit of her drawing is --masha-unit wide. */
+.auth-page {
+  --masha-unit: 0.78px;
+  /* From the field to the top of her head or hat. */
+  --masha-tall: 126;
+  --masha-scarf: #d9513f;
+  --masha-scarf-light: #ec7560;
+  --masha-scarf-dark: #a5321f;
+  --masha-dress: #35917a;
+  --masha-dress-dark: #1c5a4a;
+  --masha-gold: #f1c04f;
+}
+[data-theme="red-gold"] .auth-page {
+  --masha-tall: 160;
+  --masha-scarf: #c5202f;
+  --masha-scarf-light: #e2434d;
+  --masha-scarf-dark: #8a0f1c;
+  --masha-dress: #a01525;
+  --masha-dress-dark: #5c0a14;
+}
+[data-theme="christmas"] .auth-page {
+  --masha-tall: 158;
+  --masha-scarf: #23875c;
+  --masha-scarf-light: #3fae7c;
+  --masha-scarf-dark: #125238;
+  --masha-dress: #c92a39;
+  --masha-dress-dark: #7d101c;
+}
+[data-theme="tet"] .auth-page {
+  --masha-tall: 164;
+  --masha-scarf: #dc3030;
+  --masha-scarf-light: #f35a4d;
+  --masha-scarf-dark: #a3141c;
+  --masha-dress: #c9252b;
+  --masha-dress-dark: #7c0d14;
+}
+[data-theme="halloween"] .auth-page {
+  --masha-tall: 170;
+  --masha-scarf: #f4831f;
+  --masha-scarf-light: #ffa84d;
+  --masha-scarf-dark: #bf550a;
+  --masha-dress: #7a48c0;
+  --masha-dress-dark: #3f1f75;
+}
+
+/* The label beside her takes 30px of the room she needs. */
+.auth-login-form.has-masha {
+  margin-top: max(24px, calc(var(--masha-tall) * var(--masha-unit) - 20px));
+}
+.login-masha-seat {
+  position: relative;
+  isolation: isolate;
+}
+.login-masha-seat input {
+  position: relative;
+  z-index: 1;
+}
+.login-masha {
+  --look-x: 0;
+  --look-y: 0;
+}
+.login-masha svg {
+  position: absolute;
+  /* Clear of the label on the narrowest phones. */
+  left: max(50%, 172px);
+  width: calc(180 * var(--masha-unit));
+  translate: -50%;
+  pointer-events: none;
+}
+/* The drawing ends at the field, so she is behind it even where the field is
+   transparent; only her fingers are in front. */
+.login-masha-body {
+  bottom: 100%;
+  z-index: 0;
+}
+.login-masha-hands {
+  top: calc(-16 * var(--masha-unit));
+  z-index: 2;
+}
+
+.masha-scarf {
+  fill: url(#masha-scarf);
+}
+.masha-scarf-light {
+  stop-color: var(--masha-scarf-light);
+}
+.masha-scarf-mid {
+  stop-color: var(--masha-scarf);
+}
+.masha-scarf-dark {
+  stop-color: var(--masha-scarf-dark);
+}
+.masha-dress-light {
+  stop-color: var(--masha-dress);
+}
+.masha-dress-dark {
+  stop-color: var(--masha-dress-dark);
+}
+.masha-trim {
+  stroke: var(--masha-gold);
+  stroke-width: 3;
+}
+.masha-dots {
+  stroke: var(--masha-gold);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 6;
+}
+.masha-bow {
+  fill: var(--masha-scarf);
+  stroke: var(--masha-gold);
+  stroke-width: 2.4;
+}
+.masha-sleeve {
+  fill: var(--masha-dress);
+  stroke: var(--masha-dress-dark);
+  stroke-width: 1.5;
+}
+.masha-cuff {
+  fill: none;
+  stroke: var(--masha-gold);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.masha-hand {
+  fill: url(#masha-skin-hand);
+  stroke: #cf8a67;
+  stroke-width: 1.3;
+}
+.masha-hand-line {
+  fill: none;
+  stroke: #cf8a67;
+  stroke-width: 1.3;
+}
+.masha-thumb,
+.masha-thumb-line {
+  fill: none;
+  stroke: #fbd6bb;
+  stroke-width: 7.4;
+  stroke-linecap: round;
+}
+.masha-thumb-line {
+  stroke: #cf8a67;
+  stroke-width: 10;
+}
+.masha-brows,
+.masha-lash,
+.masha-smile {
+  fill: none;
+  stroke: #43281d;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.masha-smile {
+  stroke: #b8433f;
+  stroke-width: 2.4;
+}
+.masha-oh {
+  fill: #b8433f;
+}
+
+/* What she does, in the units of the drawing. */
+.masha-head {
+  transform: translate(calc(var(--look-x) * 3px), calc(var(--look-y) * 1.5px))
+    rotate(calc(var(--look-x) * 3.5deg));
+  transform-origin: 103px 156px;
+}
+.masha-pupil {
+  transform: translate(
+    calc(var(--look-x) * 3.8px),
+    calc(var(--look-y) * 3.4px)
+  );
+}
+.masha-lid {
+  transform: translateY(-29px);
+}
+.masha-arm {
+  transform: translateY(112px);
+}
+.masha-grip {
+  transform-origin: 152px 156px;
+}
+.masha-fingers-in {
+  transform-origin: 112px 125px;
+}
+.masha-fingers-out {
+  transform-origin: 121px 125px;
+}
+.masha-oh,
+[data-mode="hide"] .masha-smile {
+  opacity: 0;
+}
+[data-mode="hide"] .masha-oh {
+  opacity: 1;
+}
+.login-masha:is([data-mode="hide"], [data-mode="peek"]) .masha-grip {
+  opacity: 0;
+  transform: scaleY(0.1);
+}
+.login-masha:is([data-mode="hide"], [data-mode="peek"]) .masha-arm {
+  transform: none;
+}
+.login-masha:is([data-mode="hide"], [data-mode="peek"]) .masha-lid {
+  transform: none;
+}
+/* Her left eye, on the right of the picture, narrowed between the fingers. */
+.login-masha[data-mode="peek"] .masha-eye-left .masha-lid {
+  transform: translateY(-17px);
+}
+.login-masha[data-mode="peek"] .is-left {
+  transform: translate(1px, 6px);
+}
+.login-masha[data-mode="peek"] .is-left .masha-fingers-in {
+  transform: rotate(-21deg);
+}
+.login-masha[data-mode="peek"] .is-left .masha-fingers-out {
+  transform: rotate(21deg);
+}
+
+@media (max-width: 760px) {
+  .auth-page {
+    --masha-unit: 0.56px;
+  }
+}
+/* In one column the login button stays in view below her. */
+@media (max-width: 760px) {
+  .auth-modal:has(.login-masha) .auth-art {
+    height: 78px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .masha-head,
+  .masha-pupil {
+    transition: transform 0.16s ease-out;
+  }
+  .masha-lid {
+    transition: transform 0.14s ease-out;
+  }
+  .masha-smile,
+  .masha-oh {
+    transition: opacity 0.16s;
+  }
+  .masha-fingers-in,
+  .masha-fingers-out {
+    transition: transform 0.28s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  /* Down go the arms, then the hands take hold of the field again. */
+  .masha-arm {
+    transition: transform 0.26s ease-in;
+  }
+  .masha-grip {
+    transition:
+      transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1) 0.2s,
+      opacity 0.08s 0.2s;
+  }
+  /* The hands let go first. */
+  .login-masha:is([data-mode="hide"], [data-mode="peek"]) .masha-arm {
+    transition: transform 0.36s cubic-bezier(0.25, 1.25, 0.5, 1) 0.06s;
+  }
+  .login-masha:is([data-mode="hide"], [data-mode="peek"]) .masha-grip {
+    transition:
+      transform 0.12s ease-in,
+      opacity 0.12s ease-in;
+  }
+
+  /* She comes up from behind the field, breathes and blinks. */
+  .masha-rise {
+    animation: masha-rise 0.6s cubic-bezier(0.25, 1.3, 0.5, 1) backwards;
+  }
+  .login-masha-hands {
+    animation: masha-hold 0.2s ease-out 0.42s backwards;
+  }
+  .masha-breath {
+    animation: masha-breath 4.2s ease-in-out infinite;
+  }
+  .login-masha:is([data-mode="idle"], [data-mode="watch"]) .masha-lid {
+    animation: masha-blink 5.3s ease-in-out 1.2s infinite;
+  }
+}
+@keyframes masha-rise {
+  from {
+    transform: translateY(176px);
+  }
+}
+@keyframes masha-hold {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes masha-breath {
+  50% {
+    transform: translateY(1.8px);
+  }
+}
+@keyframes masha-blink {
+  0%,
+  46%,
+  50%,
+  95%,
+  100% {
+    transform: translateY(-29px);
+  }
+  48%,
+  97.5% {
+    transform: none;
+  }
+}

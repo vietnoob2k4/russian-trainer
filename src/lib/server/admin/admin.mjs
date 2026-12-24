@@ -1623,7 +1623,7 @@ const ROUTES = {
   settings: { list: ["SETTINGS_VIEW"] },
 };
 
-export async function handleAdmin(request, connection, user, env) {
+export async function handleAdmin(request, connection, user, env, notifier) {
   if (!user)
     return json(
       { error: "Hãy đăng nhập để tiếp tục.", code: "AUTH_REQUIRED" },
@@ -1786,10 +1786,24 @@ export async function handleAdmin(request, connection, user, env) {
             ? { users: users.map(({ id, username }) => ({ id, username })) }
             : {}),
         });
-      case "blog":
-        return json(await connection.admin.blog(body, env, user));
-      case "feedback":
-        return json(await connection.admin.feedback(body));
+      case "blog": {
+        const result = await connection.admin.blog(body, env, user);
+        if (["create", "generate", "update"].includes(action))
+          await notifier.postWritten(result.post, user);
+        if (["approve", "reject", "hide"].includes(action))
+          await notifier.postModerated(result.post, action, body.reason, user);
+        return json(result);
+      }
+      case "feedback": {
+        const result = await connection.admin.feedback(body);
+        if (action === "update")
+          await notifier.feedbackAnswered(
+            result.feedback,
+            body.adminReply,
+            user,
+          );
+        return json(result);
+      }
       case "settings":
         return json({
           dbConnected: true,

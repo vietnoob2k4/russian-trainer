@@ -5,17 +5,21 @@ import { BrandLogo } from "@/components/layout/brand-logo";
 import { useTrainer } from "@/providers/trainer-provider";
 import { ThemeSwitch } from "@/components/layout/theme-switch";
 import { LanguageSwitch } from "@/components/layout/language-switch";
+import { TopbarScene } from "@/components/layout/topbar-scene";
+import { useRussoTheme } from "@/lib/client/theme";
 import { pick } from "@/lib/shared/i18n";
 import { ConnectionForm } from "./connection-form";
 import { AccountForm } from "./account-form";
 
 export function AuthScreen() {
   const { status, setupSkipped, connected, error, busy, lang } = useTrainer();
+  const theme = useRussoTheme();
   const isSetup = status && connected && !status.accountsConfigured;
 
   return (
     <div className="auth-page">
       <div className="auth-topbar">
+        <TopbarScene theme={theme} />
         <div className="auth-topbar-left">
           <Link className="auth-brand" href="/" aria-label="Russo Blog">
             <BrandLogo />
@@ -90,6 +94,7 @@ export function AuthScreen() {
       </main>
 
       <footer className="auth-footer">
+        <TopbarScene theme={theme} />
         <div>
           <p lang="ru">С любовью к русскому языку</p>
           <small>

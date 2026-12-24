@@ -27,7 +27,7 @@ export function ChatWidget() {
     launcher.current?.focus();
   }
   const actions = (
-    <div className="chat-actions">
+    <>
       <button
         type="button"
         aria-label={pick(lang, "Mở trang tin nhắn", "Открыть страницу чата")}
@@ -45,7 +45,7 @@ export function ChatWidget() {
       >
         <ChatIcon name="close" />
       </button>
-    </div>
+    </>
   );
   return (
     <>

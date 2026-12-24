@@ -37,8 +37,8 @@ export function MessagesScreen() {
           <p>
             {pick(
               lang,
-              "Chọn một người để bắt đầu trò chuyện.",
-              "Выберите собеседника, чтобы начать разговор.",
+              "Chọn một người hoặc một nhóm để bắt đầu trò chuyện.",
+              "Выберите собеседника или группу, чтобы начать разговор.",
             )}
           </p>
         </div>

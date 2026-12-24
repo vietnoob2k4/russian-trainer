@@ -124,6 +124,7 @@ const QUESTIONS = {
   feedback: ["đáp án câu này sai, báo ở đâu", "web bị lỗi"],
   appearance: [
     "đổi sang giao diện tết",
+    "đổi sang chủ đề halloween",
     "đổi theme",
     "đổi trang sang tiếng nga",
   ],

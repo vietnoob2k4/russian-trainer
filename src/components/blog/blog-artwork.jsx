@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
 import { useRussoTheme } from "@/lib/client/theme";
-import { SeasonArt } from "@/components/ui/season-art";
+import { SEASONS, SeasonArt } from "@/components/ui/season-art";
 import { speakRussian } from "@/lib/client/speech";
 import { DAILY_VOCAB } from "@/lib/shared/blog-daily-vocab";
+import { themeVocabFor } from "@/lib/shared/blog-theme-vocab";
 import { pick } from "@/lib/shared/i18n";
 import { isAdminWorkspaceUser } from "@/lib/shared/permissions";
 import { BlogMiniCalendar } from "./blog-calendar";
@@ -535,7 +536,9 @@ export function BlogStickyLeft({
 }) {
   const { user, lang } = useTrainer();
   const theme = useRussoTheme();
+  const season = SEASONS[theme];
   const [wordIndex, setWordIndex] = useState(0);
+  const vocabCount = DAILY_VOCAB.length + themeVocabFor(theme).words.length;
 
   useEffect(() => {
     if (DAILY_VOCAB.length <= 1) return;
@@ -626,7 +629,7 @@ export function BlogStickyLeft({
             onClick={() => handlePick("vocab")}
           >
             <span>{pick(lang, "Từ mới", "Словарь")}</span>
-            <span>12</span>
+            <span>{vocabCount}</span>
           </button>
           <button type="button" className="xhcn-nav-btn" onClick={scrollToTop}>
             <span>{pick(lang, "Đầu trang", "Наверх")}</span>
@@ -660,13 +663,11 @@ export function BlogStickyLeft({
       className="blog-side-rail is-left"
       aria-label={pick(lang, "Điều hướng nhanh blog", "Быстрая навигация")}
     >
-      {(theme === "christmas" || theme === "tet") && (
+      {season && (
         <div className="blog-rail-season-card season-card" aria-hidden="true">
           <SeasonArt theme={theme} className="blog-rail-season-img" />
           <span className="blog-rail-season-label">
-            {theme === "christmas"
-              ? pick(lang, "Giáng sinh an lành", "С Рождеством!")
-              : pick(lang, "Chúc mừng Năm mới", "С праздником Тет!")}
+            {pick(lang, ...season.greeting)}
           </span>
         </div>
       )}
@@ -704,7 +705,7 @@ export function BlogStickyLeft({
           onClick={() => handlePick("vocab")}
         >
           <span>{pick(lang, "Từ mới", "Словарь")}</span>
-          <span>12</span>
+          <span>{vocabCount}</span>
         </button>
         <button
           type="button"

@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { useTrainer } from "@/providers/trainer-provider";
 import { pick } from "@/lib/shared/i18n";
+import { GOOGLE_LOGIN_PATH } from "@/lib/client/google-login";
+import { GoogleButton } from "./google-button";
+import { LoginMasha } from "./login-masha";
 
 const skillPills = [
   {
@@ -99,13 +102,15 @@ function PasswordInput({
   maxLength,
   value,
   onChange,
+  onFocus,
   onBlur,
+  onReveal,
   placeholder,
 }) {
   const { lang } = useTrainer();
   const [visible, setVisible] = useState(false);
   return (
-    <div className="auth-password-wrap">
+    <div className="auth-password-wrap" onFocus={onFocus} onBlur={onBlur}>
       <input
         id={id}
         name={name}
@@ -117,7 +122,6 @@ function PasswordInput({
         value={value}
         placeholder={placeholder}
         onChange={onChange}
-        onBlur={onBlur}
       />
       <button
         type="button"
@@ -128,7 +132,10 @@ function PasswordInput({
             : pick(lang, "Hiện mật khẩu", "Показать пароль")
         }
         aria-pressed={visible}
-        onClick={() => setVisible((v) => !v)}
+        onClick={() => {
+          setVisible(!visible);
+          onReveal?.(!visible);
+        }}
       >
         {visible ? (
           <svg
@@ -443,8 +450,41 @@ export function AccountForm() {
   const setup = !status.accountsConfigured;
   const [fields, setFields] = useState({});
   const [forgot, setForgot] = useState(false);
+  // What Masha reacts to: the login field in use and a password on show.
+  const [active, setActive] = useState(null);
+  const [revealed, setRevealed] = useState(false);
+  const mashaMode =
+    active === "username"
+      ? "watch"
+      : revealed
+        ? "peek"
+        : active === "password"
+          ? "hide"
+          : "idle";
 
   function credentials(prefix, label, hint) {
+    const username = (
+      <input
+        id={`${prefix}-username`}
+        name={`${prefix}-username`}
+        autoComplete={setup ? "off" : "username"}
+        placeholder={
+          setup
+            ? pick(lang, "vd: teacher_ru", "Напр.: teacher_ru")
+            : pick(lang, "Nhập tên đăng nhập", "Введите логин")
+        }
+        required
+        minLength={3}
+        maxLength={40}
+        pattern="[A-Za-z0-9_.\-]{3,40}"
+        value={fields[`${prefix}Username`] || ""}
+        onFocus={() => setActive("username")}
+        onBlur={() => setActive(null)}
+        onChange={(e) =>
+          setFields({ ...fields, [`${prefix}Username`]: e.target.value })
+        }
+      />
+    );
     return (
       <fieldset className="account-fields" disabled={busy}>
         {label && <legend>{label}</legend>}
@@ -452,24 +492,17 @@ export function AccountForm() {
         <label className="field-label" htmlFor={`${prefix}-username`}>
           {pick(lang, "Tên đăng nhập", "Логин")}
         </label>
-        <input
-          id={`${prefix}-username`}
-          name={`${prefix}-username`}
-          autoComplete={setup ? "off" : "username"}
-          placeholder={
-            setup
-              ? pick(lang, "vd: teacher_ru", "Напр.: teacher_ru")
-              : pick(lang, "Nhập tên đăng nhập", "Введите логин")
-          }
-          required
-          minLength={3}
-          maxLength={40}
-          pattern="[A-Za-z0-9_.\-]{3,40}"
-          value={fields[`${prefix}Username`] || ""}
-          onChange={(e) =>
-            setFields({ ...fields, [`${prefix}Username`]: e.target.value })
-          }
-        />
+        {setup ? (
+          username
+        ) : (
+          <div className="login-masha-seat">
+            {username}
+            <LoginMasha
+              mode={mashaMode}
+              field={`${prefix}-${mashaMode === "peek" ? "password" : "username"}`}
+            />
+          </div>
+        )}
         <div className="auth-label-row">
           <label className="field-label" htmlFor={`${prefix}-password`}>
             {pick(lang, "Mật khẩu", "Пароль")}
@@ -480,6 +513,8 @@ export function AccountForm() {
               className="auth-forgot-link"
               onClick={() => {
                 setError("");
+                setActive(null);
+                setRevealed(false);
                 setForgot(true);
               }}
             >
@@ -499,6 +534,9 @@ export function AccountForm() {
           minLength={setup ? 8 : 1}
           maxLength={128}
           value={fields[`${prefix}Password`] || ""}
+          onFocus={() => setActive("password")}
+          onBlur={() => setActive(null)}
+          onReveal={setRevealed}
           onChange={(e) =>
             setFields({ ...fields, [`${prefix}Password`]: e.target.value })
           }
@@ -548,6 +586,8 @@ export function AccountForm() {
         }
       }
     }
+    // The fields are disabled meanwhile and lose the focus without a blur.
+    setActive(null);
     authenticate(
       setup
         ? Object.fromEntries(
@@ -700,6 +740,21 @@ export function AccountForm() {
               </>,
             )}
           </h2>
+          <h2 className="auth-halloween">
+            {pick(
+              lang,
+              <>
+                Đêm hội hóa trang,
+                <br />
+                <em>hết sợ ngữ pháp.</em>
+              </>,
+              <>
+                Ночь Хэллоуина —
+                <br />
+                <em>грамматика не страшна.</em>
+              </>,
+            )}
+          </h2>
           <p className="auth-default">
             {pick(
               lang,
@@ -726,6 +781,13 @@ export function AccountForm() {
               lang,
               "Đón năm mới thêm hứng khởi với những bài tiếng Nga nhẹ nhàng mỗi ngày.",
               "Встречайте новый год с вдохновением и лёгкими ежедневными уроками.",
+            )}
+          </p>
+          <p className="auth-halloween">
+            {pick(
+              lang,
+              "Mỗi tối nhặt vài từ tiếng Nga như nhặt kẹo, nhẹ nhàng mà nhớ lâu.",
+              "Собирайте русские слова, как конфеты: понемногу каждый вечер.",
             )}
           </p>
         </div>
@@ -775,6 +837,18 @@ export function AccountForm() {
             width={1536}
             height={1024}
           />
+          <img
+            className="auth-illustration auth-halloween"
+            src="/images/login-halloween-cutout.webp"
+            alt={pick(
+              lang,
+              "Minh họa học tiếng Nga chủ đề Halloween với bí ngô, trăng tròn và Moscow",
+              "Иллюстрация к Хэллоуину с тыквами, полной луной и видами Москвы",
+            )}
+            width={1536}
+            height={1024}
+            loading="lazy"
+          />
         </div>
 
         <ul
@@ -812,7 +886,7 @@ export function AccountForm() {
             </p>
           </div>
 
-          <form className="auth-login-form" onSubmit={handleSubmit}>
+          <form className="auth-login-form has-masha" onSubmit={handleSubmit}>
             {credentials("login")}
             {error && (
               <div className="error" role="alert">
@@ -825,6 +899,22 @@ export function AccountForm() {
                 : pick(lang, "Đăng nhập vào không gian học", "Войти на портал")}
             </button>
           </form>
+
+          {status?.google && (
+            <div className="auth-google">
+              <p className="auth-or">{pick(lang, "hoặc", "или")}</p>
+              <GoogleButton href={GOOGLE_LOGIN_PATH}>
+                {pick(lang, "Đăng nhập bằng Google", "Войти через Google")}
+              </GoogleButton>
+              <p className="tiny">
+                {pick(
+                  lang,
+                  "Lần đầu dùng Google, Russo sẽ tạo cho bạn một tài khoản học viên.",
+                  "При первом входе через Google мы создадим вам аккаунт ученика.",
+                )}
+              </p>
+            </div>
+          )}
 
           <p className="tiny auth-form-note">
             {pick(

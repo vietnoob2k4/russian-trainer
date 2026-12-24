@@ -1,4 +1,5 @@
 import { handshakeRequest, hasSameOrigin } from "./request-origin.mjs";
+import { readBytes } from "./read-bytes.mjs";
 import {
   createHash,
   createHmac,
@@ -6,11 +7,17 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { accountCookie, accountToken } from "../auth/accounts.mjs";
+import { createGoogleLogin } from "../auth/google.mjs";
 import { handleAdmin } from "../admin/admin.mjs";
 import { handleChat } from "../chat/chat.mjs";
 import { createAssistant, handleAssistant } from "../assistant/assistant.mjs";
 import { createTranslator } from "../assistant/translator.mjs";
+import { createCalls } from "../chat/chat-calls.mjs";
 import { createChatHub } from "../chat/chat-hub.mjs";
+import {
+  createNotifier,
+  handleNotifications,
+} from "../notifications/notifications.mjs";
 import { hasPermissions } from "../../shared/permissions.js";
 import { connectDatabase, CLUSTER, DATABASE } from "../db/database.mjs";
 import {
@@ -27,8 +34,20 @@ const RATE_WINDOW_MS = 60000;
 const AUTH_LIMIT = 10;
 const AUTH_GLOBAL_LIMIT = 200;
 const CONNECT_LIMIT = 6;
-const CHAT_LIMIT = 30;
+// Per minute and user, by what they do in the chat.
+const CHAT_LIMITS = {
+  send: 30,
+  act: 90,
+  typing: 40,
+  search: 30,
+  upload: 30,
+  call: 10,
+};
+// Attachments are larger than other requests, so this path reads its body
+// itself, once it knows who is asking.
+const UPLOAD_PATH = "/api/chat/upload";
 const FEEDBACK_LIMIT = 10;
+const ANNOUNCE_LIMIT = 5;
 const ASSISTANT_LIMIT = 40;
 // Each translation is a paid call.
 const TRANSLATION_LIMIT = 15;
@@ -115,7 +134,8 @@ export function createBackend({
   }
   const sessions = new Map();
   const attempts = new Map();
-  const chatHub = createChatHub();
+  const chatHub = createChatHub({ now });
+  const calls = createCalls({ hub: chatHub, now });
   const assistant = createAssistant({ now });
   const translator = createTranslator({ env });
   // Exam tokens are stored with drafts, so the sealing key has to survive a
@@ -126,6 +146,7 @@ export function createBackend({
         .update("russo.exam-token.v1")
         .digest("base64url")
     : randomBytes(32).toString("base64url");
+  const google = createGoogleLogin({ env, now, secret });
   /** Counts one attempt against `key`; true once the window's limit is spent. */
   const rateLimited = (key, limit) => {
     const attempt = attempts.get(key) || {
@@ -186,6 +207,8 @@ export function createBackend({
         if (response) return response;
         if (body?.action === "generate-recovery")
           return json(await accounts.generateRecoveryCode(user.id));
+        if (body?.action === "unlink-google")
+          return json(await accounts.unlinkGoogle(user.id));
         if (body?.action === "change-password") {
           const result = await accounts.changePassword(user.id, body);
           const token = await accounts.createSession(result.user);
@@ -296,41 +319,27 @@ export function createBackend({
   cleanup.unref();
   return {
     async fetch(request, remoteAddress = "local") {
-      if (Number(request.headers.get("content-length")) > MAX_BODY)
-        return json({ error: "Dữ liệu quá dài." }, 413);
-      // Route Handlers also accept chunked bodies without Content-Length.
-      // Bound the stream before cloning or parsing it, as the old HTTP server did.
-      if (request.body) {
-        const reader = request.body.getReader();
-        const chunks = [];
-        let size = 0;
+      const url = new URL(request.url);
+      // Bound the stream before cloning or parsing it, as the old HTTP server
+      // did.
+      if (request.body && url.pathname !== UPLOAD_PATH) {
+        let body;
         try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            size += value.byteLength;
-            if (size > MAX_BODY) {
-              void reader.cancel().catch(() => {});
-              return json({ error: "Dữ liệu quá dài." }, 413);
-            }
-            chunks.push(value);
-          }
+          body = await readBytes(request, MAX_BODY);
         } catch {
           return json({ error: "Dữ liệu không hợp lệ." }, 400);
-        } finally {
-          reader.releaseLock();
         }
+        if (!body) return json({ error: "Dữ liệu quá dài." }, 413);
         // NextRequest exposes the public host via its URL getter; copying the
         // internal Request URL can instead use the bind address (127.0.0.1).
         request = new Request(request.url, {
           method: request.method,
           headers: request.headers,
           signal: request.signal,
-          body: Buffer.concat(chunks),
+          body,
         });
       }
       await expireSessions();
-      const url = new URL(request.url);
       const id = sessionId(request);
       const session = managed ? null : sessions.get(id);
       if (url.pathname.startsWith("/api/")) {
@@ -366,6 +375,7 @@ export function createBackend({
           dbConfigured: configured,
           authRequired: requireAccounts,
           accountsConfigured,
+          google: google.enabled(),
           user,
           ...(managed && !connection ? { dbError: databaseError } : {}),
           // Connection details help whoever operates the app; visitors of the
@@ -374,6 +384,16 @@ export function createBackend({
             ? { cluster: CLUSTER, database: DATABASE }
             : {}),
         });
+      if (/^\/api\/auth\/google(\/callback)?$/.test(url.pathname)) {
+        if (request.method !== "GET") return methodNotAllowed();
+        return google.handle(request, {
+          connection: accountsConfigured ? connection : null,
+          user,
+          rateLimited: () =>
+            rateLimited(`google:${remoteAddress}`, AUTH_LIMIT) ||
+            rateLimited("google:*", AUTH_GLOBAL_LIMIT),
+        });
+      }
       if (url.pathname.startsWith("/api/auth/")) {
         if (!requireAccounts || !connection)
           return json({ error: "Cần kết nối MongoDB để dùng tài khoản." }, 503);
@@ -423,7 +443,12 @@ export function createBackend({
         );
         if (response) return response;
         try {
-          return json(await connection.feedback.submit(body, user));
+          const saved = await connection.feedback.submit(body, user);
+          await createNotifier(connection, chatHub).feedbackSubmitted(
+            saved.feedback,
+            user,
+          );
+          return json(saved);
         } catch (error) {
           return failure(error, "Không lưu được góp ý. Hãy thử lại.");
         }
@@ -524,7 +549,13 @@ export function createBackend({
         }
       }
       if (url.pathname.startsWith("/api/admin/"))
-        return handleAdmin(request, connection, user, env);
+        return handleAdmin(
+          request,
+          connection,
+          user,
+          env,
+          createNotifier(connection || undefined, chatHub),
+        );
       if (url.pathname === "/api/profile/avatar") {
         if (!user) return authRequired();
         if (request.method !== "POST") return methodNotAllowed();
@@ -611,13 +642,38 @@ export function createBackend({
           return failure(error, "Không lưu được thông tin cá nhân.");
         }
       }
+      if (url.pathname === "/api/notifications") {
+        if (!user) return authRequired();
+        if (request.method !== "POST") return methodNotAllowed();
+        if (!connection?.notifications)
+          return json(
+            { error: "Hệ thống chưa kết nối được cơ sở dữ liệu." },
+            503,
+          );
+        const { body, response } = await readForm(
+          request,
+          "Nội dung thông báo quá dài.",
+        );
+        if (response) return response;
+        return handleNotifications(body, {
+          connection,
+          user,
+          hub: chatHub,
+          notifier: createNotifier(connection, chatHub),
+          rateLimited: () => rateLimited(`announce:${user.id}`, ANNOUNCE_LIMIT),
+        });
+      }
       if (url.pathname.startsWith("/api/chat/")) {
         if (!user) return authRequired();
         return handleChat(request, {
           connection,
           user,
           hub: chatHub,
-          rateLimited: () => rateLimited(`chat:${user.id}`, CHAT_LIMIT),
+          calls,
+          env,
+          now,
+          limited: (kind) =>
+            rateLimited(`chat-${kind}:${user.id}`, CHAT_LIMITS[kind]),
         });
       }
       if (url.pathname === "/api/db/connect") {
@@ -764,7 +820,22 @@ export function createBackend({
         const connection = await ensureConfiguredConnection();
         if (!connection) throw new Error("Database unavailable");
         const reload = () => connection.accounts.getUser(accountToken(request));
-        return { user: await reload(), reload };
+        const user = await reload();
+        if (!user) return null;
+        const [invisible, conversations] = await Promise.all([
+          connection.chat.invisibleUsers(),
+          connection.chat.conversationsOf(user.id),
+        ]);
+        return {
+          user,
+          reload,
+          invisible: invisible.has(user.id),
+          blocked: conversations
+            .filter((conversation) => conversation.blockedBy?.length)
+            .flatMap(({ participants }) =>
+              participants.filter((id) => id !== user.id),
+            ),
+        };
       });
     },
     async getBlogStore() {
@@ -773,6 +844,7 @@ export function createBackend({
     },
     async close() {
       clearInterval(cleanup);
+      calls.close();
       chatHub.close();
       if (connecting) await connecting;
       if (configuredConnection) await configuredConnection.close();

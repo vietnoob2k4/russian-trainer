@@ -37,3 +37,6 @@ export const defaultSettings = {
 };
 export const formatDate = (value, lang = "vi-ru") =>
   formatDateByLang(value, lang);
+
+/** Window event: the notifications of the signed-in user have changed. */
+export const NOTIFICATIONS_EVENT = "russo-notifications-refresh";

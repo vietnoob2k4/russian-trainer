@@ -28,8 +28,9 @@ server.on("request", (request, response) => handle(request, response));
 const { backend } = await import("./src/lib/server/backend.mjs");
 const io = new Server(server, {
   serveClient: false,
-  // Browsers only listen here; messages are sent through /api/chat/send.
-  maxHttpBufferSize: 10000,
+  // Messages are sent through /api/chat/send. What browsers send here are the
+  // signals of a call, which describe their sound and video.
+  maxHttpBufferSize: 100000,
 });
 backend.attachChat(io);
 

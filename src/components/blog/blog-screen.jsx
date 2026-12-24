@@ -1,15 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
+import { TopbarScene } from "@/components/layout/topbar-scene";
 import { useRussoTheme } from "@/lib/client/theme";
 import { getBlogData, localizeBlogPost } from "@/lib/shared/blog-posts-ru";
+import {
+  createBlogSearch,
+  highlightParts,
+  matchingPassage,
+} from "@/lib/shared/blog-search";
 import { levels } from "@/lib/client/constants";
 import { pick } from "@/lib/shared/i18n";
 import { isAdminWorkspaceUser, landingPathFor } from "@/lib/shared/permissions";
 import { BlogHeader } from "./blog-header";
 import { BlogRoadmap } from "./blog-roadmap";
+import { BlogThemeVocab } from "./blog-theme-vocab";
+import { BlogVocabCard } from "./blog-vocab-card";
 import {
   BlogCardEmblem,
   BlogCtaArtwork,
@@ -25,6 +33,13 @@ import { DAILY_PROVERBS } from "@/lib/shared/blog-daily-proverbs";
 
 const PAGE_SIZE = 12;
 const PROVERB_INTERVAL_MS = 10000;
+
+function Highlight({ text, terms }) {
+  if (!terms.length) return text;
+  return highlightParts(text, terms).map((part, i) =>
+    part.hit ? <mark key={i}>{part.text}</mark> : part.text,
+  );
+}
 
 export function BlogScreen({
   initialPosts = [],
@@ -162,40 +177,38 @@ export function BlogScreen({
   const localizedPosts = rawPosts.map((post) => localizeBlogPost(post, lang));
   const featured = localizedPosts.find((p) => p.featured) || localizedPosts[0];
 
-  const counts =
-    initialCounts ||
-    localizedPosts.reduce(
+  const searchPosts = useMemo(() => createBlogSearch(rawPosts), [rawPosts]);
+  const searchResult = useMemo(() => searchPosts(query), [searchPosts, query]);
+  const trimmedQuery = query.trim();
+  const isSearching = !!trimmedQuery;
+  const searchTerms = isSearching ? searchResult.terms : [];
+  const foundPosts = isSearching
+    ? searchResult.posts.map((post) => localizeBlogPost(post, lang))
+    : localizedPosts;
+  const countByCategory = (posts) =>
+    posts.reduce(
       (acc, item) => {
-        acc.all = (acc.all || 0) + 1;
+        acc.all += 1;
         acc[item.category] = (acc[item.category] || 0) + 1;
         return acc;
       },
       { all: 0 },
     );
-
-  const normalizedQuery = query.trim().toLowerCase();
-  const filtered = localizedPosts.filter((post) => {
-    const matchCategory = category === "all" || post.category === category;
-    if (!matchCategory) return false;
-    if (
-      levelFilter !== "all" &&
-      !String(post.level || "")
-        .toUpperCase()
-        .includes(levelFilter)
-    ) {
-      return false;
-    }
-    if (!normalizedQuery) return true;
-    return (
-      post.title.toLowerCase().includes(normalizedQuery) ||
-      post.excerpt.toLowerCase().includes(normalizedQuery) ||
-      post.previewRu.toLowerCase().includes(normalizedQuery) ||
-      post.categoryLabel.toLowerCase().includes(normalizedQuery) ||
+  const atLevel = foundPosts.filter(
+    (post) =>
+      levelFilter === "all" ||
       String(post.level || "")
-        .toLowerCase()
-        .includes(normalizedQuery)
-    );
-  });
+        .toUpperCase()
+        .includes(levelFilter),
+  );
+  // While searching, each category shows how many of the results it holds.
+  const counts = isSearching
+    ? countByCategory(atLevel)
+    : initialCounts || countByCategory(localizedPosts);
+  const filtered = atLevel.filter(
+    (post) => category === "all" || post.category === category,
+  );
+  const hiddenByFilters = isSearching ? foundPosts.length : 0;
 
   const filteredVocab =
     vocabFilter === "all"
@@ -203,10 +216,7 @@ export function BlogScreen({
       : DAILY_VOCAB.filter((item) => item.level === vocabFilter);
 
   const showSpotlight =
-    category === "all" &&
-    levelFilter === "all" &&
-    !normalizedQuery &&
-    !!featured;
+    category === "all" && levelFilter === "all" && !isSearching && !!featured;
   const gridCandidates = showSpotlight
     ? filtered.filter((post) => post.slug !== featured.slug)
     : filtered;
@@ -535,8 +545,8 @@ export function BlogScreen({
                         type="search"
                         placeholder={pick(
                           lang,
-                          "Tìm bài viết, ví dụ… (vd: Cyrillic, Cách 2, Metro)",
-                          "Поиск статей, примеров… (напр.: кириллица, падежи, метро)",
+                          "Tìm trong bài viết (vd: cach 2, metro, spasibo)",
+                          "Поиск по статьям (напр.: падежи, метро, ударение)",
                         )}
                         value={query}
                         onChange={(e) => {
@@ -603,6 +613,22 @@ export function BlogScreen({
                     ))}
                   </div>
 
+                  <p className="blog-search-status" role="status">
+                    {isSearching &&
+                      filtered.length > 0 &&
+                      (searchResult.exact
+                        ? pick(
+                            lang,
+                            `Tìm thấy ${filtered.length} bài cho “${trimmedQuery}”, bài sát nhất ở trên.`,
+                            `Найдено статей по запросу «${trimmedQuery}»: ${filtered.length}. Самые близкие — сверху.`,
+                          )
+                        : pick(
+                            lang,
+                            `Không có bài nào khớp đủ các từ trong “${trimmedQuery}”. Đây là ${filtered.length} bài gần nhất.`,
+                            `Нет статей со всеми словами из запроса «${trimmedQuery}». Показаны самые близкие: ${filtered.length}.`,
+                          ))}
+                  </p>
+
                   <div
                     className="blog-category-panel"
                     key={`${category}-${levelFilter}`}
@@ -617,11 +643,17 @@ export function BlogScreen({
                           )}
                         </h3>
                         <p>
-                          {pick(
-                            lang,
-                            "Hãy thử từ khóa khác hoặc chọn mục Tất cả.",
-                            "Попробуйте другой запрос или выберите «Все статьи».",
-                          )}
+                          {hiddenByFilters > 0
+                            ? pick(
+                                lang,
+                                `Có ${hiddenByFilters} bài cho “${trimmedQuery}” ở chuyên mục hoặc trình độ khác.`,
+                                `В других рубриках или уровнях есть статьи по запросу «${trimmedQuery}»: ${hiddenByFilters}.`,
+                              )
+                            : pick(
+                                lang,
+                                "Hãy thử từ khóa ngắn hơn hoặc chọn mục Tất cả.",
+                                "Попробуйте запрос короче или выберите «Все статьи».",
+                              )}
                         </p>
                         <button
                           type="button"
@@ -629,15 +661,21 @@ export function BlogScreen({
                           onClick={() => {
                             setCategory("all");
                             setLevelFilter("all");
-                            setQuery("");
+                            if (!hiddenByFilters) setQuery("");
                             setVisibleCount(PAGE_SIZE);
                           }}
                         >
-                          {pick(
-                            lang,
-                            "Xem tất cả bài viết",
-                            "Показать все статьи",
-                          )}
+                          {hiddenByFilters > 0
+                            ? pick(
+                                lang,
+                                "Bỏ lọc và xem kết quả",
+                                "Сбросить фильтры",
+                              )
+                            : pick(
+                                lang,
+                                "Xem tất cả bài viết",
+                                "Показать все статьи",
+                              )}
                         </button>
                       </div>
                     ) : (
@@ -687,59 +725,90 @@ export function BlogScreen({
                         )}
 
                         <div className="blog-grid">
-                          {shownGridPosts.map((post, idx) => (
-                            <article
-                              className="panel blog-card"
-                              key={post.slug}
-                            >
-                              <span
-                                className="blog-card-accent-top"
-                                style={{
-                                  background: isXhcn
-                                    ? "linear-gradient(90deg, #b21822, #ffd24c)"
-                                    : categoryAccentColor(post.category),
-                                }}
-                                aria-hidden="true"
-                              />
-                              <BlogCardEmblem
-                                category={post.category}
-                                index={idx}
-                                isXhcn={isXhcn}
-                              />
-                              <div className="blog-card-meta">
-                                <span className="badge">
-                                  {post.categoryLabel}
-                                </span>
-                                <span>
-                                  {post.level} · {post.readTime}
-                                </span>
-                              </div>
-                              <h3>
-                                <Link href={`/blog/${post.slug}`}>
-                                  {post.title}
-                                </Link>
-                              </h3>
-                              <p className="blog-card-excerpt">
-                                {post.excerpt}
-                              </p>
-                              <p className="blog-card-ru" lang="ru">
-                                {post.previewRu}
-                              </p>
-                              <div className="blog-card-foot">
-                                <span className="tiny">{post.date}</span>
-                                <Link
-                                  className="blog-read-link"
-                                  href={`/blog/${post.slug}`}
-                                >
-                                  {pick(
-                                    lang,
-                                    "Đọc chi tiết →",
-                                    "Читать дальше →",
-                                  )}
-                                </Link>
-                              </div>
-                            </article>
-                          ))}
+                          {shownGridPosts.map((post, idx) => {
+                            const passage = searchTerms.length
+                              ? matchingPassage(post, searchTerms, [
+                                  post.title,
+                                  post.excerpt,
+                                  post.previewRu,
+                                  post.categoryLabel,
+                                  post.level,
+                                ])
+                              : "";
+                            return (
+                              <article
+                                className="panel blog-card"
+                                key={post.slug}
+                              >
+                                <span
+                                  className="blog-card-accent-top"
+                                  style={{
+                                    background: isXhcn
+                                      ? "linear-gradient(90deg, #b21822, #ffd24c)"
+                                      : categoryAccentColor(post.category),
+                                  }}
+                                  aria-hidden="true"
+                                />
+                                <BlogCardEmblem
+                                  category={post.category}
+                                  index={idx}
+                                  isXhcn={isXhcn}
+                                />
+                                <div className="blog-card-meta">
+                                  <span className="badge">
+                                    {post.categoryLabel}
+                                  </span>
+                                  <span>
+                                    {post.level} · {post.readTime}
+                                  </span>
+                                </div>
+                                <h3>
+                                  <Link href={`/blog/${post.slug}`}>
+                                    <Highlight
+                                      text={post.title}
+                                      terms={searchTerms}
+                                    />
+                                  </Link>
+                                </h3>
+                                <p className="blog-card-excerpt">
+                                  <Highlight
+                                    text={post.excerpt}
+                                    terms={searchTerms}
+                                  />
+                                </p>
+                                <p className="blog-card-ru" lang="ru">
+                                  <Highlight
+                                    text={post.previewRu}
+                                    terms={searchTerms}
+                                  />
+                                </p>
+                                {passage && (
+                                  <p className="blog-card-match">
+                                    <b>
+                                      {pick(lang, "Trong bài:", "В статье:")}
+                                    </b>{" "}
+                                    <Highlight
+                                      text={passage}
+                                      terms={searchTerms}
+                                    />
+                                  </p>
+                                )}
+                                <div className="blog-card-foot">
+                                  <span className="tiny">{post.date}</span>
+                                  <Link
+                                    className="blog-read-link"
+                                    href={`/blog/${post.slug}`}
+                                  >
+                                    {pick(
+                                      lang,
+                                      "Đọc chi tiết →",
+                                      "Читать дальше →",
+                                    )}
+                                  </Link>
+                                </div>
+                              </article>
+                            );
+                          })}
                         </div>
 
                         {gridCandidates.length > PAGE_SIZE && (
@@ -1151,6 +1220,8 @@ export function BlogScreen({
                   </div>
                 </section>
 
+                <BlogThemeVocab />
+
                 <section className="blog-section">
                   <div className="blog-section-head">
                     <div>
@@ -1198,67 +1269,9 @@ export function BlogScreen({
                     className="blog-category-panel blog-vocab-grid"
                     key={vocabFilter}
                   >
-                    {filteredVocab.map((item) => {
-                      const exText =
-                        lang === "ru" ? item.exampleRu : item.example;
-                      return (
-                        <article
-                          className="panel blog-vocab-card"
-                          key={item.word}
-                        >
-                          <div className="blog-card-meta">
-                            <span className="badge">{item.level}</span>
-                            <span>
-                              {lang === "ru" ? item.posRu : item.posVi}
-                            </span>
-                          </div>
-                          <div className="blog-vocab-head">
-                            <div>
-                              <h3 lang="ru">{item.word}</h3>
-                              <span className="blog-vocab-phonetic">
-                                {item.phonetic}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              className="blog-speak-chip"
-                              onClick={() =>
-                                speakRussian(item.word.replace(/\u0301/g, ""))
-                              }
-                              aria-label={pick(
-                                lang,
-                                `Nghe từ ${item.word}`,
-                                `Послушать ${item.word}`,
-                              )}
-                            >
-                              🔊 {pick(lang, "Nghe", "Звук")}
-                            </button>
-                          </div>
-                          <p className="blog-vocab-meaning">
-                            {lang === "ru" ? item.meaningRu : item.meaningVi}
-                          </p>
-                          <button
-                            type="button"
-                            className="blog-vocab-example"
-                            onClick={() =>
-                              speakRussian(
-                                exText
-                                  .split("—")[0]
-                                  .replace(/\u0301/g, "")
-                                  .trim(),
-                              )
-                            }
-                            title={pick(
-                              lang,
-                              "Bấm để nghe câu ví dụ",
-                              "Нажмите, чтобы послушать пример",
-                            )}
-                          >
-                            <span lang="ru">{exText}</span>
-                          </button>
-                        </article>
-                      );
-                    })}
+                    {filteredVocab.map((item) => (
+                      <BlogVocabCard key={item.word} item={item} />
+                    ))}
                   </div>
                 </section>
               </>
@@ -1315,6 +1328,7 @@ export function BlogScreen({
       </div>
 
       <footer className="blog-footer">
+        <TopbarScene theme={theme} />
         <div className="blog-footer-inner">
           <span>
             {pick(

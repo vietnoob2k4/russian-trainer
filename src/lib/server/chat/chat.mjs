@@ -1,73 +1,131 @@
-import { canMessage, hasPermissions } from "../../shared/permissions.js";
+import { hasPermissions } from "../../shared/permissions.js";
+import { assertCanSend, openChat, post, tell } from "./chat-context.mjs";
+import { downloadFile, uploadFile } from "./chat-files.mjs";
+import { groupActions } from "./chat-groups.mjs";
+import { chatIdOf, fail } from "./chat-input.mjs";
+import { messageActions } from "./chat-messages.mjs";
+import { listPeople } from "./chat-people.mjs";
+import { settingActions } from "./chat-settings.mjs";
 
-const MAX_TEXT = 2000;
-const fail = (message, status = 400) =>
-  Object.assign(new Error(message), { status });
+const FILES_PATH = "/api/chat/files/";
 const json = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 
-function personOf(value) {
-  if (typeof value !== "string" || !/^[a-zA-Z0-9-]{1,64}$/.test(value))
-    throw fail("Người nhận không hợp lệ.");
+/** Servers that help two browsers find a direct way to each other. */
+function iceServersOf(env) {
+  const listOf = (value) =>
+    value
+      .split(",")
+      .map((url) => url.trim())
+      .filter(Boolean);
+  const servers = [
+    { urls: listOf(env.STUN_URLS || "stun:stun.l.google.com:19302") },
+  ];
+  if (env.TURN_URLS)
+    servers.push({
+      urls: listOf(env.TURN_URLS),
+      username: env.TURN_USERNAME || "",
+      credential: env.TURN_CREDENTIAL || "",
+    });
+  return servers;
+}
+
+/** The browser tab a call runs in, which has to be connected for signals. */
+function clientOf({ hub, user }, value) {
+  if (typeof value !== "string" || !hub.hasClient(user.id, value))
+    throw fail(
+      "Chưa có kết nối trực tiếp. Hãy tải lại trang rồi thử lại.",
+      409,
+    );
   return value;
 }
 
-/** Everyone `user` may write to, plus everyone they already talked with. */
-async function listPeople({ accounts, chat }, hub, user) {
-  const [users, conversations] = await Promise.all([
-    accounts.listUsers(),
-    chat.conversationsOf(user.id),
-  ]);
-  return users
-    .filter(
-      (other) =>
-        other.id !== user.id &&
-        (conversations.has(other.id) || canMessage(user, other)),
-    )
-    .map((other) => {
-      const canSend = canMessage(user, other);
-      return {
-        id: other.id,
-        username: other.username,
-        roles: other.roles,
-        canSend,
-        online: canSend && hub.isOnline(other.id),
-        conversation: conversations.get(other.id) || null,
-      };
+const callActions = {
+  /** Calls everyone in the conversation, or joins the call that is on. */
+  async "call-start"(ctx, body) {
+    const { connection, user, hub, calls } = ctx;
+    const id = chatIdOf(body.with);
+    const client = clientOf(ctx, body.client);
+    if (ctx.limited("call"))
+      throw fail("Bạn gọi quá nhiều lần. Hãy chờ một phút.", 429);
+    const chat = await openChat(ctx, id);
+    assertCanSend(chat);
+    const { conversation } = chat;
+    const iceServers = iceServersOf(ctx.env);
+    if (calls.of(conversation._id))
+      return { call: calls.join(user, client, chat), iceServers };
+    const details = { id: calls.newId(), video: body.video === true };
+    const messageId = connection.chat.newId();
+    const call = calls.start(user, client, chat, {
+      ...details,
+      async settle(outcome) {
+        const message = await connection.chat.mark(messageId, "call", {
+          ...details,
+          ...outcome,
+        });
+        tell(hub, chat, "update", { message });
+        if (outcome.status !== "missed") return;
+        await connection.chat.addUnread(
+          conversation,
+          conversation.participants.filter((other) => other !== user.id),
+        );
+        tell(hub, chat, "people");
+      },
     });
-}
+    try {
+      await post(
+        ctx,
+        chat,
+        { call: { ...details, status: "active" } },
+        { id: messageId },
+      );
+    } catch (error) {
+      calls.leave(user, client, chat);
+      throw error;
+    }
+    return { call, iceServers };
+  },
 
-/** Copies a question out of the sender's own submitted attempt. */
-async function questionOf(store, reference) {
-  const { attemptId, index } = reference;
-  if (
-    typeof attemptId !== "string" ||
-    !/^[a-zA-Z0-9_-]{1,90}$/.test(attemptId) ||
-    !Number.isInteger(index)
-  )
-    throw fail("Câu hỏi đính kèm không hợp lệ.");
-  const record = await store.getAttempt(attemptId);
-  const question = record?.exam.questions?.[index];
-  if (!question) throw fail("Không tìm thấy câu hỏi đính kèm.", 404);
-  const text = (value) => String(value ?? "").slice(0, 1500);
-  return {
-    exam: text(record.exam.title),
-    number: index + 1,
-    type: question.type,
-    context: text(question.context),
-    prompt: text(question.prompt),
-    answer: text(record.answers?.[index]),
-    correction: text(
-      record.result?.items?.find((item) => item.id === index)?.correction,
-    ),
-  };
-}
+  async "call-join"(ctx, body) {
+    const id = chatIdOf(body.with);
+    const client = clientOf(ctx, body.client);
+    const chat = await openChat(ctx, id);
+    assertCanSend(chat);
+    return {
+      call: ctx.calls.join(ctx.user, client, chat, body.id),
+      iceServers: iceServersOf(ctx.env),
+    };
+  },
 
-export async function handleChat(
-  request,
-  { connection, user, hub, rateLimited },
-) {
-  if (!hasPermissions(user, ["CHAT_USE"]))
+  async "call-leave"(ctx, body) {
+    const chat = await openChat(ctx, chatIdOf(body.with));
+    ctx.calls.leave(ctx.user, body.client, chat);
+    return { left: true };
+  },
+
+  async "call-decline"(ctx, body) {
+    const chat = await openChat(ctx, chatIdOf(body.with));
+    ctx.calls.decline(ctx.user, chat);
+    return { declined: true };
+  },
+};
+
+const actions = {
+  people: listPeople,
+  ...messageActions,
+  ...groupActions,
+  ...settingActions,
+  ...callActions,
+};
+
+/**
+ * `ctx` holds the database `connection`, the signed-in `user`, the `hub` with
+ * everyone's sockets, the running `calls`, the clock `now`, the settings in
+ * `env` and `limited(kind)`, which counts one more action of that kind and
+ * tells whether that is too many.
+ */
+export async function handleChat(request, ctx) {
+  if (!hasPermissions(ctx.user, ["CHAT_USE"]))
     return json(
       {
         error: "Tài khoản của bạn chưa được cấp quyền nhắn tin.",
@@ -75,48 +133,26 @@ export async function handleChat(
       },
       403,
     );
-  const { accounts, chat } = connection;
-  const action = new URL(request.url).pathname.slice("/api/chat/".length);
-  if (request.method !== "POST")
-    return json({ error: "Phương thức không hỗ trợ." }, 405);
+  const { pathname } = new URL(request.url);
   try {
+    if (pathname.startsWith(FILES_PATH)) {
+      if (request.method !== "GET")
+        throw fail("Phương thức không hỗ trợ.", 405);
+      return await downloadFile(
+        ctx,
+        request,
+        pathname.slice(FILES_PATH.length),
+      );
+    }
+    if (request.method !== "POST") throw fail("Phương thức không hỗ trợ.", 405);
+    const action = pathname.slice("/api/chat/".length);
+    if (action === "upload") return json(await uploadFile(ctx, request));
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== "object" || Array.isArray(body))
       throw fail("Dữ liệu không hợp lệ.");
-    if (action === "people")
-      return json({ people: await listPeople(connection, hub, user) });
-    const otherId = personOf(body.with);
-    if (action === "messages") {
-      if (
-        body.before !== undefined &&
-        (typeof body.before !== "string" || body.before.length > 40)
-      )
-        throw fail("Trang không hợp lệ.");
-      return json(await chat.messages(user.id, otherId, body.before));
-    }
-    if (action === "read") {
-      await chat.markRead(user.id, otherId);
-      hub.send(user.id, "read", { with: otherId });
-      return json({ read: true });
-    }
-    if (action === "send") {
-      const text = typeof body.text === "string" ? body.text.trim() : "";
-      if (!text || text.length > MAX_TEXT)
-        throw fail(`Tin nhắn cần 1–${MAX_TEXT} ký tự.`);
-      const other = (await accounts.listUsers()).find((u) => u.id === otherId);
-      if (!other || !canMessage(user, other))
-        throw fail("Bạn không thể nhắn tin cho tài khoản này.", 403);
-      if (rateLimited())
-        throw fail("Bạn nhắn quá nhanh. Hãy chờ một phút.", 429);
-      const question = body.question
-        ? await questionOf(connection.forUser(user.id), body.question)
-        : undefined;
-      const message = await chat.send(user.id, otherId, { text, question });
-      hub.send(otherId, "message", { with: user.id, message });
-      hub.send(user.id, "message", { with: otherId, message });
-      return json({ message });
-    }
-    throw fail("Không tìm thấy chức năng.", 404);
+    if (!Object.hasOwn(actions, action))
+      throw fail("Không tìm thấy chức năng.", 404);
+    return json(await actions[action](ctx, body));
   } catch (error) {
     return json(
       {

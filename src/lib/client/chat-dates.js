@@ -17,3 +17,9 @@ export const chatDay = (value, lang, short = false) =>
     month: "2-digit",
     ...(short ? {} : { year: "numeric" }),
   });
+
+/** The time for today, otherwise the day. */
+export const chatWhen = (value, lang) =>
+  chatDay(value) === chatDay(Date.now())
+    ? chatTime(value, lang)
+    : chatDay(value, lang, true);

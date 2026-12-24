@@ -22,6 +22,7 @@ const ACTIVITY_THROTTLE_MS = 5 * 60 * 1000;
 const RESET_REQUEST_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_FAILED_LOGINS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
+const MAX_USERS = 200;
 const USER_ACTIONS = {
   create: "USER_CREATE",
   update: "USER_UPDATE",
@@ -34,12 +35,16 @@ const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const authenticatedVersion = Symbol("authenticatedVersion");
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 const fail = (message, status) => Object.assign(new Error(message), { status });
+/** Why a Google sign-in is turned down, in a word the login page can explain. */
+const refusal = (reason) => Object.assign(fail(reason, 409), { reason });
 const publicUser = (user, installation) => {
   const access = accessOf(installation, roleCodesOf(user));
   return {
     id: user.id,
     username: user.username,
     role: roleFields(roleCodesOf(user)).role,
+    ...(user.google ? { googleEmail: user.google.email } : {}),
+    ...(user.passwordHash ? {} : { passwordless: true }),
     ...access,
   };
 };
@@ -59,6 +64,18 @@ const normalizeRecoveryCode = (value) =>
         .toUpperCase()
         .replace(/[^A-Z0-9]/g, "")
     : "";
+
+/** A free username made from the part of an email address before the @. */
+function usernameFrom(email, users) {
+  const wanted = usernameOf(email.split("@")[0])
+    .replace(/[^a-z0-9_.-]/g, "")
+    .slice(0, 36);
+  const stem = wanted.length >= 3 ? wanted : "hocvien";
+  let username = stem;
+  for (let i = 2; users.some((u) => u.username === username); i++)
+    username = `${stem}${i}`;
+  return username;
+}
 
 function generateRecoveryCodeText() {
   const bytes = randomBytes(12);
@@ -170,6 +187,21 @@ export function createAccountStore(
       if (result.matchedCount) return value;
     }
     throw fail("Tài khoản vừa được cập nhật ở nơi khác. Hãy thử lại.", 409);
+  }
+
+  /** The account behind a live session, or null. */
+  async function findSession(key) {
+    const session = await sessions.findOne({ _id: key });
+    if (!session || session.expiresAt.getTime() <= now()) return null;
+    const installation = await accounts.findOne({ _id: "installation" });
+    const user = installation?.users.find((u) => u.id === session.userId);
+    if (
+      !user ||
+      user.disabled ||
+      (user.sessionVersion || 0) !== (session.version || 0)
+    )
+      return null;
+    return { user, installation };
   }
 
   /** The acting user as currently stored; the request may hold an old copy. */
@@ -330,6 +362,55 @@ export function createAccountStore(
       }
       return authenticatedUser(user, installation);
     },
+    /** Signs in with a Google account. A new one becomes a student. */
+    async loginWithGoogle({ id, email }) {
+      const owns = (u) => u.google?.id === id;
+      const installation = await accounts.findOne({ _id: "installation" });
+      const known = installation?.users.find(owns);
+      if (known?.disabled) throw refusal("disabled");
+      if (known)
+        return { user: authenticatedUser(known, installation), created: false };
+      return mutate((draft) => {
+        // Another tab may have been faster.
+        let user = draft.users.find(owns);
+        const created = !user;
+        if (created) {
+          if (draft.users.length >= MAX_USERS) throw refusal("full");
+          user = {
+            id: randomUUID(),
+            username: usernameFrom(email, draft.users),
+            ...roleFields(["student"]),
+            google: { id, email },
+            createdAt: new Date(now()),
+          };
+          draft.users.push(user);
+        }
+        return { user: authenticatedUser(user, draft), created };
+      });
+    },
+    /** Lets the owner of a session (see `sessionKey`) sign in with Google. */
+    async linkGoogle(key, { id, email }) {
+      const session = await findSession(key);
+      if (!session) throw refusal("expired");
+      await mutate(({ users }) => {
+        const user = users.find((u) => u.id === session.user.id);
+        if (users.some((u) => u !== user && u.google?.id === id))
+          throw refusal("taken");
+        user.google = { id, email };
+      });
+    },
+    async unlinkGoogle(userId) {
+      return mutate(({ users }) => {
+        const user = users.find((u) => u.id === userId);
+        if (!user.passwordHash)
+          throw fail(
+            "Hãy đặt mật khẩu trước khi bỏ liên kết, nếu không bạn sẽ không đăng nhập lại được.",
+            409,
+          );
+        delete user.google;
+        return { unlinked: true };
+      });
+    },
     async createSession(user) {
       const installation = await accounts.findOne({ _id: "installation" });
       const current = installation?.users.find((u) => u.id === user.id);
@@ -349,17 +430,9 @@ export function createAccountStore(
     async getUser(token) {
       if (typeof token !== "string" || !/^[a-zA-Z0-9_-]{43}$/.test(token))
         return null;
-      const session = await sessions.findOne({ _id: digest(token) });
-      if (!session || session.expiresAt.getTime() <= now()) return null;
-      const installation = await accounts.findOne({ _id: "installation" });
-      const user = installation?.users.find((u) => u.id === session.userId);
-      if (
-        !user ||
-        user.disabled ||
-        (user.sessionVersion || 0) !== (session.version || 0)
-      ) {
-        return null;
-      }
+      const session = await findSession(digest(token));
+      if (!session) return null;
+      const { user, installation } = session;
       if (
         !user.lastActiveAt ||
         now() - new Date(user.lastActiveAt).getTime() >= ACTIVITY_THROTTLE_MS
@@ -495,17 +568,16 @@ export function createAccountStore(
       return { reset: true, username: target.username };
     },
     async changePassword(userId, body) {
-      const currentPassword = body?.currentPassword;
+      const currentPassword = body?.currentPassword ?? "";
       if (typeof currentPassword !== "string" || currentPassword.length > 128)
         throw fail("Mật khẩu hiện tại không đúng.", 401);
       const passwordFields = await createPasswordFields(body?.newPassword);
       const user = await mutate(async (installation) => {
         const target = installation.users.find((u) => u.id === userId);
-        const valid = await matches(
-          currentPassword,
-          target?.salt,
-          target?.passwordHash,
-        );
+        // Accounts that came from Google have no password to confirm yet.
+        const valid =
+          (target && !target.passwordHash) ||
+          (await matches(currentPassword, target?.salt, target?.passwordHash));
         if (!valid || target.disabled)
           throw fail("Mật khẩu hiện tại không đúng.", 401);
         applyPassword(target, passwordFields);
@@ -570,8 +642,11 @@ export function createAccountStore(
         let changed;
         if (action === "create") {
           authorize(installation, null, codes);
-          if (users.length >= 200)
-            throw fail("Ứng dụng hiện hỗ trợ tối đa 200 tài khoản.", 409);
+          if (users.length >= MAX_USERS)
+            throw fail(
+              `Ứng dụng hiện hỗ trợ tối đa ${MAX_USERS} tài khoản.`,
+              409,
+            );
           if (users.some((u) => u.username === username))
             throw fail("Tên đăng nhập đã tồn tại.", 409);
           changed = {
@@ -649,11 +724,16 @@ export function accountCookie(
   return `russo.account=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${expire ? 0 : SESSION_MS / 1000}${isHttps ? "; Secure" : ""}`;
 }
 
-export function accountToken(request) {
+export function cookieValue(request, name) {
   return request.headers
     .get("cookie")
     ?.split(";")
     .map((s) => s.trim())
-    .find((s) => s.startsWith("russo.account="))
-    ?.slice("russo.account=".length);
+    .find((s) => s.startsWith(`${name}=`))
+    ?.slice(name.length + 1);
 }
+
+export const accountToken = (request) => cookieValue(request, "russo.account");
+
+/** Names a session without being able to open it. */
+export const sessionKey = (token) => digest(token);

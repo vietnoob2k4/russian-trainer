@@ -499,6 +499,135 @@ const sets = {
       </>
     ),
   },
+  // A night of pumpkins: candles, ghost, witch hat, spell book, bat, web.
+  halloween: {
+    chart: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.3"
+          d="M3 21v-5h4v5zM10 21V12h4v9zM17 21V8h4v13z"
+        />
+        <path d="M2 21h20M5 16v-1M12 12v-1M19 8V7" />
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M5 10.2c1.5 1.7 1.9 2.5 1.9 3.3a1.9 1.9 0 0 1-3.8 0c0-.8.4-1.6 1.9-3.3zM12 6.2c1.5 1.7 1.9 2.5 1.9 3.3a1.9 1.9 0 0 1-3.8 0c0-.8.4-1.6 1.9-3.3zM19 2.2c1.5 1.7 1.9 2.5 1.9 3.3a1.9 1.9 0 0 1-3.8 0c0-.8.4-1.6 1.9-3.3z"
+        />
+      </>
+    ),
+    users: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.3"
+          d="M5 21V10a7 7 0 0 1 14 0v11l-2.4-2-2.3 2-2.3-2-2.3 2-2.3-2z"
+        />
+        <path d="M5 13l-2.5-1.5M19 13l2.5-1.5M10.5 14.5a1.8 1.8 0 0 0 3 0" />
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M9.6 8.4c.7 0 1.2.7 1.2 1.6s-.5 1.6-1.2 1.6-1.2-.7-1.2-1.6.5-1.6 1.2-1.6zM14.4 8.4c.7 0 1.2.7 1.2 1.6s-.5 1.6-1.2 1.6-1.2-.7-1.2-1.6.5-1.6 1.2-1.6z"
+        />
+      </>
+    ),
+    shield: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.3"
+          d="M6 17.5L10.2 5.8C11 3.6 13.5 2 17 3c-2 .6-2.6 1.6-2 3.6L18 17.5c-3.4 1.3-8.6 1.3-12 0z"
+        />
+        <path d="M6 17c-2.6.4-4 1.1-4 2 0 1.5 4.5 2.5 10 2.5s10-1 10-2.5c0-.9-1.4-1.6-4-2M7.2 14c3 1 6.6 1 9.8 0" />
+        <path fill="currentColor" stroke="none" d="M10.5 13.2h3.2v3.3h-3.2z" />
+      </>
+    ),
+    exercises: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.3"
+          d="M12 7.5c4-2.5 9.5-.5 9.5 6S17 22 12 21c-5 1-9.5-1-9.5-7.5s5.5-8.5 9.5-6z"
+        />
+        <path d="M12 7.5c0-2.5.8-4 3-4.5M7 16.5l1.7 1.3 1.6-1.3 1.7 1.3 1.7-1.3 1.6 1.3 1.7-1.3" />
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M8.5 10l2 3.3h-4zM15.5 10l2 3.3h-4z"
+        />
+      </>
+    ),
+    blog: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.3"
+          d="M6 3h11v13H8v3a2 2 0 0 1-4 0V5a2 2 0 0 1 2-2z"
+        />
+        <path d="M8 16h13v3a2 2 0 0 1-2 2H6M17 7V5a2 2 0 0 1 4 0v2zM7.5 12.5h3" />
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M12.6 5.5a3.6 3.6 0 1 0 2.4 5.2 3 3 0 0 1-2.4-5.2z"
+        />
+      </>
+    ),
+    book: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.3"
+          d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2z"
+        />
+        <path d="M7.5 3v18M19 10h2v4h-2M16.5 5.5h.01M16.5 18.5h.01M10.5 5.5h.01M10.5 18.5h.01" />
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M14.4 8a4.2 4.2 0 1 0 2.7 6.2A3.6 3.6 0 0 1 14.4 8z"
+        />
+      </>
+    ),
+    message: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.3"
+          d="M12 9l-1.8-2.5L9 9.5C7.5 9 6.5 7.5 6 5.5 3.5 7 1.7 10 1.5 14c1.4-1 2.8-1 4 .2 1.4-1.2 2.8-1 3.7.5L12 19l2.8-4.3c.9-1.5 2.3-1.7 3.7-.5 1.2-1.2 2.6-1.2 4-.2-.2-4-2-7-4.5-8.5-.5 2-1.5 3.5-3 4l-1.2-3z"
+        />
+        <path d="M10.7 11.5h.01M13.3 11.5h.01" />
+      </>
+    ),
+    globe: (
+      <>
+        <circle fill="currentColor" fillOpacity="0.3" cx="12" cy="10" r="8" />
+        <path d="M7 17l-2 4.5h14L17 17M6.8 9.5A5.3 5.3 0 0 1 11 5" />
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M14 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"
+        />
+      </>
+    ),
+    sliders: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.3"
+          d="M4 11h16c1.5 5-1 9.5-4.5 9.5h-7C5 20.5 2.5 16 4 11z"
+        />
+        <path d="M3 11h18M7 20.5L6 22.5M17 20.5l1 2M7.5 15.5c.3 1 .8 1.7 1.5 2.2" />
+        <circle cx="9" cy="6.5" r="1.8" />
+        <circle cx="14.5" cy="4.2" r="1.3" />
+        <circle fill="currentColor" stroke="none" cx="15.5" cy="8.3" r="1" />
+      </>
+    ),
+    layers: (
+      <>
+        <path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17" />
+        <path d="M12 8.5c.8.9 1.8 1.5 3 1.8-.4 1.1-.4 2.3 0 3.4-1.2.3-2.2.9-3 1.8-.8-.9-1.8-1.5-3-1.8.4-1.1.4-2.3 0-3.4 1.2-.3 2.2-.9 3-1.8zM12 4.5c1.5 1.8 3.5 3 6 3.8-.8 2.4-.8 5 0 7.4-2.5.8-4.5 2-6 3.8-1.5-1.8-3.5-3-6-3.8.8-2.4.8-5 0-7.4 2.5-.8 4.5-2 6-3.8z" />
+      </>
+    ),
+  },
 };
 
 /** Picture `name` of the menu in the set of `theme`; outlines by default. */

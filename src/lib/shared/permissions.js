@@ -269,6 +269,16 @@ export const canMessage = (from, to) =>
   (hasPermissions(from, ["CHAT_ANYONE"]) ||
     hasPermissions(to, ["CHAT_ANYONE"]));
 
+/**
+ * Groups follow the same rule: one of the members has to hold CHAT_ANYONE. A
+ * group whose last teacher left can still be read, but not written to.
+ */
+export const canMessageGroup = (members) =>
+  members.some(
+    (member) =>
+      !member.disabled && hasPermissions(member, ["CHAT_USE", "CHAT_ANYONE"]),
+  );
+
 export function roleName(role, lang) {
   const builtIn = Object.hasOwn(builtInRoles, role.code)
     ? builtInRoles[role.code].name

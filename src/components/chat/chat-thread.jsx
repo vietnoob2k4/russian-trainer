@@ -1,124 +1,97 @@
 "use client";
 
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useTrainer } from "@/providers/trainer-provider";
 import { useChat } from "@/providers/chat-provider";
-import { formatDate } from "@/lib/client/constants";
-import { chatDay, chatTime } from "@/lib/client/chat-dates";
-import { exerciseTypeLabel, pick } from "@/lib/shared/i18n";
+import { useCall } from "@/providers/call-provider";
+import { activeText, titleOf } from "@/lib/client/chat-names";
+import { useChatLog } from "@/lib/client/use-chat-log";
+import { pick } from "@/lib/shared/i18n";
 import { roleName } from "@/lib/shared/permissions";
 import { ChatAvatar } from "./chat-avatar";
+import { ChatComposer } from "./chat-composer";
+import { ChatForwardDialog } from "./chat-dialogs";
+import { ChatIcon } from "./chat-icon";
+import { ChatInfo } from "./chat-info";
+import { ChatLogView } from "./chat-log-view";
 
-/**
- * Puts the newest page into what is already shown. Ids sort by time: messages
- * that arrived while the page was loading stay, and so do older pages unless
- * something is missing in between.
- */
-function mergeLatest(shown, page) {
-  const last = page.at(-1)?.id || "";
-  const start = shown.findIndex((m) => m.id === page[0]?.id);
-  return [
-    ...shown.slice(0, Math.max(start, 0)),
-    ...page,
-    ...shown.filter((m) => m.id > last),
-  ];
-}
-const add = (list, message) =>
-  list.some((m) => m.id === message.id) ? list : [...list, message];
+const ACTIONS =
+  "reply edit forward copy pin unsend hide react jump call update".split(" ");
 
-function QuestionCard({ question: q }) {
-  const { lang } = useTrainer();
+function HeadingButton({ icon, label, onClick, ...props }) {
   return (
-    <div className="chat-question">
-      <small>
-        {q.exam} · {pick(lang, `Câu ${q.number}`, `Вопрос ${q.number}`)} ·{" "}
-        {exerciseTypeLabel(q.type, lang)}
-      </small>
-      {q.context && (
-        <details>
-          <summary>{pick(lang, "Xem ngữ liệu", "Показать текст")}</summary>
-          <p lang="ru">{q.context}</p>
-        </details>
-      )}
-      <strong lang="ru">{q.prompt}</strong>
-      <span>
-        {pick(lang, "Trả lời: ", "Ответ: ")}
-        <span lang="ru">
-          {q.answer || pick(lang, "(Chưa trả lời)", "(Нет ответа)")}
-        </span>
-      </span>
-      {q.correction && (
-        <span>
-          {pick(lang, "Đáp án: ", "Правильный ответ: ")}
-          <span lang="ru">{q.correction}</span>
-        </span>
-      )}
-    </div>
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      {...props}
+    >
+      <ChatIcon name={icon} />
+    </button>
   );
 }
 
-function dayLabel(value, lang) {
-  const day = chatDay(value, lang);
-  if (day === chatDay(Date.now(), lang))
-    return pick(lang, "Hôm nay", "Сегодня");
-  if (day === chatDay(Date.now() - 86400000, lang))
-    return pick(lang, "Hôm qua", "Вчера");
-  return day;
+/** Why nothing can be written here, and what helps. */
+function ReadOnly({ person }) {
+  const { lang } = useTrainer();
+  const { change } = useChat();
+  if (person.blocked)
+    return (
+      <p className="status-note">
+        {pick(
+          lang,
+          "Bạn đã chặn người này.",
+          "Вы заблокировали этого человека.",
+        )}{" "}
+        <button
+          type="button"
+          onClick={() => change("block", { with: person.id, blocked: false })}
+        >
+          {pick(lang, "Bỏ chặn", "Разблокировать")}
+        </button>
+      </p>
+    );
+  return (
+    <p className="status-note">
+      {person.kind === "group"
+        ? pick(
+            lang,
+            "Nhóm cần có ít nhất một giáo viên hoặc người quản lý để nhắn tin.",
+            "Чтобы писать, в группе нужен преподаватель или администратор.",
+          )
+        : pick(
+            lang,
+            "Hiện không thể nhắn tin cho tài khoản này.",
+            "Сейчас этому аккаунту нельзя написать.",
+          )}
+    </p>
+  );
 }
 
 /** One conversation. `actions` go to the end of the heading. */
-export function ChatThread({ person, onBack, actions }) {
-  const { api, user, lang } = useTrainer();
+export function ChatThread({ person, onBack, actions: extra }) {
+  const { lang, notify } = useTrainer();
   const {
-    subscribe,
-    connections,
+    change,
     markRead,
-    applyMessage,
     setActive,
-    attachment,
-    setAttachment,
+    visible,
+    target,
+    setTarget,
+    outbox,
+    typingIn,
   } = useChat();
-  const [messages, setMessages] = useState([]);
-  const [loaded, setLoaded] = useState(false);
-  // Id of the conversation's first message once a page has reached it; "" when
-  // there were none, null while unknown.
-  const [firstId, setFirstId] = useState(null);
-  const hasMore = loaded && firstId !== "" && messages[0]?.id !== firstId;
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
-  const log = useRef(null);
-  // Where to put the scroll position after the next render: stay at the end,
-  // or keep the message being read in place when older ones are added above.
-  const pinned = useRef(true);
-  const heightBefore = useRef(null);
-  const id = person.id;
-
-  useEffect(() => {
-    let cancelled = false;
-    api("/api/chat/messages", { with: id })
-      .then((page) => {
-        if (cancelled) return;
-        setError("");
-        setMessages((old) => mergeLatest(old, page.messages));
-        setFirstId((old) =>
-          page.hasMore ? old || null : page.messages[0]?.id || "",
-        );
-        setLoaded(true);
-      })
-      .catch((e) => !cancelled && setError(e.message));
-    return () => {
-      cancelled = true;
-    };
-  }, [api, id, connections]);
-
-  useEffect(
-    () =>
-      subscribe((from, message) => {
-        if (from === id) setMessages((old) => add(old, message));
-      }),
-    [subscribe, id],
-  );
+  const { enter, current } = useCall();
+  const { id, call } = person;
+  const isGroup = person.kind === "group";
+  const view = useChatLog(id);
+  // `{ type, message }` while answering or correcting a message.
+  const [mode, setMode] = useState(null);
+  const [forwarded, setForwarded] = useState(null);
+  const [goal, setGoal] = useState(null);
+  // The open part of the side panel, or null.
+  const [info, setInfo] = useState(null);
 
   useEffect(() => {
     setActive(id);
@@ -127,220 +100,214 @@ export function ChatThread({ person, onBack, actions }) {
 
   const unread = person.conversation?.unread || 0;
   useEffect(() => {
-    if (unread) markRead(id);
-  }, [id, unread, markRead]);
+    if (unread && visible) markRead(id);
+  }, [id, unread, visible, markRead]);
 
-  useLayoutEffect(() => {
-    const element = log.current;
-    if (!element) return;
-    if (heightBefore.current !== null) {
-      element.scrollTop += element.scrollHeight - heightBefore.current;
-      heightBefore.current = null;
-    } else if (pinned.current) element.scrollTop = element.scrollHeight;
-  }, [messages]);
-
-  // The on-screen keyboard makes the log shorter; the end stays in view.
+  /** Asks for a change of one message and shows how it is afterwards. */
+  async function changeMessage(action, message, body) {
+    const answer = await change(action, { with: id, id: message.id, ...body });
+    if (answer?.message) view.update(answer.message);
+    return answer;
+  }
+  async function jump(messageId) {
+    const isShown =
+      view.log.messages.some((m) => m.id === messageId) ||
+      (await view.loadAround(messageId));
+    if (isShown) setGoal({ id: messageId });
+    if (isShown === false)
+      notify(
+        pick(lang, "Tin nhắn này không còn nữa.", "Этого сообщения уже нет."),
+      );
+  }
+  const handlers = {
+    reply: (message) => setMode({ type: "reply", message }),
+    edit: (message) => setMode({ type: "edit", message }),
+    forward: setForwarded,
+    async copy({ text }) {
+      try {
+        await navigator.clipboard.writeText(text);
+        notify(pick(lang, "Đã sao chép.", "Скопировано."));
+      } catch {
+        notify(pick(lang, "Không sao chép được.", "Не удалось скопировать."));
+      }
+    },
+    pin: (message, pinned) => changeMessage("pin", message, { pinned }),
+    unsend(message) {
+      const isSure = window.confirm(
+        pick(
+          lang,
+          "Thu hồi tin nhắn này với mọi người?",
+          "Удалить это сообщение у всех?",
+        ),
+      );
+      if (isSure) void changeMessage("unsend", message);
+    },
+    async hide(message) {
+      if (await changeMessage("hide", message)) view.remove(message.id);
+    },
+    react: (message, emoji) => changeMessage("react", message, { emoji }),
+    jump,
+    call: ({ video, id: callId }, isActive) =>
+      enter(person, { video, id: isActive ? callId : undefined }),
+    update: view.update,
+  };
+  // The handlers are new with every render. Messages get one object that
+  // stays the same and calls the latest ones, so they need not render again.
+  const latest = useRef(handlers);
   useEffect(() => {
-    const element = log.current;
-    const observer = new ResizeObserver(() => {
-      if (pinned.current) element.scrollTop = element.scrollHeight;
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+    latest.current = handlers;
+  });
+  const actions = useMemo(
+    () =>
+      Object.fromEntries(
+        ACTIONS.map((name) => [
+          name,
+          (...values) => latest.current[name](...values),
+        ]),
+      ),
+    [],
+  );
 
-  async function loadOlder() {
-    setSending(true);
-    try {
-      const page = await api("/api/chat/messages", {
-        with: id,
-        before: messages[0].id,
-      });
-      heightBefore.current = log.current.scrollHeight;
-      setMessages((old) => [...page.messages, ...old]);
-      if (!page.hasMore) setFirstId(page.messages[0]?.id);
-      setError("");
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setSending(false);
-    }
-  }
-  async function send(e) {
-    e?.preventDefault();
-    if (sending || !text.trim()) return;
-    setSending(true);
-    setError("");
-    try {
-      const { message } = await api("/api/chat/send", {
-        with: id,
-        text,
-        ...(attachment
-          ? {
-              question: {
-                attemptId: attachment.attemptId,
-                index: attachment.index,
-              },
-            }
-          : {}),
-      });
-      pinned.current = true;
-      setText("");
-      setAttachment(null);
-      // Usually already here through the live connection.
-      setMessages((old) => add(old, message));
-      applyMessage(id, message);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSending(false);
-    }
-  }
+  // A message chosen in the list or in a notification.
+  const goThere = useEffectEvent((messageId) => {
+    setTarget(null);
+    void jump(messageId);
+  });
+  const wanted = target?.with === id && view.log.loaded ? target.id : null;
+  useEffect(() => {
+    if (wanted) goThere(wanted);
+  }, [wanted]);
+
+  const status = isGroup
+    ? pick(
+        lang,
+        `${person.members.length} thành viên`,
+        `Участников: ${person.members.length}`,
+      )
+    : [
+        person.roles.map((r) => roleName(r, lang)).join(", "),
+        activeText(person, lang),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+  const infoText = pick(lang, "Thông tin cuộc trò chuyện", "О чате");
+  const isElsewhere = call && call.id !== current?.id;
   return (
     <div className="chat-thread">
-      <div className="chat-heading">
-        <button
-          type="button"
-          className="chat-back"
-          aria-label={pick(lang, "Về danh sách", "К списку")}
-          onClick={onBack}
-        >
-          ←
-        </button>
-        <ChatAvatar person={person} />
-        <div className="chat-heading-text">
-          <h2>{person.username}</h2>
-          <p>
-            {person.roles.map((r) => roleName(r, lang)).join(", ")}
-            {person.online && ` · ${pick(lang, "đang online", "в сети")}`}
-          </p>
-        </div>
-        {actions}
-      </div>
-      <div
-        className="chat-log"
-        ref={log}
-        role="log"
-        tabIndex={0}
-        aria-label={pick(
-          lang,
-          `Trò chuyện với ${person.username}`,
-          `Переписка с ${person.username}`,
-        )}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          pinned.current =
-            el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-        }}
-      >
-        {hasMore && (
-          <button className="secondary" disabled={sending} onClick={loadOlder}>
-            {pick(lang, "Xem tin cũ hơn", "Более ранние")}
+      <div className="chat-main" data-chat-theme={person.theme}>
+        <div className="chat-heading">
+          <button
+            type="button"
+            className="chat-back"
+            aria-label={pick(lang, "Về danh sách", "К списку")}
+            onClick={onBack}
+          >
+            ←
           </button>
-        )}
-        {!loaded && !error && (
-          <p className="chat-hint" role="status">
-            {pick(lang, "Đang tải…", "Загрузка…")}
-          </p>
-        )}
-        {loaded && !messages.length && (
-          <div className="chat-empty">
-            <span className="chat-hero" aria-hidden="true" />
-            <p>
-              {pick(
-                lang,
-                "Chưa có tin nhắn nào. Hãy gửi lời chào!",
-                "Сообщений пока нет. Напишите первым!",
-              )}
-            </p>
-          </div>
-        )}
-        {messages.map((m, i) => (
-          <Fragment key={m.id}>
-            {(i === 0 ||
-              chatDay(messages[i - 1].createdAt) !== chatDay(m.createdAt)) && (
-              <p className="chat-day">
-                <span>{dayLabel(m.createdAt, lang)}</span>
-              </p>
-            )}
-            <article
-              className={`chat-message ${m.from === user.id ? "own" : ""}`}
-            >
-              {m.question && <QuestionCard question={m.question} />}
-              <p>{m.text}</p>
-              <time
-                dateTime={m.createdAt}
-                title={formatDate(m.createdAt, lang)}
-              >
-                {chatTime(m.createdAt, lang)}
-              </time>
-            </article>
-          </Fragment>
-        ))}
-      </div>
-      {error && (
-        <div className="error" role="alert">
-          {error}
-        </div>
-      )}
-      {person.canSend ? (
-        <form className="chat-form" onSubmit={send}>
-          {attachment && (
-            <div className="chat-attachment">
-              <span>
-                {pick(
-                  lang,
-                  `Kèm câu ${attachment.index + 1}: `,
-                  `Вопрос ${attachment.index + 1}: `,
-                )}
-                <span lang="ru">{attachment.prompt}</span>
-              </span>
+          <ChatAvatar person={person} />
+          <div className="chat-heading-text">
+            <h2>
               <button
                 type="button"
-                className="secondary"
-                aria-label={pick(lang, "Bỏ đính kèm", "Убрать вопрос")}
-                onClick={() => setAttachment(null)}
+                title={infoText}
+                onClick={() => setInfo(info ? null : "main")}
               >
-                ×
+                {titleOf(person)}
               </button>
-            </div>
-          )}
-          <textarea
-            value={text}
-            maxLength={2000}
-            rows={2}
-            aria-label={pick(lang, "Nội dung tin nhắn", "Текст сообщения")}
-            placeholder={pick(lang, "Nhập tin nhắn…", "Напишите сообщение…")}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              // Enter also confirms a word in Vietnamese input methods.
-              if (
-                e.key === "Enter" &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
-              )
-                send(e);
-            }}
-          />
+            </h2>
+            <p>{status}</p>
+          </div>
+          <div className="chat-actions">
+            {person.canSend && (
+              <>
+                <HeadingButton
+                  icon="phone"
+                  label={pick(lang, "Gọi thoại", "Позвонить")}
+                  disabled={!!current}
+                  onClick={() => enter(person, { id: call?.id })}
+                />
+                <HeadingButton
+                  icon="video"
+                  label={pick(lang, "Gọi video", "Видеозвонок")}
+                  disabled={!!current}
+                  onClick={() => enter(person, { video: true, id: call?.id })}
+                />
+              </>
+            )}
+            <HeadingButton
+              icon="info"
+              className="chat-info-button"
+              label={infoText}
+              aria-expanded={!!info}
+              onClick={() => setInfo(info ? null : "main")}
+            />
+            {extra}
+          </div>
+        </div>
+        {isElsewhere && person.canSend && (
+          <div className="chat-bar is-call">
+            <ChatIcon name={call.video ? "video" : "phone"} />
+            <span>
+              {pick(lang, "Đang có cuộc gọi", "Идёт звонок")} ·{" "}
+              {call.peers.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => enter(person, { video: call.video, id: call.id })}
+            >
+              {pick(lang, "Tham gia", "Присоединиться")}
+            </button>
+          </div>
+        )}
+        {person.pins.length > 0 && (
           <button
-            className="chat-send"
-            aria-label={pick(lang, "Gửi", "Отправить")}
-            title={pick(lang, "Gửi (Enter)", "Отправить (Enter)")}
-            disabled={sending || !text.trim()}
+            type="button"
+            className="chat-bar"
+            onClick={() => setInfo("pins")}
           >
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M3.4 20.4 21.6 12 3.4 3.6l-.1 6.6L15 12 3.3 13.8z" />
-            </svg>
+            <ChatIcon name="pin" />
+            <span>
+              {pick(
+                lang,
+                `${person.pins.length} tin nhắn đã ghim`,
+                `Закреплено: ${person.pins.length}`,
+              )}
+            </span>
           </button>
-        </form>
-      ) : (
-        <p className="status-note">
-          {pick(
-            lang,
-            "Hiện không thể nhắn tin cho tài khoản này.",
-            "Сейчас этому аккаунту нельзя написать.",
-          )}
-        </p>
+        )}
+        <ChatLogView
+          person={person}
+          view={view}
+          target={goal}
+          pending={outbox.items.filter((item) => item.with === id)}
+          typing={typingIn(id)}
+          actions={actions}
+          outbox={outbox}
+        />
+        {person.canSend ? (
+          <ChatComposer
+            person={person}
+            mode={mode}
+            onMode={setMode}
+            onSend={(content, files) => outbox.send(id, content, files)}
+            onEdit={(message, text) =>
+              text.trim() !== message.text &&
+              changeMessage("edit", message, { text })
+            }
+          />
+        ) : (
+          <ReadOnly person={person} />
+        )}
+      </div>
+      {info && (
+        <ChatInfo person={person} view={info} onView={setInfo} onJump={jump} />
+      )}
+      {forwarded && (
+        <ChatForwardDialog
+          person={person}
+          message={forwarded}
+          onClose={() => setForwarded(null)}
+        />
       )}
     </div>
   );

@@ -1,0 +1,168 @@
+/* The moving scenery of the top bar (`.topbar-scene` in season.css) behind the
+   header and the footer of the login page. This page is dark in all themes but
+   the first, so there it is night. */
+.auth-page {
+  /* The light over the horizon. */
+  --auth-glow: #f6d9ca;
+}
+[data-theme="red-gold"] .auth-page {
+  --auth-glow: #a92f2c;
+}
+[data-theme="christmas"] .auth-page {
+  --auth-glow: #1f7a59;
+}
+[data-theme="tet"] .auth-page {
+  --auth-glow: #c93a24;
+}
+[data-theme="halloween"] .auth-page {
+  --auth-glow: #5c2c7e;
+}
+.auth-page .topbar-scene {
+  --sky: linear-gradient(90deg, var(--auth-paper) 10%, var(--auth-glow) 150%);
+}
+[data-theme="red-gold"] .auth-page .topbar-scene {
+  --land: url("/images/topbar/red-gold-night.svg");
+}
+[data-theme="christmas"] .auth-page .topbar-scene {
+  --land: url("/images/topbar/christmas-night.svg");
+}
+[data-theme="tet"] .auth-page .topbar-scene {
+  --land: url("/images/topbar/tet-night.svg");
+}
+[data-theme="halloween"] .auth-page .topbar-scene {
+  --land: url("/images/topbar/halloween-night.svg");
+  --bat: #a57bdc;
+}
+.auth-page .season-fall-red-gold i::before {
+  color: #ffd67a;
+}
+
+/* Clear sky behind the logo and a haze behind the buttons. */
+.auth-topbar .topbar-scene::after {
+  mask-image: linear-gradient(
+    90deg,
+    #000 190px,
+    transparent 380px calc(100% - 620px),
+    rgba(0, 0, 0, 0.8) calc(100% - 470px)
+  );
+}
+/* Lit up, in the gap between the logo and the buttons. */
+.auth-topbar .topbar-scene-hang i {
+  --at: 0.06;
+  left: calc(230px + (100% - 760px) * var(--at));
+  z-index: 1;
+  filter: drop-shadow(0 0 7px rgba(255, 205, 90, 0.55));
+}
+.auth-topbar .topbar-scene-hang i:nth-child(2) {
+  --at: 0.36;
+}
+.auth-topbar .topbar-scene-hang i:nth-child(3) {
+  --at: 0.66;
+}
+.auth-topbar .topbar-scene-hang i:nth-child(4) {
+  --at: 0.96;
+}
+
+/* The page runs down into the horizon. The land is half as large again as in
+   the header, with a smaller and paler one behind it. */
+.auth-footer {
+  --tile: 1080px;
+}
+.auth-footer .topbar-scene {
+  --sky: linear-gradient(transparent, var(--auth-glow));
+}
+.auth-footer .topbar-scene span {
+  margin: 0;
+}
+.auth-footer .topbar-scene::after,
+.auth-footer .topbar-scene-hang {
+  display: none;
+}
+.auth-footer .topbar-scene-land {
+  width: calc(100% + var(--tile));
+  height: 96px;
+  background-size: auto 100%;
+}
+.auth-footer .topbar-scene::before {
+  content: "";
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  width: calc(100% + 720px);
+  height: 64px;
+  background: var(--land) -300px 100% / 720px 64px repeat-x;
+  opacity: 0.34;
+  mask-image: linear-gradient(#000 70%, transparent);
+  clip-path: inset(2px 0 0);
+}
+.auth-footer .topbar-scene .season-fall {
+  left: 0;
+  width: 33.4%;
+}
+/* In the middle they fall from below the words. */
+.auth-footer .topbar-scene .season-fall:nth-of-type(3) {
+  top: 72px;
+  left: 33.3%;
+}
+.auth-footer .topbar-scene .season-fall:nth-of-type(4) {
+  left: 66.6%;
+}
+
+/* No gap is left between them here. */
+@media (max-width: 900px) {
+  .auth-topbar .topbar-scene::after {
+    mask-image: linear-gradient(90deg, #000 190px, rgba(0, 0, 0, 0.7) 320px);
+  }
+}
+@media (max-width: 760px) {
+  .auth-topbar .topbar-scene::after {
+    mask-image: linear-gradient(90deg, #000 136px, rgba(0, 0, 0, 0.7) 210px);
+  }
+  .auth-footer {
+    --tile: 720px;
+  }
+  .auth-footer .topbar-scene-land {
+    height: 64px;
+  }
+  .auth-footer .topbar-scene .season-fall {
+    top: 60px;
+  }
+}
+
+/* The land rises and the line is written; then the land drifts by, the near one
+   faster than the far one. The bar itself stays put: signed-in people see this
+   page for a moment whenever they reload. */
+@media (prefers-reduced-motion: no-preference) {
+  .auth-page .topbar-scene-land {
+    animation:
+      topbar-land 90s linear infinite,
+      auth-land-in 1.1s cubic-bezier(0.2, 0.8, 0.3, 1) 0.35s backwards;
+  }
+  .auth-footer .topbar-scene-land {
+    animation-name: auth-land, auth-land-in;
+  }
+  .auth-footer .topbar-scene::before {
+    animation: topbar-land 150s linear infinite;
+  }
+  .auth-footer p {
+    animation: auth-write 1.5s ease-in-out 0.6s backwards;
+  }
+}
+@keyframes auth-land-in {
+  from {
+    translate: 0 100%;
+  }
+}
+@keyframes auth-land {
+  to {
+    transform: translateX(calc(-1 * var(--tile)));
+  }
+}
+@keyframes auth-write {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}

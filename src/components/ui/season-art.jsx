@@ -1,11 +1,27 @@
-/** Moving parts of each picture; they hang from the still `base` layer. */
-const SWINGING = {
-  tet: ["lanterns"],
-  christmas: ["ball-1", "ball-2"],
+/**
+ * The seasonal themes: the moving parts of each picture, which hang from its
+ * still `base` layer, and the words beside it in Vietnamese and Russian.
+ */
+export const SEASONS = {
+  tet: {
+    swinging: ["lanterns"],
+    greeting: ["Chúc mừng Năm mới", "С праздником Тет!"],
+    mood: ["Sắc xuân rạng rỡ", "Весна и удача"],
+  },
+  christmas: {
+    swinging: ["ball-1", "ball-2"],
+    greeting: ["Giáng sinh an lành", "С Рождеством!"],
+    mood: ["Mùa đông nước Nga", "Зимнее настроение"],
+  },
+  halloween: {
+    swinging: ["pumpkin", "ghost"],
+    greeting: ["Halloween vui vẻ", "С Хэллоуином!"],
+    mood: ["Đêm trăng bí ngô", "Тыквы и луна"],
+  },
 };
 const FLAKES = 7;
 
-/** Petals, snow, stars or letters falling over the box it is placed in. */
+/** Petals, snow, leaves, stars or letters falling over the box it is in. */
 export function SeasonFall({ theme }) {
   return (
     <span className={`season-fall season-fall-${theme}`}>
@@ -17,9 +33,9 @@ export function SeasonFall({ theme }) {
 }
 
 /**
- * The picture of the Tết or Christmas theme, with swinging lanterns or baubles
- * and petals or snow falling over the card it stands in. That card carries the
- * class `season-card`. Decoration only: hide it from assistive technology.
+ * The picture of a seasonal theme, with its swinging parts and petals, snow or
+ * leaves falling over the card it stands in. That card carries the class
+ * `season-card`. Decoration only: hide it from assistive technology.
  */
 export function SeasonArt({ theme, className = "" }) {
   const layer = (name) => `/images/season/${theme}-${name}.webp`;
@@ -27,7 +43,7 @@ export function SeasonArt({ theme, className = "" }) {
     <>
       <SeasonFall theme={theme} />
       <span className={`season-art ${className}`}>
-        {SWINGING[theme].map((name) => (
+        {SEASONS[theme].swinging.map((name) => (
           <img
             key={name}
             src={layer(name)}

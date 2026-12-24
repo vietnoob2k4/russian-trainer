@@ -7,12 +7,14 @@ import { BrandLogo } from "@/components/layout/brand-logo";
 import { LanguageSwitch } from "@/components/layout/language-switch";
 import { TopbarScene } from "@/components/layout/topbar-scene";
 import { ThemeSwitch } from "@/components/layout/theme-switch";
+import { MailMenu } from "@/components/layout/mail-menu";
+import { NotificationMenu } from "@/components/layout/notification-menu";
 import { UserAvatarBadge, UserMenu } from "@/components/layout/user-menu";
 import { AccountSecurityDialog } from "@/components/layout/account-security-dialog";
 import { useTrainer } from "@/providers/trainer-provider";
 import { useChat } from "@/providers/chat-provider";
 import { useRussoTheme } from "@/lib/client/theme";
-import { SeasonArt } from "@/components/ui/season-art";
+import { SEASONS, SeasonArt } from "@/components/ui/season-art";
 import {
   adminSections,
   canUseStudyRoutes,
@@ -449,6 +451,7 @@ export function AdminShell({ children }) {
   const trainer = useTrainer();
   const chat = useChat();
   const theme = useRussoTheme();
+  const season = SEASONS[theme];
   const menu = useMenuSize();
   const [menuQuery, setMenuQuery] = useState("");
   const {
@@ -722,20 +725,12 @@ export function AdminShell({ children }) {
           </Suspense>
         </div>
 
-        {(theme === "christmas" || theme === "tet") && (
+        {season && (
           <div className="admin-sidebar-season season-card" aria-hidden="true">
             <SeasonArt theme={theme} className="admin-sidebar-season-img" />
             <div className="admin-sidebar-season-text">
-              <strong>
-                {theme === "christmas"
-                  ? pick(lang, "Giáng sinh an lành", "С Рождеством!")
-                  : pick(lang, "Chúc mừng Năm mới", "С праздником Тет!")}
-              </strong>
-              <span>
-                {theme === "christmas"
-                  ? pick(lang, "Mùa đông nước Nga", "Зимнее настроение")
-                  : pick(lang, "Sắc xuân rạng rỡ", "Весна и удача")}
-              </span>
+              <strong>{pick(lang, ...season.greeting)}</strong>
+              <span>{pick(lang, ...season.mood)}</span>
             </div>
           </div>
         )}
@@ -814,6 +809,8 @@ export function AdminShell({ children }) {
           <div className="admin-topbar-right">
             <LanguageSwitch compact />
             <ThemeSwitch compact />
+            <MailMenu />
+            <NotificationMenu />
             <UserMenu />
           </div>
         </header>

@@ -3,10 +3,12 @@ import { MongoClient } from "mongodb";
 import { profiles } from "../../shared/exercise-types.js";
 import { createAccountStore } from "../auth/accounts.mjs";
 import { createProfileStore } from "../auth/profile-store.mjs";
+import { DEFAULT_STORAGE_MB, createChatFiles } from "../chat/chat-files.mjs";
 import { createChatStore } from "../chat/chat-store.mjs";
 import { createAdminStore } from "../admin/admin.mjs";
 import { createBlogStore } from "../blog/blog-store.mjs";
 import { createFeedbackStore } from "../blog/feedback-store.mjs";
+import { createNotificationStore } from "../notifications/notification-store.mjs";
 import { questionContentOf, questionRevisionId } from "./question-hash.mjs";
 
 export { questionContentOf, questionRevisionId };
@@ -79,6 +81,15 @@ export async function connectDatabase(username, password) {
     await profile.initialize();
     const chat = createChatStore(db);
     await chat.initialize();
+    const chatFiles = createChatFiles(db, {
+      maxBytes:
+        (Number(process.env.CHAT_STORAGE_MB) || DEFAULT_STORAGE_MB) *
+        1024 *
+        1024,
+    });
+    await chatFiles.initialize();
+    const notifications = createNotificationStore(db);
+    await notifications.initialize();
     const admin = createAdminStore(db);
     await admin.initialize();
     return {
@@ -88,6 +99,8 @@ export async function connectDatabase(username, password) {
       feedback,
       profile,
       chat,
+      chatFiles,
+      notifications,
       admin,
       forUser: (id) => createExamStore(db, `app-user:${id}`),
       close: () => client.close(),

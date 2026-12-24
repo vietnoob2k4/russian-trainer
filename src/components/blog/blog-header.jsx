@@ -5,6 +5,9 @@ import Link from "next/link";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { useTrainer } from "@/providers/trainer-provider";
 import { ThemeSwitch } from "@/components/layout/theme-switch";
+import { MailMenu } from "@/components/layout/mail-menu";
+import { NotificationMenu } from "@/components/layout/notification-menu";
+import { TopbarScene } from "@/components/layout/topbar-scene";
 import { useRussoTheme } from "@/lib/client/theme";
 import { LanguageSwitch } from "@/components/layout/language-switch";
 import { pick } from "@/lib/shared/i18n";
@@ -56,6 +59,7 @@ export function BlogHeader({
 
   return (
     <header className="blog-header">
+      <TopbarScene theme={theme} />
       <div className="blog-header-inner">
         <div className={`blog-brand-group${showBackToBlog ? " has-back" : ""}`}>
           <Link
@@ -117,6 +121,8 @@ export function BlogHeader({
         <div className="blog-header-actions">
           <LanguageSwitch compact />
           <ThemeSwitch />
+          <MailMenu />
+          <NotificationMenu />
           <Link className="primary blog-portal-btn" href={portalHref}>
             <span className="label-full">
               {portalLabel}

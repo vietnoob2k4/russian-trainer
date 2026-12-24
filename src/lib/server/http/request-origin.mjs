@@ -13,6 +13,18 @@ export function handshakeRequest({ headers, url, socket }) {
   });
 }
 
+/** The origin the visitor sees; Next.js turns `request.url` into localhost. */
+export function publicOrigin(request, env = process.env) {
+  const url = new URL(request.url);
+  const host = request.headers.get("host") || url.host;
+  const external = env.RENDER_EXTERNAL_URL || env.PUBLIC_ORIGIN;
+  if (URL.canParse(external)) {
+    const configured = new URL(external);
+    if (host === configured.host) return configured.origin;
+  }
+  return `${url.protocol}//${host}`;
+}
+
 export function hasSameOrigin(request, env = process.env) {
   const origin = request.headers.get("origin");
   if (!origin) return true;

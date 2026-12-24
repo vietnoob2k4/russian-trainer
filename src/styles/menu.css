@@ -105,6 +105,9 @@ button.admin-menu-search svg {
   [data-theme="tet"] .admin-sidebar {
     --flyout: #a5151c;
   }
+  [data-theme="halloween"] .admin-sidebar {
+    --flyout: #371a5e;
+  }
   .is-sizing-menu .admin-sidebar {
     transition: none;
   }

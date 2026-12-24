@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
+import { TopbarScene } from "@/components/layout/topbar-scene";
 import { useRussoTheme } from "@/lib/client/theme";
 import { getBlogData, localizeBlogPost } from "@/lib/shared/blog-posts-ru";
 import { pick } from "@/lib/shared/i18n";
@@ -327,6 +328,7 @@ export function BlogPostScreen({ post, related: initialRelated = [] }) {
       </div>
 
       <footer className="blog-footer">
+        <TopbarScene theme={theme} />
         <div className="blog-footer-inner">
           <Link href="/">
             {pick(lang, "← Quay lại Blog tiếng Nga", "← Назад в блог")}

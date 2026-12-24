@@ -858,6 +858,9 @@ a {
 [data-theme="tet"] .auth-page .brand-logo {
   color: #ffe066;
 }
+[data-theme="halloween"] .auth-page .brand-logo {
+  color: #ffb454;
+}
 @media (max-width: 1400px) {
   .sidebar .brand-logo {
     --brand-symbol-size: 35px;
@@ -2397,18 +2400,19 @@ nav .nav-item {
 }
 .auth-page .auth-social,
 .auth-page .auth-christmas,
-.auth-page .auth-tet {
+.auth-page .auth-tet,
+.auth-page .auth-halloween {
   display: none;
 }
 .auth-topbar {
+  position: relative;
+  /* Its theme menu opens over the page. */
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  width: calc(100% - 80px);
-  max-width: 1360px;
-  margin: 0 auto;
-  padding: 24px 0;
+  padding: 12px clamp(20px, 2.4vw, 48px);
   border-bottom: 1px solid var(--line);
 }
 .auth-topbar-left,
@@ -2459,8 +2463,9 @@ main.auth-stage {
   justify-content: center;
   width: 100%;
   max-width: 1440px;
+  min-height: 0;
   margin: 0 auto;
-  padding: 54px 40px 46px;
+  padding: 36px 40px 28px;
 }
 .auth-modal {
   display: grid;
@@ -2684,6 +2689,51 @@ main.auth-stage {
   font-weight: 400;
   line-height: 1;
 }
+/* Google's own colours, the same in every theme: they are part of its brand. */
+.google-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 1px solid #747775;
+  border-radius: 9px;
+  background: #fff;
+  color: #1f1f1f;
+  font:
+    500 16px/20px "Google Sans",
+    Roboto,
+    Arial,
+    sans-serif;
+  text-decoration: none;
+}
+.google-btn:hover {
+  background: #f2f2f2;
+}
+.google-btn svg {
+  flex: none;
+}
+.auth-google {
+  margin-top: 16px;
+  text-align: center;
+}
+.auth-google .tiny {
+  margin: 10px 0 0;
+}
+.auth-or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 16px;
+  font-size: 14px;
+}
+.auth-or::before,
+.auth-or::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
 .auth-form-note {
   margin-top: 32px;
   padding-top: 23px;
@@ -2775,16 +2825,15 @@ main.auth-stage {
   }
 }
 footer.auth-footer {
-  width: calc(100% - 80px);
-  max-width: 1360px;
-  margin: 0 auto;
-  padding: 17px 0 22px;
-  border-top: 1px solid var(--line);
-  text-align: center;
+  position: relative;
+  isolation: isolate;
+  /* The words stand above the skyline of login-scene.css. */
+  padding: 14px 24px 100px;
   color: var(--ink);
 }
 .auth-footer p {
-  margin: 0;
+  width: fit-content;
+  margin: 0 auto;
   font:
     italic 23px/1.4 Georgia,
     serif;
@@ -2796,11 +2845,8 @@ footer.auth-footer {
 }
 
 @media (max-width: 1100px) and (min-width: 761px) {
-  .auth-topbar {
-    width: calc(100% - 48px);
-  }
   main.auth-stage {
-    padding: 36px 24px;
+    padding: 36px 24px 28px;
   }
   .auth-modal {
     gap: 26px;
@@ -2836,9 +2882,7 @@ footer.auth-footer {
 }
 @media (max-width: 760px) {
   .auth-topbar {
-    position: relative;
-    width: calc(100% - 40px);
-    padding: 18px 0;
+    padding: 14px 20px;
   }
   .auth-topbar-actions {
     gap: 12px;
@@ -2851,11 +2895,11 @@ footer.auth-footer {
   .auth-back-link {
     position: absolute;
     top: calc(100% + 12px);
-    left: 0;
+    left: 20px;
     font-size: 13px;
   }
   main.auth-stage {
-    padding: 54px 20px 36px;
+    padding: 54px 20px 28px;
   }
   .auth-modal {
     max-width: 460px;
@@ -2876,7 +2920,7 @@ footer.auth-footer {
   }
   .auth-art {
     margin-top: 8px;
-    height: 138px;
+    height: 96px;
     overflow: hidden;
   }
   .auth-illustration {
@@ -2924,8 +2968,7 @@ footer.auth-footer {
     padding: 24px 20px;
   }
   footer.auth-footer {
-    width: calc(100% - 40px);
-    padding: 16px 0 22px;
+    padding: 14px 20px 74px;
   }
   .auth-footer p {
     font-size: 20px;
@@ -2971,7 +3014,7 @@ footer.auth-footer {
   .auth-page
   .theme-dropdown-compact
   .theme-dropdown-trigger {
-  background: rgba(255, 223, 112, 0.16);
+  background: rgba(107, 18, 32, 0.6);
   color: #ffe4a6;
   border-color: var(--line);
 }
@@ -3208,7 +3251,7 @@ footer.auth-footer {
   mix-blend-mode: normal;
 }
 [data-theme="tet"] .auth-page .theme-dropdown-compact .theme-dropdown-trigger {
-  background: rgba(214, 40, 40, 0.55);
+  background: rgba(125, 12, 19, 0.6);
   color: #ffe57f;
   border-color: rgba(255, 212, 59, 0.6);
 }
@@ -3289,6 +3332,113 @@ footer.auth-footer {
 [data-theme="tet"] .auth-form-note {
   border-top-color: rgba(255, 212, 59, 0.28);
   color: #ffd9c7;
+}
+
+/* ===== Login / Auth page: Halloween ===== */
+[data-theme="halloween"] .auth-page {
+  --red: #ffb454;
+  --red-dark: #ffd08a;
+  --ink: #fbf3ff;
+  --muted: #d9c6ee;
+  --line: rgba(203, 166, 240, 0.34);
+  --soft: rgba(95, 48, 150, 0.5);
+  --gold: #ffb347;
+  --auth-paper: #1f1033;
+}
+[data-theme="halloween"] .auth-page .auth-default {
+  display: none;
+}
+[data-theme="halloween"] .auth-page .auth-halloween {
+  display: block;
+}
+[data-theme="halloween"] .auth-illustration {
+  mix-blend-mode: normal;
+}
+[data-theme="halloween"]
+  .auth-page
+  .theme-dropdown-compact
+  .theme-dropdown-trigger {
+  background: rgba(95, 48, 150, 0.45);
+  color: #ffd9a6;
+  border-color: rgba(255, 174, 84, 0.55);
+}
+[data-theme="halloween"] .auth-page .theme-dropdown-compact .theme-caret {
+  color: #ffb454;
+}
+[data-theme="halloween"] .auth-skill-card {
+  background: rgba(58, 27, 99, 0.62);
+  border-color: rgba(255, 174, 84, 0.4);
+  box-shadow: 0 4px 14px rgba(10, 4, 20, 0.3);
+}
+[data-theme="halloween"] .auth-skill-card:hover {
+  background: rgba(78, 40, 128, 0.82);
+  border-color: #ffb454;
+}
+[data-theme="halloween"] .auth-skill-card .auth-skill-icon {
+  background: rgba(249, 139, 43, 0.2);
+  border: 1px solid rgba(255, 174, 84, 0.45);
+  color: #ffc27a;
+}
+[data-theme="halloween"] .auth-form-pane,
+[data-theme="halloween"] .auth-card {
+  --red: #ffb454;
+  --red-dark: #ffd08a;
+  --ink: #fdf7ff;
+  --muted: #d9c6ee;
+  --line: rgba(203, 166, 240, 0.38);
+  --soft: rgba(249, 139, 43, 0.16);
+  --auth-paper: #1d0d33;
+  color: var(--ink);
+  background: linear-gradient(180deg, #37195f 0%, #1d0d33 100%);
+  border: 1.5px solid #f98b2b;
+  box-shadow: 0 24px 60px rgba(8, 3, 18, 0.5);
+}
+[data-theme="halloween"] .auth-form-head .eyebrow,
+[data-theme="halloween"] .auth-form-head h1,
+[data-theme="halloween"] .auth-card .eyebrow,
+[data-theme="halloween"] .auth-card h1 {
+  color: #ffc27a;
+}
+[data-theme="halloween"] .auth-page .primary {
+  color: #24123d;
+  background: linear-gradient(135deg, #ffb24d 0%, #f27a17 100%);
+  border-color: #ffb24d;
+}
+[data-theme="halloween"] .auth-page .primary:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+[data-theme="halloween"] .auth-form-pane .secondary,
+[data-theme="halloween"] .auth-card .secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(203, 166, 240, 0.45);
+  color: #fdf7ff;
+}
+[data-theme="halloween"] .auth-login-form input,
+[data-theme="halloween"] .auth-setup-card input {
+  background: rgba(20, 8, 38, 0.55);
+  border-color: rgba(203, 166, 240, 0.48);
+  color: #fdf7ff;
+}
+[data-theme="halloween"] .auth-login-form input::placeholder,
+[data-theme="halloween"] .auth-setup-card input::placeholder {
+  color: rgba(226, 209, 245, 0.66);
+}
+[data-theme="halloween"] .auth-login-form input:focus,
+[data-theme="halloween"] .auth-setup-card input:focus {
+  border-color: #ffb454;
+  outline-color: rgba(255, 180, 84, 0.26);
+}
+[data-theme="halloween"] .auth-forgot-link,
+[data-theme="halloween"] .auth-inline-back {
+  color: #ffb454;
+}
+[data-theme="halloween"] .auth-page .auth-eye-btn {
+  background: transparent;
+  color: #fbf3ff;
+}
+[data-theme="halloween"] .auth-form-note {
+  border-top-color: rgba(203, 166, 240, 0.28);
+  color: #d9c6ee;
 }
 
 a.primary,
@@ -4013,15 +4163,39 @@ main.blog-main {
   font-size: clamp(24px, 3vw, 29px);
   letter-spacing: -0.6px;
 }
+.blog-search {
+  width: min(360px, 100%);
+}
 .blog-search input {
-  width: min(320px, 100%);
-  min-width: 240px;
+  width: 100%;
   padding: 10px 16px;
   border: 1px solid var(--blog-line);
   border-radius: 999px;
   background: var(--blog-surface);
   color: var(--blog-ink);
   font-size: 13.5px;
+}
+.blog-search-status {
+  margin: 0;
+  color: var(--blog-muted);
+  font-size: 13.5px;
+}
+.blog-search-status:not(:empty) {
+  margin-bottom: 16px;
+}
+.blog-card mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: rgba(255, 200, 60, 0.38);
+  color: inherit;
+}
+.blog-card-match {
+  margin: 0 0 12px;
+  padding-left: 10px;
+  border-left: 2px solid var(--blog-line);
+  color: var(--blog-muted);
+  font-size: 13px;
+  line-height: 1.5;
 }
 .blog-tabs {
   display: flex;
@@ -5037,9 +5211,15 @@ footer.blog-footer {
   padding: 5px 8px;
   font-size: 11px;
 }
-.auth-page .lang-switch {
-  background: transparent;
+/* The login page has light text on its dark themes, so the pale switch of
+   themes.css, which loads later, must not come back here. */
+.auth-page .auth-topbar .lang-switch {
+  background: color-mix(in srgb, var(--auth-paper) 70%, transparent);
   border-color: var(--line);
+}
+.auth-page .auth-topbar .lang-switch button:hover:not(.active) {
+  background: var(--soft);
+  color: var(--ink);
 }
 .auth-page .lang-switch button {
   color: var(--muted);
@@ -5068,6 +5248,16 @@ footer.blog-footer {
 [data-theme="tet"] .auth-page .lang-switch button.active {
   background: #ffe066;
   color: #780a10;
+}
+[data-theme="halloween"] .auth-page .lang-switch {
+  border-color: rgba(203, 166, 240, 0.45);
+}
+[data-theme="halloween"] .auth-page .lang-switch button {
+  color: #d9c6ee;
+}
+[data-theme="halloween"] .auth-page .lang-switch button.active {
+  background: #ffb454;
+  color: #24123d;
 }
 .blog-level-tabs {
   margin-top: -6px;
@@ -5398,6 +5588,19 @@ footer.blog-footer {
 .dash-muted-note {
   margin: 0;
   color: var(--muted);
+}
+.blog-theme-vocab {
+  margin-bottom: 36px;
+}
+.blog-theme-vocab .blog-section-head p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--blog-muted);
+}
+.blog-theme-vocab-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 .blog-vocab-grid {
   display: grid;

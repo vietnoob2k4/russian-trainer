@@ -40,6 +40,15 @@ const THEME_OPTIONS = [
     symbol: "🏮",
     image: "/images/menu-tet.png",
   },
+  {
+    id: "halloween",
+    label: "Halloween",
+    labelRu: "Хэллоуин",
+    description: "Đêm bí ngô",
+    descriptionRu: "тыквы и луна",
+    symbol: "🎃",
+    image: "/images/menu-halloween.png",
+  },
 ];
 
 /**

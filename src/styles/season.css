@@ -1,4 +1,4 @@
-/* The living picture of the Tết and Christmas themes. */
+/* The living picture of the seasonal themes. */
 .season-card {
   position: relative;
   overflow: hidden;
@@ -18,7 +18,7 @@
   height: 100%;
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.26));
 }
-/* Warm light behind the lanterns and baubles. */
+/* Warm light behind the lanterns, baubles and pumpkins. */
 .season-art::before {
   content: "";
   position: absolute;
@@ -40,6 +40,12 @@
 }
 .season-swing-ball-2 {
   transform-origin: 63.3% 35.2%;
+}
+.season-swing-pumpkin {
+  transform-origin: 40% 16%;
+}
+.season-swing-ghost {
+  transform-origin: 72% 21.5%;
 }
 
 .season-card > .season-fall {
@@ -71,6 +77,49 @@
 .season-fall-christmas i::before {
   border-radius: 50%;
   background: radial-gradient(#fff 35%, rgba(255, 255, 255, 0.25));
+}
+.season-fall-halloween i::before {
+  border-radius: 80% 10% 80% 30%;
+  background: linear-gradient(135deg, #ffb347, #e2570f);
+}
+/* Every third one is a bat, and bats fly up. */
+.season-fall-halloween i:nth-child(3n) {
+  animation-direction: reverse;
+}
+.season-fall-halloween i:nth-child(3n)::before {
+  width: calc(var(--size) * 3);
+  height: calc(var(--size) * 1.6);
+  border-radius: 0;
+  background: var(--bat, #6236a0);
+  clip-path: polygon(
+    0 40%,
+    17% 6%,
+    33% 32%,
+    42% 34%,
+    44% 8%,
+    49% 24%,
+    51% 24%,
+    56% 8%,
+    58% 34%,
+    67% 32%,
+    83% 6%,
+    100% 40%,
+    88% 45%,
+    84% 72%,
+    73% 57%,
+    65% 84%,
+    56% 72%,
+    50% 100%,
+    44% 72%,
+    35% 84%,
+    27% 57%,
+    16% 72%,
+    12% 45%
+  );
+}
+/* Lighter on the dark card, yet not too light behind its white words. */
+.season-card > .season-fall-halloween {
+  --bat: #8a5fc0;
 }
 .season-fall i:nth-child(1) {
   --size: 7px;
@@ -129,10 +178,19 @@
   .season-fall-christmas i::before {
     animation: season-drift 3s ease-in-out infinite alternate;
   }
+  .season-fall-halloween i::before {
+    animation: season-flutter 2.6s ease-in-out infinite alternate;
+  }
+  .season-fall-halloween i:nth-child(3n)::before {
+    animation:
+      season-drift 2.2s ease-in-out infinite alternate,
+      season-flap 0.24s ease-in-out infinite alternate;
+  }
   .season-swing {
     animation: season-swing 3.6s ease-in-out infinite alternate;
   }
-  .season-swing-ball-2 {
+  .season-swing-ball-2,
+  .season-swing-ghost {
     animation-duration: 2.9s;
     animation-delay: -1.3s;
   }
@@ -186,6 +244,11 @@
     transform: translateX(5px);
   }
 }
+@keyframes season-flap {
+  to {
+    scale: 1 0.5;
+  }
+}
 
 /* Scenery behind the top bar, one for each theme. The bar is a stacking
    context, so -1 lies above its own background and below its text. */
@@ -211,6 +274,10 @@
   --sky: linear-gradient(90deg, #fff6df, #ffe9bd 55%, #ffd5b4);
   --land: url("/images/topbar/tet.svg");
 }
+.topbar-scene-halloween {
+  --sky: linear-gradient(90deg, #fcf5f8, #efdff5 55%, #ffd9b8);
+  --land: url("/images/topbar/halloween.svg");
+}
 /* One tile wider than the bar, so that it can move by a whole tile. */
 .topbar-scene-land {
   position: absolute;
@@ -219,6 +286,8 @@
   width: calc(100% + 720px);
   height: 64px;
   background: var(--land) 0 100% / 720px 64px repeat-x;
+  /* A zoomed page shows the foot of the drawing along its top edge too. */
+  clip-path: inset(2px 0 0);
 }
 /* Keeps the name of the page readable. */
 .topbar-scene::after {
@@ -279,6 +348,9 @@
 }
 .topbar-scene-christmas .topbar-scene-hang i {
   background-image: url("/images/topbar/hang-christmas.svg");
+}
+.topbar-scene-halloween .topbar-scene-hang i {
+  background-image: url("/images/topbar/hang-halloween.svg");
 }
 .topbar-scene-hang i:nth-child(2) {
   top: -14px;

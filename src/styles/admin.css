@@ -3742,7 +3742,232 @@
   border-bottom-color: #f3d299;
 }
 
-/* Festive PNG Banner inside Sidebar Menu for Giáng sinh & Tết */
+/* ===== Halloween Theme for Unified Workspace Shell ===== */
+[data-theme="halloween"] .admin-layout-root {
+  --adm-bg: #fcf7f3;
+  --adm-card: rgba(255, 255, 255, 0.96);
+  --adm-ink: #2a1838;
+  --adm-muted: #6b5878;
+  --adm-line: #e6d5ee;
+  --adm-red: #b83d0a;
+  --adm-red-hover: #8f2f0a;
+  --adm-red-soft: #fdebdb;
+  --adm-grad-primary: linear-gradient(
+    135deg,
+    #cc480a 0%,
+    #b83f0a 55%,
+    #8f2f0a 100%
+  );
+  --adm-grad-deep: linear-gradient(
+    135deg,
+    #5f3096 0%,
+    #4a2473 55%,
+    #1f0e38 100%
+  );
+  --adm-grad-soft: linear-gradient(
+    135deg,
+    #ffffff 0%,
+    #f9f2fd 58%,
+    #ffeedd 100%
+  );
+  background-color: var(--adm-bg);
+  background-image:
+    radial-gradient(at 8% 6%, rgba(95, 48, 150, 0.14) 0px, transparent 48%),
+    radial-gradient(at 92% 90%, rgba(249, 139, 43, 0.14) 0px, transparent 52%);
+}
+
+[data-theme="halloween"] .admin-sidebar {
+  background: linear-gradient(165deg, #4d2678 0%, #331859 52%, #1b0c30 100%);
+  border-right: 3px solid #f98b2b;
+  color: #f6ecff;
+  box-shadow: 4px 0 24px rgba(27, 12, 48, 0.22);
+}
+
+[data-theme="halloween"] .admin-brand-link,
+[data-theme="halloween"] .admin-brand-link .brand-logo {
+  color: #ffc27a;
+}
+
+[data-theme="halloween"] .admin-role-chip {
+  background: linear-gradient(135deg, #ffb95e 0%, #f98b2b 100%);
+  color: #24123d;
+}
+
+[data-theme="halloween"] .admin-module-trigger {
+  color: #f6ecff;
+}
+
+[data-theme="halloween"] .admin-module-trigger:hover {
+  transform: translateX(8px);
+  background: linear-gradient(95deg, #6a3aa6 0%, #24123d 100%);
+  color: #ffc27a;
+}
+
+[data-theme="halloween"] .admin-module-icon {
+  background: rgba(27, 12, 48, 0.8);
+  border-color: rgba(255, 174, 84, 0.48);
+  color: #ffb961;
+}
+
+[data-theme="halloween"] .admin-module-group.has-active .admin-module-icon {
+  background: linear-gradient(135deg, #ffb95e 0%, #f98b2b 100%);
+  color: #24123d;
+}
+
+[data-theme="halloween"] .admin-module-ops {
+  border-left-color: rgba(255, 174, 84, 0.42);
+}
+
+[data-theme="halloween"] .admin-op-link {
+  color: #eaddfb;
+}
+
+[data-theme="halloween"] .admin-op-link:hover {
+  transform: translateX(12px);
+  background: linear-gradient(95deg, #fff0dd 0%, #ffd9ab 100%);
+  color: #3f1f6b;
+  font-weight: 700;
+}
+
+[data-theme="halloween"] .admin-op-link.active {
+  background: linear-gradient(95deg, #ffb95e 0%, #f98b2b 100%);
+  color: #24123d;
+  box-shadow: 0 3px 12px rgba(10, 4, 20, 0.32);
+}
+
+[data-theme="halloween"] .admin-nav-badge {
+  background: #b83d0a;
+  color: #fff7ee;
+}
+
+[data-theme="halloween"] .admin-sidebar-bottom {
+  border-top-color: rgba(255, 174, 84, 0.36);
+}
+
+[data-theme="halloween"] .admin-sidebar-account {
+  background: linear-gradient(
+    135deg,
+    rgba(27, 12, 48, 0.88) 0%,
+    rgba(74, 36, 115, 0.8) 100%
+  );
+  border-color: rgba(255, 174, 84, 0.42);
+}
+
+[data-theme="halloween"] .admin-topbar {
+  background: linear-gradient(90deg, #f7effc 0%, #fffcf9 52%, #ffeedd 100%);
+  border-bottom-color: #dcc3ec;
+}
+
+[data-theme="halloween"] .admin-list-bar,
+[data-theme="halloween"] .admin-banner-head,
+[data-theme="halloween"] .admin-banner-head.is-teal,
+[data-theme="halloween"] .admin-banner-head.is-sunset,
+[data-theme="halloween"] .admin-banner-head.is-indigo {
+  background: linear-gradient(125deg, #ffffff 0%, #f7effc 58%, #ffeedd 100%);
+  border-color: #dcc3ec;
+}
+
+[data-theme="halloween"] .admin-list-bar-title,
+[data-theme="halloween"] .admin-banner-title-line h1 {
+  background: linear-gradient(110deg, #24123d 0%, #5f3096 56%, #b83d0a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+[data-theme="halloween"] .admin-list-bar-pill,
+[data-theme="halloween"] .admin-banner-pill,
+[data-theme="halloween"] .admin-chip {
+  background: #f3e7fa;
+  border-color: #cfb2e4;
+  color: #4a2473;
+}
+
+[data-theme="halloween"] .admin-table th {
+  color: #3f1f6b;
+  background: linear-gradient(90deg, #f9f2fd 0%, #f1e4f9 100%);
+  border-bottom-color: #dcc3ec;
+}
+
+[data-theme="halloween"] .admin-underline-tab.active,
+[data-theme="halloween"] .admin-underline-tab.is-indigo.active {
+  color: #4a2473;
+}
+
+[data-theme="halloween"] .admin-the-tim-kiem {
+  background: #fbf6fe !important;
+  border-color: #dcc3ec !important;
+}
+
+[data-theme="halloween"] .admin-module-group.has-active > .admin-module-trigger,
+[data-theme="halloween"] .admin-module-caret,
+[data-theme="halloween"] .admin-sidebar-user-meta small {
+  color: #ffc27a;
+}
+
+[data-theme="halloween"] .admin-sidebar-user-meta strong {
+  color: #fff;
+}
+
+[data-theme="halloween"] .admin-sidebar-logout {
+  background: rgba(27, 12, 48, 0.72);
+  border-color: rgba(255, 174, 84, 0.45);
+  color: #ffb961;
+}
+
+[data-theme="halloween"] .admin-btn-outline {
+  background: #ffffff;
+  border-color: #cfb2e4;
+  color: #4a2473;
+}
+
+[data-theme="halloween"] .admin-btn-outline:hover:not(:disabled) {
+  background: #f7effc;
+  border-color: #4a2473;
+}
+
+[data-theme="halloween"] .admin-segmented {
+  background: #f3e7fa;
+  border-color: #dcc3ec;
+}
+
+[data-theme="halloween"] .admin-segmented button.active,
+[data-theme="halloween"] .admin-status-tab.active,
+[data-theme="halloween"] .admin-switch.is-on {
+  background: linear-gradient(135deg, #5f3096 0%, #331859 100%);
+  color: #ffdcae;
+}
+
+[data-theme="halloween"] .admin-underline-tab.active::after,
+[data-theme="halloween"] .admin-underline-tab.is-indigo.active::after {
+  background: linear-gradient(90deg, #5f3096 0%, #f98b2b 100%);
+}
+
+[data-theme="halloween"] .admin-table td {
+  border-bottom-color: #efe3f5;
+}
+
+[data-theme="halloween"] .admin-table tbody tr:hover {
+  background: rgba(249, 139, 43, 0.08);
+}
+
+[data-theme="halloween"] .admin-modal-card {
+  background: #ffffff;
+  border-color: #dcc3ec;
+  border-top-color: #e8701a;
+}
+
+[data-theme="halloween"] .admin-perm-module-card {
+  border-color: #dcc3ec;
+  background: #fdfaff;
+}
+
+[data-theme="halloween"] .admin-perm-module-head {
+  background: linear-gradient(90deg, #f3e7fa 0%, #ffffff 100%);
+  border-bottom-color: #e6d5ee;
+}
+
+/* Festive picture in the sidebar menu of the seasonal themes */
 .admin-sidebar-season {
   display: flex;
   align-items: center;
@@ -3803,6 +4028,19 @@
 
 [data-theme="tet"] .admin-sidebar-season-text strong {
   color: #ffe57f;
+}
+
+[data-theme="halloween"] .admin-sidebar-season {
+  border-color: rgba(255, 174, 84, 0.5);
+  background: linear-gradient(
+    135deg,
+    rgba(27, 12, 48, 0.85) 0%,
+    rgba(95, 48, 150, 0.72) 100%
+  );
+}
+
+[data-theme="halloween"] .admin-sidebar-season-text strong {
+  color: #ffcf8f;
 }
 
 /* Post editor */

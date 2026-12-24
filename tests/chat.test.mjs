@@ -224,7 +224,9 @@ test("live events reach both people and nobody else", async (t) => {
   assert.equal((await annaLive.next()).with, teacher.id);
   teacherLive.close();
   // The next thing Boris hears is the teacher leaving, not the message.
-  assert.deepEqual(await borisLive.next(), { ...arrived, online: false });
+  const { activeAt, ...left } = await borisLive.next();
+  assert.deepEqual(left, { ...arrived, online: false });
+  assert.ok(Math.abs(activeAt - Date.now()) < 5000);
 });
 
 test("sockets need this site's page and a session that may chat", async (t) => {

@@ -1,0 +1,268 @@
+/* Mailbox and notifications of the top bar. The colours are those of the chat
+   (`--chat-*`), so every site theme is covered. */
+.header-popover {
+  position: relative;
+  display: inline-flex;
+}
+.header-popover-trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--chat-banner-line);
+  border-radius: 50%;
+  background: var(--chat-surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+.header-popover-trigger:hover,
+.header-popover-trigger.open {
+  border-color: var(--chat-ring);
+  box-shadow: 0 4px 14px rgba(24, 34, 35, 0.12);
+}
+.header-popover-trigger svg {
+  width: 19px;
+  height: 19px;
+}
+.header-popover-trigger .nav-badge {
+  position: absolute;
+  top: -6px;
+  right: -7px;
+  min-width: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 18px;
+  box-shadow: 0 0 0 2px var(--chat-surface);
+}
+
+.header-popover-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  width: 370px;
+  max-height: min(560px, calc(100dvh - 90px));
+  overflow: hidden;
+  border: 1px solid var(--chat-banner-line);
+  border-radius: 16px;
+  background: var(--chat-surface);
+  color: var(--ink);
+  box-shadow: 0 18px 40px rgba(20, 26, 34, 0.18);
+}
+.header-popover-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  height: auto;
+  padding: 8px 14px 8px 16px;
+  border-bottom: 1px solid var(--chat-banner-line);
+  background: var(--chat-banner);
+  color: var(--chat-banner-ink);
+}
+.header-popover-head h2 {
+  margin: 0;
+  color: inherit;
+  font-size: 16px;
+}
+.header-popover-head button {
+  min-height: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--chat-banner-line);
+  border-radius: 999px;
+  background: var(--chat-button);
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.header-popover-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.header-popover-list li + li {
+  border-top: 1px solid var(--line);
+}
+.header-popover-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.header-popover-item.is-unread,
+.header-popover-item:hover {
+  background: var(--chat-wall);
+}
+.header-popover-item:focus-visible {
+  outline: 2px solid var(--chat-ring);
+  outline-offset: -2px;
+}
+.header-popover-symbol {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.05);
+  font-size: 17px;
+}
+.header-popover-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.header-popover-text small,
+.header-popover-side time {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.header-popover-text strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.is-unread .header-popover-text strong {
+  font-weight: 800;
+}
+.header-popover-line,
+.header-popover-body {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.header-popover-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.header-popover-body {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: 1.45;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.header-popover-body.is-open {
+  display: block;
+}
+.header-popover-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.header-popover-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+.header-popover-note {
+  margin: 0;
+  padding: 18px 16px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.header-popover-note[role="alert"] {
+  color: var(--red-dark);
+}
+.header-popover-note button,
+.header-popover-more,
+.header-popover-foot > button {
+  min-height: 0;
+  border: 0;
+  background: none;
+  color: var(--red-dark);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.header-popover-note button {
+  padding: 2px 4px;
+  text-decoration: underline;
+}
+.header-popover-more,
+.header-popover-foot > button {
+  width: 100%;
+  padding: 12px;
+}
+.header-popover-more:hover,
+.header-popover-foot > button:hover {
+  background: var(--chat-wall);
+}
+.header-popover-foot {
+  flex: none;
+  padding: 0;
+  border-top: 1px solid var(--chat-banner-line);
+}
+.header-popover-form {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+.header-popover-form :is(input, textarea) {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  /* Smaller text makes iOS zoom into the field. */
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+.header-popover-form .header-popover-note {
+  padding: 0;
+}
+.header-popover-form div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.header-popover-form div button {
+  min-height: 0;
+  padding: 8px 16px;
+  font-size: 13px;
+}
+
+@media (max-width: 767px) {
+  /* The panel spans the screen: it hangs from the whole top bar. */
+  .header-popover {
+    position: static;
+  }
+  .header-popover-panel {
+    top: calc(100% + 6px);
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
+}

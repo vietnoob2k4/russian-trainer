@@ -21,16 +21,34 @@
     height: 42px;
   }
   .admin-topbar .lang-switch .active,
+  .blog-header .lang-switch .active,
   .admin-topbar .theme-caret,
+  .blog-header .theme-caret,
   .admin-topbar .user-menu-caret {
     display: none;
   }
-  .admin-topbar .lang-switch button {
+  .admin-topbar .lang-switch button,
+  .blog-header .lang-switch button {
     min-width: 42px;
     padding: 5px 9px;
   }
-  .admin-topbar .lang-switch button::before {
+  .admin-topbar .lang-switch button::before,
+  .blog-header .lang-switch button::before {
     content: "⇄ ";
+  }
+  .admin-topbar-right {
+    gap: 5px;
+  }
+  .admin-topbar .user-menu-trigger {
+    padding: 3px;
+  }
+  .header-popover-trigger {
+    width: 36px;
+    height: 36px;
+  }
+  /* No room beside the portal link; the floating chat button has the count. */
+  .blog-header .mail-menu {
+    display: none;
   }
 
   .admin-main-content {
@@ -379,9 +397,6 @@
   }
 
   /* Login: the form starts higher, its button is in view. */
-  .auth-art {
-    height: 96px;
-  }
   .auth-login-form {
     margin-top: 16px;
   }

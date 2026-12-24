@@ -1,0 +1,46 @@
+/* The moving scenery of the top bar (`.topbar-scene` in season.css) behind the
+   header and the footer of the blog. */
+header.blog-header {
+  /* The scenery is opaque: nothing of the page shows through to be blurred. */
+  backdrop-filter: none;
+}
+/* Solid behind the logo and a haze behind the tabs, to keep them readable. */
+.blog-header .topbar-scene::after {
+  mask-image: linear-gradient(
+    90deg,
+    #000 170px,
+    rgba(0, 0, 0, 0.6) 300px 53%,
+    transparent 62%
+  );
+}
+/* Only two hang here, in the gap between the tabs and the buttons. */
+.blog-header .topbar-scene-hang i {
+  left: 58%;
+}
+.blog-header .topbar-scene-hang i:nth-child(2) {
+  left: 61.5%;
+}
+.blog-header .topbar-scene-hang i:nth-child(n + 3) {
+  display: none;
+}
+
+footer.blog-footer {
+  position: relative;
+  isolation: isolate;
+  /* The text stands above the skyline, which is 64px high. */
+  padding-bottom: 88px;
+  color: var(--ink);
+  font-size: 12.5px;
+}
+.blog-footer .topbar-scene span {
+  margin: 0;
+}
+.blog-footer .topbar-scene::after {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .blog-header .topbar-scene::after {
+    mask-image: linear-gradient(90deg, #000 60px, transparent 200px);
+  }
+}

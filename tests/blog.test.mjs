@@ -9,6 +9,11 @@ import {
   getSeedBlogDocuments,
   resolveBlogPost,
 } from "../src/lib/shared/blog-seed-catalog.js";
+import { DAILY_VOCAB } from "../src/lib/shared/blog-daily-vocab.js";
+import {
+  THEME_VOCAB,
+  themeVocabFor,
+} from "../src/lib/shared/blog-theme-vocab.js";
 import { fakeDatabase } from "./helpers/fake-database.mjs";
 
 test("blog seed catalog contains at least 30 bilingual articles with unique slugs", () => {
@@ -778,5 +783,40 @@ test("blog editorial moderation enforces status transitions, rejection reason, o
     assert.equal(await blog.getBySlug(pendingPost.slug), null);
   } finally {
     await backend.close();
+  }
+});
+
+test("every interface theme has its own complete set of new words", () => {
+  assert.deepEqual(Object.keys(THEME_VOCAB).sort(), [
+    "christmas",
+    "default",
+    "halloween",
+    "red-gold",
+    "tet",
+  ]);
+  assert.equal(themeVocabFor("unknown"), THEME_VOCAB.default);
+  const seen = new Set(DAILY_VOCAB.map((item) => item.word));
+  for (const set of Object.values(THEME_VOCAB)) {
+    assert.ok(set.symbol && set.titleVi && set.titleRu);
+    for (const level of ["A1", "A2", "B1+"]) {
+      const words = set.words.filter((item) => item.level === level);
+      assert.equal(words.length, 12);
+    }
+    for (const item of set.words) {
+      assert.ok(!seen.has(item.word), `${item.word} is listed twice`);
+      seen.add(item.word);
+      for (const key of Object.keys(DAILY_VOCAB[0])) {
+        assert.ok(item[key], `${item.word} has no ${key}`);
+      }
+      // The card reads aloud what stands before the first dash.
+      assert.equal(item.example.split(" — ")[0], item.exampleRu);
+      // A Russian word of several syllables shows its stress.
+      for (const word of `${item.word} ${item.exampleRu}`.split(
+        /[^а-яё\u0301]+/i,
+      )) {
+        const vowels = word.match(/[аеёиоуыэюя]/gi) || [];
+        if (vowels.length > 1) assert.match(word, /[\u0301ё]/i);
+      }
+    }
   }
 });

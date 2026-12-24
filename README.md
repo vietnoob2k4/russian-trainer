@@ -53,20 +53,73 @@ Mỗi tài khoản giữ một hoặc nhiều **vai trò**; mỗi vai trò đư�
 - Không ai cấp được quyền mà mình không có, hoặc sửa tài khoản/vai trò mạnh hơn mình.
 - Nhập sai mật khẩu 5 lần liên tiếp thì tài khoản tạm khóa 15 phút (HTTP 423). Admin gỡ được bằng **Gỡ tạm khóa**; đặt lại mật khẩu cũng gỡ khóa. Phiên đang mở không bị ảnh hưởng.
 
+### Đăng nhập bằng Google
+
+Nút **Đăng nhập bằng Google** chỉ hiện khi có đủ hai biến `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET`:
+
+1. Vào [Google Cloud Console](https://console.cloud.google.com/auth/clients), tạo OAuth client loại **Web application**.
+2. Ở **Authorized redirect URIs**, thêm `http://127.0.0.1:4173/api/auth/google/callback`, `http://localhost:4173/api/auth/google/callback` và `https://<tên miền>/api/auth/google/callback` nếu app chạy công khai.
+3. Ghi Client ID và Client secret vào `.env.local` (trên Render là biến môi trường), rồi khởi động lại server.
+
+- Người chưa có tài khoản được tạo tài khoản **Người làm bài** ở lần đầu, với tên đăng nhập lấy từ phần trước `@` của email. Các tài khoản này cũng tính vào giới hạn 200.
+- Tài khoản có sẵn liên kết với Google ở **Thông tin cá nhân → Mở cài đặt bảo mật**. App nhận ra người dùng theo mã tài khoản Google, không theo email, nên trùng email trong hồ sơ không đủ để vào tài khoản của người khác.
+- Tài khoản tạo từ Google chưa có mật khẩu; đặt ở cùng chỗ đó. Phải có mật khẩu mới bỏ liên kết được.
+- Khóa tài khoản chặn cả đăng nhập bằng Google. Tạm khóa do nhập sai mật khẩu thì không.
+- Sau proxy, đặt `PUBLIC_ORIGIN` là địa chỉ công khai của app (Render tự có `RENDER_EXTERNAL_URL`).
+
 Thêm quyền mới: khai báo mã trong `permissions.js`, gắn vào thao tác trong bảng `ROUTES` của `admin.mjs` (hoặc gọi `hasPermissions`), rồi dùng `can("MÃ_QUYỀN")` ở giao diện để ẩn/hiện nút.
 
 ## Tin nhắn
 
-Trang `/messages` cho hai tài khoản nhắn tin riêng với nhau. Trong kết quả hoặc lịch sử bài làm, nút **Hỏi giáo viên về câu này** gửi kèm câu hỏi, câu trả lời và đáp án; server tự lấy nội dung từ bài đã nộp của người gửi.
+Trang `/messages` để nhắn tin riêng, lập nhóm, gọi thoại và gọi video. Trong kết quả hoặc lịch sử bài làm, nút **Hỏi giáo viên về câu này** gửi kèm câu hỏi, câu trả lời và đáp án; server tự lấy nội dung từ bài đã nộp của người gửi.
 
 - Nút tin nhắn ở góc phải màn hình mở khung chat nhỏ trên mọi trang (trừ `/messages`); nút mở rộng dẫn sang trang chat với đúng cuộc trò chuyện đang mở.
-- Màu và ảnh của chat theo chủ đề nằm ở các biến `--chat-*` đầu file `src/styles/chat.css`. Mỗi chủ đề có bốn ảnh PNG trong `public/images/chat/`: `doll`, `hero`, `corner`, `pattern`.
-- `CHAT_USE` cho phép nhắn tin; `CHAT_ANYONE` cho phép nhắn bất kỳ ai và được học viên nhắn tới. Một trong hai người phải có `CHAT_ANYONE`, nên mặc định học viên nhắn được với giáo viên và người quản lý nhưng không nhắn được cho nhau. Muốn mở cho học viên, cấp `CHAT_ANYONE` cho vai trò của họ.
-- Chỉ hai người trong cuộc đọc được tin nhắn qua app, admin cũng không xem được. API nhận ID người kia chứ không nhận ID hội thoại. Tin nhắn không được mã hóa trong MongoDB: ai có quyền truy cập DB vẫn đọc được.
-- Tin mới, trạng thái online và số tin chưa đọc đến qua Socket.IO (`/socket.io`, ưu tiên WebSocket, tự chuyển sang long polling khi bị chặn). Gửi tin và tải lịch sử vẫn qua `/api/chat/*`. Tab đang ẩn ngắt kết nối và tải lại khi mở ra. Danh sách kết nối nằm trong bộ nhớ của một tiến trình; nếu chạy nhiều tiến trình thì cần adapter của Socket.IO (Redis hoặc MongoDB).
-- Mỗi tin tối đa 2000 ký tự, mỗi tài khoản gửi tối đa 30 tin/phút. Dữ liệu nằm ở `chat_conversations` và `chat_messages`.
+- **Tin nhắn**: trả lời, thả cảm xúc, sửa trong 15 phút, thu hồi với mọi người, gỡ ở phía mình, chuyển tiếp, ghim, nhãn dán, vị trí. Trong nhóm có thêm bình chọn, nhắc tên bằng `@tên` và `@all`. Tìm được tin trong một cuộc trò chuyện hoặc trong tất cả, gõ không dấu vẫn ra.
+- **Từng cuộc trò chuyện**: tắt thông báo, ghim lên đầu, lưu trữ, đánh dấu chưa đọc, xóa ở phía mình, chặn; đổi biệt danh, chủ đề, emoji gửi nhanh; đặt tin nhắn tự xóa sau 24 giờ hoặc 7 ngày.
+- Nút cài đặt cạnh ô tìm kiếm tắt được trạng thái hoạt động (khi đó cũng không thấy của người khác), âm báo và thông báo trên màn hình. Thông báo chỉ đến khi trang còn mở ở một tab nào đó.
+- Chưa có: mã hóa đầu cuối, thông báo khi đã đóng trang, tìm ảnh GIF, xem trước liên kết, tin 24 giờ, tin nhắn chờ và link mời vào nhóm.
 
-### Trợ lý Masha
+### Nhóm
+
+- Tạo bằng nút cạnh ô tìm kiếm hoặc từ phần thông tin của một người, tối đa 200 người. Chỉ thêm được người mà mình nhắn tin được.
+- Ai trong nhóm cũng thêm được người, đổi tên, ảnh và chủ đề. Chỉ quản trị viên nhóm xóa được người, chỉ định quản trị viên khác và đặt tin nhắn tự xóa. Quản trị viên nhóm khác với vai trò `admin` của hệ thống.
+- Quản trị viên cuối cùng rời đi thì một người có `CHAT_ANYONE` trong nhóm thay thế, không có thì người vào sớm nhất. Người cuối cùng rời đi thì nhóm bị xóa cùng tin nhắn và tệp.
+
+### Tệp và cuộc gọi
+
+- Mỗi tin gửi được 10 tệp, mỗi tệp tối đa 25 MB, gồm ảnh, video, tin nhắn thoại (tối đa 10 phút) và tệp khác trừ tệp chương trình. Ảnh được thu nhỏ còn 2560 px và bỏ thông tin nơi chụp ngay trên máy người gửi.
+- Tệp nằm trong MongoDB (`chat_files`, `chat_file_chunks`), chỉ người trong cuộc trò chuyện tải được và bị xóa khi không còn tin nào dùng. Tổng dung lượng mặc định là 200 MB vì cụm Atlas miễn phí chỉ có 512 MB cho mọi dữ liệu; đổi bằng `CHAT_STORAGE_MB`.
+- Cuộc gọi có tối đa 8 người, chia sẻ được màn hình. Âm thanh và hình ảnh đi thẳng giữa các trình duyệt (WebRTC), server chỉ chuyển tín hiệu để họ tìm thấy nhau. Mỗi người gửi riêng cho từng người khác nên gọi video đông người cần mạng khỏe.
+- Trình duyệt chỉ cho dùng micro, camera và vị trí khi trang chạy bằng HTTPS hoặc ở `localhost`.
+- Mặc định dùng máy chủ STUN công cộng của Google. Hai người ở sau mạng chặn kết nối trực tiếp (mạng công ty, một số mạng di động) chỉ gọi được cho nhau khi có thêm máy chủ TURN.
+
+| Biến môi trường                    | Ý nghĩa                                                         | Mặc định                       |
+| ---------------------------------- | --------------------------------------------------------------- | ------------------------------ |
+| `CHAT_STORAGE_MB`                  | Tổng dung lượng tệp trong tin nhắn                              | `200`                          |
+| `STUN_URLS`                        | Máy chủ STUN, cách nhau bằng dấu phẩy                           | `stun:stun.l.google.com:19302` |
+| `TURN_URLS`                        | Máy chủ TURN, cách nhau bằng dấu phẩy                           | không có                       |
+| `TURN_USERNAME`, `TURN_CREDENTIAL` | Tài khoản của máy chủ TURN, trình duyệt của người gọi nhận được | không có                       |
+
+### Quyền, dữ liệu và kết nối
+
+- `CHAT_USE` cho phép nhắn tin; `CHAT_ANYONE` cho phép nhắn bất kỳ ai và được học viên nhắn tới. Một trong hai người phải có `CHAT_ANYONE`, nên mặc định học viên nhắn được với giáo viên và người quản lý nhưng không nhắn được cho nhau. Muốn mở cho học viên, cấp `CHAT_ANYONE` cho vai trò của họ. Nhóm cũng vậy: khi không còn ai có `CHAT_ANYONE`, nhóm chỉ đọc được chứ không nhắn được.
+- Chỉ người trong cuộc đọc được tin nhắn qua app, admin cũng không xem được. API nhận ID của người kia hoặc của nhóm mình đang ở chứ không nhận ID hội thoại. Tin nhắn không được mã hóa trong MongoDB: ai có quyền truy cập DB vẫn đọc được.
+- Tin mới, trạng thái hoạt động, số tin chưa đọc và tín hiệu cuộc gọi đến qua Socket.IO (`/socket.io`, ưu tiên WebSocket, tự chuyển sang long polling khi bị chặn). Gửi tin và tải lịch sử vẫn qua `/api/chat/*`. Tab đang ẩn vẫn giữ kết nối để báo tin và đổ chuông nhưng không tính là đang hoạt động. Danh sách kết nối và cuộc gọi nằm trong bộ nhớ của một tiến trình; nếu chạy nhiều tiến trình thì cần adapter của Socket.IO (Redis hoặc MongoDB) và chỗ lưu cuộc gọi dùng chung.
+- Mỗi tin tối đa 2000 ký tự, mỗi tài khoản gửi tối đa 30 tin/phút. Dữ liệu nằm ở `chat_conversations`, `chat_messages` và `chat_settings`; hội thoại từ phiên bản trước dùng tiếp được, không cần chuyển đổi.
+- Giới hạn và câu chữ dùng chung cho server và giao diện nằm ở `src/lib/shared/chat.js`. Màu và ảnh của chat theo chủ đề trang nằm ở các biến `--chat-*` đầu file `src/styles/chat.css`; chủ đề riêng của từng cuộc trò chuyện ở đầu file `src/styles/chat-thread.css`. Mỗi chủ đề trang có bốn ảnh PNG trong `public/images/chat/`: `doll` (cũng là nhãn dán), `hero`, `corner`, `pattern`.
+
+### Nền động của header và footer
+
+`TopbarScene` vẽ nền theo chủ đề (dãy nhà trôi ngang, chữ, sao, tuyết, cánh hoa hoặc lá rơi) cho header khu làm việc và cho header, footer của blog và trang đăng nhập. Màu và ảnh từng chủ đề nằm ở `src/styles/season.css`, phần riêng của blog ở `src/styles/blog-scene.css`, của trang đăng nhập ở `src/styles/login-scene.css` (chủ đề nền tối dùng ảnh ban đêm `public/images/topbar/*-night.svg`). Người bật giảm chuyển động trên thiết bị thấy nền đứng yên.
+
+## Thông báo và hòm thư
+
+- Header (khu làm việc và blog) có hai nút khi đã đăng nhập: hòm thư liệt kê các cuộc trò chuyện gần nhất (cần `CHAT_USE`), chuông liệt kê thông báo. Trên điện thoại, header của blog chỉ có chuông; hòm thư ở đó là nút chat nổi.
+- Có thông báo khi: có góp ý mới (gửi cho người có `FEEDBACK_VIEW`), góp ý được trả lời hoặc xử lý (gửi cho người góp ý), bài viết chờ duyệt (gửi cho người có `BLOG_MODERATE`), bài được duyệt, bị từ chối hoặc bị ẩn (gửi cho tác giả). Quản trị viên gửi được thông báo chung tới mọi tài khoản đang hoạt động, ngay trong bảng của chuông.
+- Dữ liệu nằm ở `notifications`, mỗi người nhận một bản ghi và tự xóa sau 90 ngày. Bản ghi chỉ lưu loại và dữ liệu; câu chữ Việt/Nga nằm ở `src/components/layout/notification-menu.jsx`.
+- Thông báo mới đến ngay qua kết nối Socket.IO của phần tin nhắn; tài khoản không có `CHAT_USE` thấy sau tối đa một phút.
+
+## Trợ lý Masha
 
 Búp bê matryoshka ở góc trái màn hình là chatbot tư vấn, có trên mọi trang trừ trang đăng nhập và lúc đang làm bài. Khách đọc blog cũng dùng được.
 
@@ -77,6 +130,7 @@ Búp bê matryoshka ở góc trái màn hình là chatbot tư vấn, có trên m
 - Mỗi người hỏi tối đa 40 câu/phút, mỗi câu tối đa 400 ký tự.
 - **Dịch** (`translator.mjs`) dịch Nga → Việt và Việt → Nga, tự nhận ra chiều dịch theo bảng chữ cái. Chế độ này gửi đoạn cần dịch tới OpenAI (`OPENAI_API_KEY`, `store: false`) nên có tính phí; không có khóa thì nút **Dịch** bị ẩn. Cần đăng nhập, tối đa 15 lần/phút và 1000 ký tự mỗi lần. 500 bản dịch gần nhất được giữ trong bộ nhớ để không gọi lại, không lưu vào database.
 - Ảnh `public/images/chat/*-doll.png` là dải 7 khung hình 240×272 (bình thường, chớp mắt, nói, cười, ba khung suy nghĩ); hoạt ảnh nằm trong `src/styles/assistant.css`.
+- Ở trang đăng nhập, Masha đứng sau ô tên đăng nhập và bám tay lên đó: mắt nhìn theo con trỏ khi gõ tên, lấy tay che mắt khi nhập mật khẩu, ti hí qua kẽ tay trái khi bấm hiện mật khẩu. Hình là SVG (`src/components/auth/login-masha.jsx`), mũ của từng chủ đề ở `masha-hats.jsx`, màu áo và hoạt ảnh ở `src/styles/login-masha.css`. Vị trí con trỏ được đo ngay trên trình duyệt; với ô mật khẩu thì chỉ đo khi mật khẩu đang hiện.
 
 ## Bàn phím Cyrillic
 
@@ -162,6 +216,12 @@ npm run validate
 
 Tests dùng MongoDB và AI mô phỏng, không gửi yêu cầu đến Atlas hoặc OpenAI thật. Kiểm tra 6 trình độ, 30/40/50 câu, giấu đáp án, chấm điểm, mã hóa token, chống gửi khác origin, tái sử dụng đề, chỉ tạo mới khi yêu cầu rõ ràng, giữ các đề cũ, không gọi AI khi kho trống, cache chấm theo nội dung, lỗi DB và các yêu cầu đồng thời. Tests tài khoản kiểm tra thiết lập nguyên tử, mật khẩu/token được băm, phiên hết hạn/đăng xuất, phân quyền ở API, kho chung và lịch sử riêng. Kết nối Atlas thật đọc cấu hình dự án.
 
+Tests nhóm chat chạy được trên MongoDB thật, trong database tạm tự xóa sau khi xong:
+
+```bash
+TEST_MONGODB_URL=mongodb://127.0.0.1:27017 node --test tests/chat-*.test.mjs
+```
+
 ## Bài tập đa kỹ năng
 
 Màn hình thiết kế có lựa chọn **Toàn diện**, Đọc, Viết & dịch, Nghe, Nói, Ngữ pháp, Nhìn ảnh hoặc Trắc nghiệm cơ bản. Bộ mẫu toàn diện có 50 câu mỗi trình độ; chọn 30/40 câu vẫn giữ đủ các nhóm kỹ năng. Có 12 dạng mới: đọc trắc nghiệm, đọc trả lời ngắn, điền từ, sửa lỗi ngữ pháp, dịch, viết tự luận, nhìn tranh điền từ, nghe trắc nghiệm, chính tả, nói theo tình huống, sắp xếp từ và hoàn thành hội thoại. Hai dạng cũ (`choice`, `short`) vẫn tương thích.
@@ -205,7 +265,8 @@ src/
     phone.css                  # Lớp cuối cho điện thoại (dọc ≤767px, ngang cao ≤480px); bảng quản trị thành thẻ nhờ AdminTableFrame
   providers/
     trainer-provider.jsx       # React context & trạng thái phiên học
-    chat-provider.jsx          # Kết nối tin nhắn trực tiếp & số chưa đọc
+    chat-provider.jsx          # Danh sách trò chuyện, kết nối trực tiếp & số chưa đọc
+    call-provider.jsx          # Cuộc gọi của tab này và cuộc gọi đến
   components/
     layout/                    # Khung ứng dụng và nút đổi giao diện
     ui/                        # Thành phần dùng chung (phân trang, chế độ)
@@ -214,11 +275,13 @@ src/
     library/                   # Màn hình kho đề đã lưu
     exam/                      # Làm bài, đa phương tiện, ghi âm, bàn phím & kết quả
     history/                   # Danh sách và chi tiết lịch sử làm bài
+    chat/                      # Danh sách, khung trò chuyện, bảng thông tin và màn hình gọi
     admin/                     # Giao diện quản trị và các dialog/bảng chi tiết
   lib/
     shared/
       exercise-types.js        # Định nghĩa dạng bài & hồ sơ kỹ năng
       permissions.js           # Danh mục module/quyền và vai trò có sẵn
+      chat.js                  # Giới hạn và câu chữ của tin nhắn
     client/                    # Hằng số giao diện và hook phân trang
     server/
       backend.mjs              # Backend dùng chung trong tiến trình
@@ -232,7 +295,8 @@ src/
       auth/roles.mjs           # Vai trò và quyền của tài khoản
       admin/admin.mjs          # Nghiệp vụ và API quản trị
       assistant/               # Trợ lý Masha: túi từ, kiến thức, trả lời
-      chat/                    # Tin nhắn: lưu trữ, API và Socket.IO
+      chat/                    # Tin nhắn, nhóm, tệp, cuộc gọi: lưu trữ, API và Socket.IO
+      notifications/           # Thông báo: lưu trữ, API và nơi phát
       ai/openai-client.mjs     # OpenAI Responses và schema
       exam/
         exam-service.mjs       # Các thao tác đề và lịch sử
