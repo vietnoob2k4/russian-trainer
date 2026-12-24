@@ -670,11 +670,62 @@ export function AccountForm() {
               </>,
             )}
           </h2>
-          <p>
+          <h2 className="auth-christmas">
+            {pick(
+              lang,
+              <>
+                Mùa đông ấm áp,
+                <br />
+                <em>bền bỉ từng câu.</em>
+              </>,
+              <>
+                Тёплый зимний вечер,
+                <br />
+                <em>шаг за шагом к русскому.</em>
+              </>,
+            )}
+          </h2>
+          <h2 className="auth-tet">
+            {pick(
+              lang,
+              <>
+                Khai xuân rạng rỡ,
+                <br />
+                <em>khởi đầu vững vàng.</em>
+              </>,
+              <>
+                Весеннее обновление —
+                <br />
+                <em>уверенный старт в новом году.</em>
+              </>,
+            )}
+          </h2>
+          <p className="auth-default">
             {pick(
               lang,
               "Một chút tiếng Nga mỗi ngày cùng với những bài tập nhẹ nhàng.",
               "Немного русского языка каждый день с понятными упражнениями.",
+            )}
+          </p>
+          <p className="auth-social">
+            {pick(
+              lang,
+              "Rèn luyện từng bước vững chắc để chinh phục tiếng Nga mỗi ngày.",
+              "Системные шаги каждый день для уверенного владения русским.",
+            )}
+          </p>
+          <p className="auth-christmas">
+            {pick(
+              lang,
+              "Thắp sáng mùa Giáng sinh bằng vài phút tiếng Nga thật thư thái.",
+              "Проведите уютный рождественский вечер за спокойной практикой.",
+            )}
+          </p>
+          <p className="auth-tet">
+            {pick(
+              lang,
+              "Đón năm mới thêm hứng khởi với những bài tiếng Nga nhẹ nhàng mỗi ngày.",
+              "Встречайте новый год с вдохновением и лёгкими ежедневными уроками.",
             )}
           </p>
         </div>
@@ -698,6 +749,28 @@ export function AccountForm() {
               lang,
               "Tranh cổ động hai người học tiếng Nga với sách và biểu tượng Moscow",
               "Плакат с двумя учениками, книгами и видами Москвы",
+            )}
+            width={1536}
+            height={1024}
+          />
+          <img
+            className="auth-illustration auth-christmas"
+            src="/images/login-christmas-cutout.png"
+            alt={pick(
+              lang,
+              "Minh họa học tiếng Nga chủ đề Giáng sinh mùa đông nước Nga",
+              "Зимняя рождественская иллюстрация к изучению русского языка",
+            )}
+            width={1536}
+            height={1024}
+          />
+          <img
+            className="auth-illustration auth-tet"
+            src="/images/login-tet-cutout.png"
+            alt={pick(
+              lang,
+              "Minh họa học tiếng Nga chủ đề Tết với hoa mai hoa đào và Moscow",
+              "Праздничная иллюстрация Тет с цветами и видами Москвы",
             )}
             width={1536}
             height={1024}

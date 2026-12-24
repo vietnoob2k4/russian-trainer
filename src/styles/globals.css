@@ -2395,7 +2395,9 @@ nav .nav-item {
   font-family: Arial, sans-serif;
   line-height: 1.5;
 }
-.auth-page .auth-social {
+.auth-page .auth-social,
+.auth-page .auth-christmas,
+.auth-page .auth-tet {
   display: none;
 }
 .auth-topbar {
@@ -2969,9 +2971,12 @@ footer.auth-footer {
   .auth-page
   .theme-dropdown-compact
   .theme-dropdown-trigger {
-  background: transparent;
-  color: var(--ink);
+  background: rgba(255, 223, 112, 0.16);
+  color: #ffe4a6;
   border-color: var(--line);
+}
+[data-theme="red-gold"] .auth-page .theme-dropdown-compact .theme-caret {
+  color: #f3cf7e;
 }
 [data-theme="red-gold"] .auth-illustration {
   mix-blend-mode: normal;
@@ -3086,13 +3091,25 @@ footer.auth-footer {
   --gold: #f6c945;
   --auth-paper: #0e3e2c;
 }
+[data-theme="christmas"] .auth-page .auth-default {
+  display: none;
+}
+[data-theme="christmas"] .auth-page .auth-christmas {
+  display: block;
+}
+[data-theme="christmas"] .auth-illustration {
+  mix-blend-mode: normal;
+}
 [data-theme="christmas"]
   .auth-page
   .theme-dropdown-compact
   .theme-dropdown-trigger {
-  background: transparent;
-  color: var(--ink);
-  border-color: var(--line);
+  background: rgba(22, 93, 67, 0.55);
+  color: #fef08a;
+  border-color: rgba(246, 201, 69, 0.55);
+}
+[data-theme="christmas"] .auth-page .theme-dropdown-compact .theme-caret {
+  color: #fde047;
 }
 [data-theme="christmas"] .auth-skill-card {
   background: rgba(11, 56, 39, 0.65);
@@ -3181,10 +3198,22 @@ footer.auth-footer {
   --gold: #ffd43b;
   --auth-paper: #9a1218;
 }
+[data-theme="tet"] .auth-page .auth-default {
+  display: none;
+}
+[data-theme="tet"] .auth-page .auth-tet {
+  display: block;
+}
+[data-theme="tet"] .auth-illustration {
+  mix-blend-mode: normal;
+}
 [data-theme="tet"] .auth-page .theme-dropdown-compact .theme-dropdown-trigger {
-  background: transparent;
-  color: var(--ink);
-  border-color: var(--line);
+  background: rgba(214, 40, 40, 0.55);
+  color: #ffe57f;
+  border-color: rgba(255, 212, 59, 0.6);
+}
+[data-theme="tet"] .auth-page .theme-dropdown-compact .theme-caret {
+  color: #ffe57f;
 }
 [data-theme="tet"] .auth-skill-card {
   background: rgba(125, 12, 19, 0.62);

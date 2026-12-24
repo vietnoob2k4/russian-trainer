@@ -88,6 +88,50 @@
   font-size: 15px;
   line-height: 1;
 }
+.theme-trigger-img,
+.theme-option-img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  background: transparent;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+}
+.theme-trigger-img {
+  width: 20px;
+  height: 20px;
+}
+.blog-rail-season-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 10px 11px;
+  border-radius: 16px;
+  text-align: center;
+}
+.blog-rail-season-img {
+  width: 84%;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  background: transparent;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.28));
+}
+.blog-rail-season-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+[data-theme="christmas"] .blog-rail-season-card {
+  background: linear-gradient(160deg, #165d43 0%, #0b3827 100%);
+  border: 1.5px solid #f6c945;
+  color: #fef08a;
+}
+[data-theme="tet"] .blog-rail-season-card {
+  background: linear-gradient(160deg, #c81e28 0%, #7f0d15 100%);
+  border: 1.5px solid #ffd43b;
+  color: #ffe57f;
+}
 .theme-option-circle {
   font-size: 12px;
   line-height: 1;
@@ -184,8 +228,12 @@
   border: 2px solid #800d15;
   box-shadow: 4px 4px 0 #d9a126;
 }
+[data-theme="red-gold"] .theme-dropdown-option {
+  color: #3b2020;
+}
 [data-theme="red-gold"] .theme-dropdown-option:hover {
   background: #fff0c2;
+  color: #800d15;
 }
 [data-theme="red-gold"] .theme-dropdown-option.active {
   background: #b21822;
@@ -943,7 +991,22 @@
     var(--bg);
 }
 
-[data-theme="christmas"] .theme-dropdown-trigger,
+[data-theme="christmas"] .theme-dropdown-trigger {
+  background: linear-gradient(135deg, #165d43 0%, #0d3d2c 100%);
+  color: #fef08a;
+  border: 1.5px solid #f6c945;
+  box-shadow: 0 4px 12px rgba(11, 56, 39, 0.26);
+}
+
+[data-theme="christmas"] .theme-dropdown-trigger:hover {
+  border-color: #fde047;
+  filter: brightness(1.06);
+}
+
+[data-theme="christmas"] .theme-caret {
+  color: #fde047;
+}
+
 [data-theme="christmas"] .user-menu-trigger {
   background: linear-gradient(135deg, #ffffff 0%, #e7f6ee 100%);
   color: #134e38;
@@ -951,16 +1014,35 @@
   box-shadow: 0 3px 10px rgba(20, 90, 65, 0.14);
 }
 
-[data-theme="christmas"] .theme-dropdown-menu,
+[data-theme="christmas"] .theme-dropdown-menu {
+  background: linear-gradient(180deg, #f3fbf6 0%, #e1f4ea 100%);
+  border: 1.5px solid #145a41;
+  box-shadow: 0 14px 34px rgba(15, 58, 42, 0.22);
+}
+
 [data-theme="christmas"] .user-menu-dropdown {
   background: #f9fdfb;
   border: 1.5px solid #96cbb3;
   box-shadow: 0 14px 34px rgba(15, 58, 42, 0.16);
 }
 
+[data-theme="christmas"] .theme-dropdown-option {
+  color: #122620;
+}
+
+[data-theme="christmas"] .theme-dropdown-option:hover {
+  background: #d2eee0;
+}
+
 [data-theme="christmas"] .theme-dropdown-option.active {
   background: linear-gradient(135deg, #145a41 0%, #0d3d2c 100%);
   color: #fef08a;
+}
+
+[data-theme="christmas"] .theme-dropdown-option.active .theme-option-desc,
+[data-theme="red-gold"] .theme-dropdown-option.active .theme-option-desc,
+[data-theme="tet"] .theme-dropdown-option.active .theme-option-desc {
+  opacity: 0.92;
 }
 
 [data-theme="christmas"] .lang-switch {
@@ -1228,7 +1310,22 @@
     var(--bg);
 }
 
-[data-theme="tet"] .theme-dropdown-trigger,
+[data-theme="tet"] .theme-dropdown-trigger {
+  background: linear-gradient(135deg, #d62828 0%, #9e1419 100%);
+  color: #ffe57f;
+  border: 1.5px solid #ffd43b;
+  box-shadow: 0 4px 12px rgba(158, 20, 25, 0.28);
+}
+
+[data-theme="tet"] .theme-dropdown-trigger:hover {
+  border-color: #ffea88;
+  filter: brightness(1.06);
+}
+
+[data-theme="tet"] .theme-caret {
+  color: #ffe57f;
+}
+
 [data-theme="tet"] .user-menu-trigger {
   background: linear-gradient(135deg, #fff3c4 0%, #ffdf6e 100%);
   color: #8f1419;
@@ -1236,16 +1333,29 @@
   box-shadow: 0 3px 10px rgba(214, 40, 40, 0.16);
 }
 
-[data-theme="tet"] .theme-dropdown-menu,
+[data-theme="tet"] .theme-dropdown-menu {
+  background: linear-gradient(180deg, #fffdf5 0%, #fff0cc 100%);
+  border: 1.5px solid #d62828;
+  box-shadow: 0 14px 34px rgba(158, 20, 25, 0.22);
+}
+
 [data-theme="tet"] .user-menu-dropdown {
   background: #fffcf5;
   border: 1.5px solid #eab308;
   box-shadow: 0 14px 34px rgba(158, 20, 25, 0.16);
 }
 
+[data-theme="tet"] .theme-dropdown-option {
+  color: #3a1812;
+}
+
+[data-theme="tet"] .theme-dropdown-option:hover {
+  background: #ffe3b3;
+}
+
 [data-theme="tet"] .theme-dropdown-option.active {
   background: linear-gradient(135deg, #d62828 0%, #9e1419 100%);
-  color: #ffe066;
+  color: #ffe57f;
 }
 
 [data-theme="tet"] .lang-switch {

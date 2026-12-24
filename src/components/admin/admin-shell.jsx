@@ -10,6 +10,7 @@ import { UserAvatarBadge, UserMenu } from "@/components/layout/user-menu";
 import { AccountSecurityDialog } from "@/components/layout/account-security-dialog";
 import { useTrainer } from "@/providers/trainer-provider";
 import { useChat } from "@/providers/chat-provider";
+import { useRussoTheme } from "@/lib/client/theme";
 import { adminSections, roleName } from "@/lib/shared/permissions";
 import { pick } from "@/lib/shared/i18n";
 import { ModuleSvgIcon } from "./admin-modules";
@@ -362,6 +363,7 @@ export function AdminShell({ children }) {
   const pathname = usePathname();
   const trainer = useTrainer();
   const chat = useChat();
+  const theme = useRussoTheme();
   const {
     user,
     profile,
@@ -569,6 +571,32 @@ export function AdminShell({ children }) {
             />
           </Suspense>
         </div>
+
+        {(theme === "christmas" || theme === "tet") && (
+          <div className="admin-sidebar-season" aria-hidden="true">
+            <img
+              src={
+                theme === "christmas"
+                  ? "/images/menu-christmas.png"
+                  : "/images/menu-tet.png"
+              }
+              alt=""
+              className="admin-sidebar-season-img"
+            />
+            <div className="admin-sidebar-season-text">
+              <strong>
+                {theme === "christmas"
+                  ? pick(lang, "Giáng sinh an lành", "С Рождеством!")
+                  : pick(lang, "Chúc mừng Năm mới", "С праздником Тет!")}
+              </strong>
+              <span>
+                {theme === "christmas"
+                  ? pick(lang, "Mùa đông nước Nga", "Зимнее настроение")
+                  : pick(lang, "Sắc xuân rạng rỡ", "Весна и удача")}
+              </span>
+            </div>
+          </div>
+        )}
 
         <div className="admin-sidebar-bottom">
           <div className="admin-sidebar-account">

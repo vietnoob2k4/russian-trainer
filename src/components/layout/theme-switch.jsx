@@ -29,6 +29,7 @@ const THEME_OPTIONS = [
     description: "Thông xanh & Tuyết",
     descriptionRu: "ёлка и снег",
     symbol: "🎄",
+    image: "/images/menu-christmas.png",
   },
   {
     id: "tet",
@@ -37,6 +38,7 @@ const THEME_OPTIONS = [
     description: "Mai vàng & Lễ hội",
     descriptionRu: "весна и удача",
     symbol: "🏮",
+    image: "/images/menu-tet.png",
   },
 ];
 
@@ -88,7 +90,14 @@ export function ThemeSwitch({ compact = false }) {
         )}
         onClick={() => setOpen((prev) => !prev)}
       >
-        {current.symbol ? (
+        {current.image ? (
+          <img
+            src={current.image}
+            alt=""
+            className="theme-trigger-img"
+            aria-hidden="true"
+          />
+        ) : current.symbol ? (
           <span className="theme-symbol" aria-hidden="true">
             {current.symbol}
           </span>
@@ -131,7 +140,14 @@ export function ThemeSwitch({ compact = false }) {
                 }}
               >
                 <span className="theme-option-main">
-                  {opt.symbol ? (
+                  {opt.image ? (
+                    <img
+                      src={opt.image}
+                      alt=""
+                      className="theme-option-img"
+                      aria-hidden="true"
+                    />
+                  ) : opt.symbol ? (
                     <span className="theme-option-symbol" aria-hidden="true">
                       {opt.symbol}
                     </span>

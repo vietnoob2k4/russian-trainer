@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
+import { useRussoTheme } from "@/lib/client/theme";
 import { speakRussian } from "@/lib/client/speech";
 import { DAILY_VOCAB } from "@/lib/shared/blog-daily-vocab";
 import { pick } from "@/lib/shared/i18n";
@@ -531,6 +532,7 @@ export function BlogStickyLeft({
   onSelectTab,
 }) {
   const { lang } = useTrainer();
+  const theme = useRussoTheme();
   const [wordIndex, setWordIndex] = useState(0);
 
   useEffect(() => {
@@ -654,6 +656,24 @@ export function BlogStickyLeft({
       className="blog-side-rail"
       aria-label={pick(lang, "Điều hướng nhanh blog", "Быстрая навигация")}
     >
+      {(theme === "christmas" || theme === "tet") && (
+        <div className="blog-rail-season-card" aria-hidden="true">
+          <img
+            src={
+              theme === "christmas"
+                ? "/images/menu-christmas.png"
+                : "/images/menu-tet.png"
+            }
+            alt=""
+            className="blog-rail-season-img"
+          />
+          <span className="blog-rail-season-label">
+            {theme === "christmas"
+              ? pick(lang, "Giáng sinh an lành", "С Рождеством!")
+              : pick(lang, "Chúc mừng Năm mới", "С праздником Тет!")}
+          </span>
+        </div>
+      )}
       <div className="blog-rail-card">
         <div className="blog-rail-title">
           {pick(lang, "Chuyên mục", "Разделы")}
