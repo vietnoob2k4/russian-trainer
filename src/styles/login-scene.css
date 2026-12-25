@@ -24,6 +24,12 @@
     --land: url("/images/topbar/halloween-night.svg");
     --bat: #a57bdc;
   }
+  [data-theme="new-year"] .auth-page > .topbar-scene {
+    --land: url("/images/topbar/new-year-night.svg");
+  }
+  [data-theme="mid-autumn"] .auth-page > .topbar-scene {
+    --land: url("/images/topbar/mid-autumn-night.svg");
+  }
   .auth-page .season-fall-red-gold i::before {
     color: #ffd67a;
   }

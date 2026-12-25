@@ -726,6 +726,36 @@ export function AccountForm() {
                 </>,
               )}
             </h2>
+            <h2 className="auth-new-year">
+              {pick(
+                lang,
+                <>
+                  Chào năm mới rực rỡ,
+                  <br />
+                  <em>tiếng Nga tiến xa hơn.</em>
+                </>,
+                <>
+                  С Новым годом —
+                  <br />
+                  <em>к новым высотам!</em>
+                </>,
+              )}
+            </h2>
+            <h2 className="auth-mid-autumn">
+              {pick(
+                lang,
+                <>
+                  Đêm trăng đoàn viên,
+                  <br />
+                  <em>sáng đèn cùng tiếng Nga.</em>
+                </>,
+                <>
+                  Полная осенняя луна —
+                  <br />
+                  <em>светлый вечер учёбы.</em>
+                </>,
+              )}
+            </h2>
             <p className="auth-default">
               {pick(
                 lang,
@@ -759,6 +789,20 @@ export function AccountForm() {
                 lang,
                 "Mỗi tối nhặt vài từ tiếng Nga như nhặt kẹo, nhẹ nhàng mà nhớ lâu.",
                 "Собирайте русские слова, как конфеты: понемногу каждый вечер.",
+              )}
+            </p>
+            <p className="auth-new-year">
+              {pick(
+                lang,
+                "Mở đầu năm dương lịch mới bằng mục tiêu học tập rõ ràng và hứng khởi.",
+                "Начните новый календарный год с ярких целей и лёгкой практики.",
+              )}
+            </p>
+            <p className="auth-mid-autumn">
+              {pick(
+                lang,
+                "Thưởng trà, ngắm trăng rằm và ôn nhẹ vài từ tiếng Nga thật bình yên.",
+                "Любуйтесь полной луной и повторяйте русские слова с удовольствием.",
               )}
             </p>
           </div>
@@ -812,6 +856,32 @@ export function AccountForm() {
                   lang,
                   "Minh họa học tiếng Nga chủ đề Halloween với bí ngô, trăng tròn và Moscow",
                   "Иллюстрация к Хэллоуину с тыквами, полной луной и видами Москвы",
+                )}
+                width={1536}
+                height={1024}
+                fetchPriority="high"
+              />
+            ) : theme === "new-year" ? (
+              <img
+                className="auth-illustration auth-new-year"
+                src="/images/login-new-year-cutout.webp"
+                alt={pick(
+                  lang,
+                  "Minh họa học tiếng Nga chủ đề Năm mới dương lịch với pháo hoa và tháp đồng hồ",
+                  "Новогодняя иллюстрация с салютом и Спасской башней",
+                )}
+                width={1536}
+                height={1024}
+                fetchPriority="high"
+              />
+            ) : theme === "mid-autumn" ? (
+              <img
+                className="auth-illustration auth-mid-autumn"
+                src="/images/login-mid-autumn-cutout.webp"
+                alt={pick(
+                  lang,
+                  "Minh họa học tiếng Nga chủ đề Tết Trung thu với trăng rằm, đèn ông sao và thỏ ngọc",
+                  "Иллюстрация к Празднику середины осени с луной и фонариками",
                 )}
                 width={1536}
                 height={1024}

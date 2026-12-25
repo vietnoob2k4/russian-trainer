@@ -109,6 +109,12 @@
     [data-theme="halloween"] .admin-sidebar {
       --flyout: #371a5e;
     }
+    [data-theme="new-year"] .admin-sidebar {
+      --flyout: #17255e;
+    }
+    [data-theme="mid-autumn"] .admin-sidebar {
+      --flyout: #3b1c2a;
+    }
     .is-sizing-menu .admin-sidebar {
       transition: none;
     }

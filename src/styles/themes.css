@@ -1895,4 +1895,432 @@
   [data-theme="halloween"] .theme-dropdown-option:hover:not(.active) {
     background: #fdebdb;
   }
+
+  /* ===== Theme 6: New Year (Gregorian · Midnight Sapphire & Champagne Gold) ===== */
+  :root[data-theme="new-year"] {
+    --red: #1e40af;
+    --red-dark: #142c7a;
+    --ink: #17203d;
+    --muted: #526082;
+    --line: #d6e0f5;
+    --bg: #f6f8fd;
+    --soft: #ebf1fc;
+    --green: #166534;
+    --gold: #d99a0b;
+    --pg-active: #1e40af;
+  }
+
+  [data-theme="new-year"] body {
+    background:
+      radial-gradient(
+        circle at 10% 8%,
+        rgba(37, 99, 235, 0.12),
+        transparent 44%
+      ),
+      radial-gradient(
+        circle at 90% 10%,
+        rgba(245, 200, 76, 0.18),
+        transparent 42%
+      ),
+      var(--bg);
+  }
+
+  [data-theme="new-year"] .theme-dropdown-trigger {
+    background: linear-gradient(135deg, #1b2a6b 0%, #0e1845 100%);
+    color: #ffe58f;
+    border: 1.5px solid #f5c84c;
+    box-shadow: 0 4px 12px rgba(15, 26, 71, 0.28);
+  }
+
+  [data-theme="new-year"] .theme-dropdown-trigger:hover {
+    border-color: #ffe89c;
+    filter: brightness(1.08);
+  }
+
+  [data-theme="new-year"] .theme-caret {
+    color: #ffe58f;
+  }
+
+  [data-theme="new-year"] .user-menu-trigger {
+    background: linear-gradient(135deg, #f8faff 0%, #fef0c7 100%);
+    color: #1b2a6b;
+    border: 1.5px solid #d99a0b;
+    box-shadow: 0 3px 10px rgba(27, 42, 107, 0.14);
+  }
+
+  [data-theme="new-year"] .theme-dropdown-menu {
+    background: linear-gradient(180deg, #fcfdff 0%, #eaf0fc 100%);
+    border: 1.5px solid #1b2a6b;
+    box-shadow: 0 14px 34px rgba(15, 26, 71, 0.22);
+  }
+
+  [data-theme="new-year"] .user-menu-dropdown {
+    background: #fcfdff;
+    border: 1.5px solid #bfd0f0;
+    box-shadow: 0 14px 34px rgba(15, 26, 71, 0.16);
+  }
+
+  [data-theme="new-year"] .theme-dropdown-option {
+    color: #17203d;
+  }
+
+  [data-theme="new-year"] .theme-dropdown-option.active {
+    background: linear-gradient(135deg, #1b2a6b 0%, #0f1a47 100%);
+    color: #ffe58f;
+  }
+
+  [data-theme="new-year"] .lang-switch {
+    background: #eaf0fc;
+    border-color: #c5d4f2;
+  }
+
+  [data-theme="new-year"] .lang-switch button {
+    color: #1b2a6b;
+  }
+
+  [data-theme="new-year"] .lang-switch button.active {
+    background: #1e40af;
+    color: #fff8dc;
+  }
+
+  [data-theme="new-year"] .blog-shell {
+    --blog-bg: #f6f8fd;
+    --blog-surface: #ffffff;
+    --blog-surface-soft: #eef3fc;
+    --blog-ink: #17203d;
+    --blog-muted: #526082;
+    --blog-line: #d6e0f5;
+    --blog-red: #1e40af;
+    --blog-red-dark: #142c7a;
+    --blog-soft-red: #e8effc;
+    --blog-forest: #1b2a6b;
+    --blog-forest-deep: #0c1438;
+    --blog-gold: #f5c84c;
+    background:
+      radial-gradient(
+        circle at 12% 8%,
+        rgba(245, 200, 76, 0.2),
+        transparent 34%
+      ),
+      radial-gradient(
+        circle at 88% 8%,
+        rgba(37, 99, 235, 0.12),
+        transparent 42%
+      ),
+      var(--blog-bg);
+  }
+
+  [data-theme="new-year"] header.blog-header {
+    background: linear-gradient(90deg, #eef3fc 0%, #fcfdff 52%, #fff3cf 100%);
+    border-bottom: 2px solid #d99a0b;
+    box-shadow: 0 3px 14px rgba(27, 42, 107, 0.08);
+  }
+
+  [data-theme="new-year"] footer.blog-footer {
+    background: linear-gradient(90deg, #eef3fc 0%, #fff8e2 100%);
+    border-top: 2px solid #d6e0f5;
+  }
+
+  [data-theme="new-year"] .blog-nav-link.active,
+  [data-theme="new-year"] .blog-nav-link:hover {
+    color: #1e40af;
+  }
+
+  [data-theme="new-year"] .blog-portal-btn,
+  [data-theme="new-year"] .blog-hero-actions a.primary,
+  [data-theme="new-year"] .primary {
+    background: linear-gradient(135deg, #1e40af 0%, #142c7a 100%);
+    color: #fffaf0;
+    border-color: #f5c84c;
+  }
+
+  [data-theme="new-year"] .blog-phrase-box,
+  [data-theme="new-year"] .blog-spotlight-visual,
+  [data-theme="new-year"] .blog-cta-banner,
+  [data-theme="new-year"] .blog-rail-cta,
+  [data-theme="new-year"] .coach-card {
+    background: linear-gradient(135deg, #1b2a6b 0%, #0c1538 100%);
+    border: 1px solid #f5c84c;
+  }
+
+  [data-theme="new-year"] .blog-cta-btn,
+  [data-theme="new-year"] .blog-rail-cta-pill {
+    background: linear-gradient(135deg, #ffe58f 0%, #e5a918 100%);
+    color: #0f1a47;
+  }
+
+  [data-theme="new-year"] .coach-card .eyebrow,
+  [data-theme="new-year"] .coach-card h2,
+  [data-theme="new-year"] .dash-focus-link {
+    color: #ffe58f;
+  }
+
+  [data-theme="new-year"] .dash-cefr-tile.selected,
+  [data-theme="new-year"] .dash-skill-item.active,
+  [data-theme="new-year"] .mode.selected,
+  [data-theme="new-year"] .level.selected,
+  [data-theme="new-year"] .option.selected {
+    background: #fef5da;
+    border-color: #d99a0b;
+  }
+
+  [data-theme="new-year"] .keyboard-toggle {
+    background: #1b2a6b;
+    color: #ffe58f;
+    border: 2px solid #f5c84c;
+  }
+
+  [data-theme="new-year"] .blog-reading-progress {
+    background: linear-gradient(90deg, #1e40af, #f5c84c);
+  }
+
+  [data-theme="new-year"] .blog-tabs button.primary,
+  [data-theme="new-year"] .blog-mobile-tab.active,
+  [data-theme="new-year"] .blog-starter-meta .badge,
+  [data-theme="new-year"] .blog-spotlight .badge,
+  [data-theme="new-year"] .blog-article .badge,
+  [data-theme="new-year"] .blog-vocab-card .badge,
+  [data-theme="new-year"] .blog-glyph-box {
+    background: #1b2a6b;
+    color: #ffe58f;
+    border-color: #0f1a47;
+  }
+
+  [data-theme="new-year"] .blog-card-ru,
+  [data-theme="new-year"] .blog-article-quote,
+  [data-theme="new-year"] .blog-vocab-example,
+  [data-theme="new-year"] .recovery-code-box {
+    background: #eef3fc;
+    border-left-color: #d99a0b;
+  }
+
+  [data-theme="new-year"] .blog-mini-cal .blog-cal-day.is-today {
+    background: #fef0c7;
+    color: #78350f;
+    box-shadow: inset 0 0 0 1.5px #d99a0b;
+  }
+
+  [data-theme="new-year"] .blog-mini-cal .blog-cal-day.is-selected {
+    background: #1b2a6b;
+    color: #ffe58f;
+  }
+
+  [data-theme="new-year"] .user-menu-item:hover:not(:disabled),
+  [data-theme="new-year"] .theme-dropdown-option:hover:not(.active) {
+    background: #eaf0fc;
+  }
+
+  /* ===== Theme 7: Mid-Autumn (Tết Trung thu · Lantern Amber & Full Moon) ===== */
+  :root[data-theme="mid-autumn"] {
+    --red: #b84a14;
+    --red-dark: #8c340b;
+    --ink: #2b1a16;
+    --muted: #70574c;
+    --line: #eedcc0;
+    --bg: #fdf8f0;
+    --soft: #fef1d8;
+    --green: #2e6b3f;
+    --gold: #e89b14;
+    --pg-active: #9e3814;
+  }
+
+  [data-theme="mid-autumn"] body {
+    background:
+      radial-gradient(
+        circle at 10% 8%,
+        rgba(245, 166, 35, 0.16),
+        transparent 44%
+      ),
+      radial-gradient(
+        circle at 90% 10%,
+        rgba(184, 74, 20, 0.12),
+        transparent 42%
+      ),
+      var(--bg);
+  }
+
+  [data-theme="mid-autumn"] .theme-dropdown-trigger {
+    background: linear-gradient(135deg, #5d2b18 0%, #2b152a 100%);
+    color: #ffe8a3;
+    border: 1.5px solid #ffcf5c;
+    box-shadow: 0 4px 12px rgba(43, 21, 42, 0.26);
+  }
+
+  [data-theme="mid-autumn"] .theme-dropdown-trigger:hover {
+    border-color: #ffe58f;
+    filter: brightness(1.08);
+  }
+
+  [data-theme="mid-autumn"] .theme-caret {
+    color: #ffe8a3;
+  }
+
+  [data-theme="mid-autumn"] .user-menu-trigger {
+    background: linear-gradient(135deg, #fffdf8 0%, #fde7c0 100%);
+    color: #5d2b18;
+    border: 1.5px solid #d98218;
+    box-shadow: 0 3px 10px rgba(93, 43, 24, 0.14);
+  }
+
+  [data-theme="mid-autumn"] .theme-dropdown-menu {
+    background: linear-gradient(180deg, #fffdf8 0%, #fcebd1 100%);
+    border: 1.5px solid #5d2b18;
+    box-shadow: 0 14px 34px rgba(43, 21, 42, 0.22);
+  }
+
+  [data-theme="mid-autumn"] .user-menu-dropdown {
+    background: #fffdf8;
+    border: 1.5px solid #e5c699;
+    box-shadow: 0 14px 34px rgba(43, 21, 42, 0.16);
+  }
+
+  [data-theme="mid-autumn"] .theme-dropdown-option {
+    color: #2b1a16;
+  }
+
+  [data-theme="mid-autumn"] .theme-dropdown-option.active {
+    background: linear-gradient(135deg, #5d2b18 0%, #3b1c2a 100%);
+    color: #ffe8a3;
+  }
+
+  [data-theme="mid-autumn"] .lang-switch {
+    background: #faedd6;
+    border-color: #e6cba0;
+  }
+
+  [data-theme="mid-autumn"] .lang-switch button {
+    color: #5d2b18;
+  }
+
+  [data-theme="mid-autumn"] .lang-switch button.active {
+    background: #b84a14;
+    color: #fff8eb;
+  }
+
+  [data-theme="mid-autumn"] .blog-shell {
+    --blog-bg: #fdf8f0;
+    --blog-surface: #ffffff;
+    --blog-surface-soft: #faf0df;
+    --blog-ink: #2b1a16;
+    --blog-muted: #70574c;
+    --blog-line: #eedcc0;
+    --blog-red: #b84a14;
+    --blog-red-dark: #8c340b;
+    --blog-soft-red: #fdebd1;
+    --blog-forest: #5d2b18;
+    --blog-forest-deep: #241224;
+    --blog-gold: #ffcf5c;
+    background:
+      radial-gradient(
+        circle at 12% 8%,
+        rgba(255, 214, 102, 0.24),
+        transparent 34%
+      ),
+      radial-gradient(
+        circle at 88% 8%,
+        rgba(184, 74, 20, 0.11),
+        transparent 42%
+      ),
+      var(--blog-bg);
+  }
+
+  [data-theme="mid-autumn"] header.blog-header {
+    background: linear-gradient(90deg, #fff8eb 0%, #fffdf8 52%, #fde4c2 100%);
+    border-bottom: 2px solid #d98218;
+    box-shadow: 0 3px 14px rgba(93, 43, 24, 0.08);
+  }
+
+  [data-theme="mid-autumn"] footer.blog-footer {
+    background: linear-gradient(90deg, #fff5e0 0%, #fce8c9 100%);
+    border-top: 2px solid #eedcc0;
+  }
+
+  [data-theme="mid-autumn"] .blog-nav-link.active,
+  [data-theme="mid-autumn"] .blog-nav-link:hover {
+    color: #b84a14;
+  }
+
+  [data-theme="mid-autumn"] .blog-portal-btn,
+  [data-theme="mid-autumn"] .blog-hero-actions a.primary,
+  [data-theme="mid-autumn"] .primary {
+    background: linear-gradient(135deg, #c24c14 0%, #8f320d 100%);
+    color: #fffaf0;
+    border-color: #ffcf5c;
+  }
+
+  [data-theme="mid-autumn"] .blog-phrase-box,
+  [data-theme="mid-autumn"] .blog-spotlight-visual,
+  [data-theme="mid-autumn"] .blog-cta-banner,
+  [data-theme="mid-autumn"] .blog-rail-cta,
+  [data-theme="mid-autumn"] .coach-card {
+    background: linear-gradient(135deg, #5d2b18 0%, #2b152a 100%);
+    border: 1px solid #ffcf5c;
+  }
+
+  [data-theme="mid-autumn"] .blog-cta-btn,
+  [data-theme="mid-autumn"] .blog-rail-cta-pill {
+    background: linear-gradient(135deg, #ffe58f 0%, #f59e0b 100%);
+    color: #2b1420;
+  }
+
+  [data-theme="mid-autumn"] .coach-card .eyebrow,
+  [data-theme="mid-autumn"] .coach-card h2,
+  [data-theme="mid-autumn"] .dash-focus-link {
+    color: #ffe58f;
+  }
+
+  [data-theme="mid-autumn"] .dash-cefr-tile.selected,
+  [data-theme="mid-autumn"] .dash-skill-item.active,
+  [data-theme="mid-autumn"] .mode.selected,
+  [data-theme="mid-autumn"] .level.selected,
+  [data-theme="mid-autumn"] .option.selected {
+    background: #fef0d3;
+    border-color: #d98218;
+  }
+
+  [data-theme="mid-autumn"] .keyboard-toggle {
+    background: #5d2b18;
+    color: #ffe8a3;
+    border: 2px solid #ffcf5c;
+  }
+
+  [data-theme="mid-autumn"] .blog-reading-progress {
+    background: linear-gradient(90deg, #b84a14, #ffcf5c);
+  }
+
+  [data-theme="mid-autumn"] .blog-tabs button.primary,
+  [data-theme="mid-autumn"] .blog-mobile-tab.active,
+  [data-theme="mid-autumn"] .blog-starter-meta .badge,
+  [data-theme="mid-autumn"] .blog-spotlight .badge,
+  [data-theme="mid-autumn"] .blog-article .badge,
+  [data-theme="mid-autumn"] .blog-vocab-card .badge,
+  [data-theme="mid-autumn"] .blog-glyph-box {
+    background: #5d2b18;
+    color: #ffe8a3;
+    border-color: #2b152a;
+  }
+
+  [data-theme="mid-autumn"] .blog-card-ru,
+  [data-theme="mid-autumn"] .blog-article-quote,
+  [data-theme="mid-autumn"] .blog-vocab-example,
+  [data-theme="mid-autumn"] .recovery-code-box {
+    background: #faf0df;
+    border-left-color: #d98218;
+  }
+
+  [data-theme="mid-autumn"] .blog-mini-cal .blog-cal-day.is-today {
+    background: #fde7c0;
+    color: #7c2d12;
+    box-shadow: inset 0 0 0 1.5px #d98218;
+  }
+
+  [data-theme="mid-autumn"] .blog-mini-cal .blog-cal-day.is-selected {
+    background: #5d2b18;
+    color: #ffe8a3;
+  }
+
+  [data-theme="mid-autumn"] .user-menu-item:hover:not(:disabled),
+  [data-theme="mid-autumn"] .theme-dropdown-option:hover:not(.active) {
+    background: #fcebd1;
+  }
 }

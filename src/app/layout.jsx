@@ -46,7 +46,7 @@ const BOOT_SCRIPT = `(() => {
   try {
     var r = document.documentElement;
     var t = localStorage.getItem("russo.theme");
-    if (t === "red-gold" || t === "christmas" || t === "tet" || t === "halloween") {
+    if (t === "red-gold" || t === "christmas" || t === "tet" || t === "halloween" || t === "new-year" || t === "mid-autumn") {
       r.dataset.theme = t;
     } else {
       r.dataset.theme = "default";

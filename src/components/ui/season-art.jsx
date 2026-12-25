@@ -18,6 +18,16 @@ export const SEASONS = {
     greeting: ["Halloween vui vẻ", "С Хэллоуином!"],
     mood: ["Đêm trăng bí ngô", "Тыквы и луна"],
   },
+  "new-year": {
+    swinging: ["star-1", "star-2"],
+    greeting: ["Chúc mừng năm mới!", "С Новым годом!"],
+    mood: ["Pháo hoa & Giao thừa", "Салют и полночь"],
+  },
+  "mid-autumn": {
+    swinging: ["lantern"],
+    greeting: ["Trung thu đoàn viên", "С праздником луны!"],
+    mood: ["Trăng rằm & Đèn sao", "Луна и фонарики"],
+  },
 };
 const FLAKES = 7;
 

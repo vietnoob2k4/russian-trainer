@@ -206,6 +206,90 @@ export function MashaHats() {
           fill="#ffd76a"
         />
       </g>
+
+      {/* New Year party cone hat with champagne-gold star. */}
+      <g className="auth-new-year">
+        <defs>
+          <linearGradient id="masha-ny" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#2e4ec2" />
+            <stop offset="1" stopColor="#121e54" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M62 72L103 10L144 72Q103 86 62 72Z"
+          fill="url(#masha-ny)"
+          stroke="#f5c84c"
+          strokeWidth="2.4"
+        />
+        <path
+          d="M72 56Q103 66 134 56M82 40Q103 48 124 40"
+          fill="none"
+          stroke="#ffd666"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          strokeDasharray="6 6"
+        />
+        <rect x="56" y="68" width="94" height="12" rx="6" fill="#f5c84c" />
+        <path
+          d="M103 -4L106.5 5.2L116.5 6L109 12.6L111.3 22.4L103 17.2L94.7 22.4L97 12.6L89.5 6L99.5 5.2Z"
+          fill="#ffe58f"
+          stroke="#c98a09"
+          strokeWidth="1.6"
+        />
+      </g>
+
+      {/* Mid-Autumn white jade rabbit ears & golden star ribbon. */}
+      <g className="auth-mid-autumn">
+        <ellipse
+          cx="78"
+          cy="34"
+          rx="12"
+          ry="34"
+          transform="rotate(-14 78 34)"
+          fill="#fffaf0"
+          stroke="#d9b98c"
+          strokeWidth="2"
+        />
+        <ellipse
+          cx="78"
+          cy="34"
+          rx="6"
+          ry="22"
+          transform="rotate(-14 78 34)"
+          fill="#f8b4be"
+        />
+        <ellipse
+          cx="128"
+          cy="34"
+          rx="12"
+          ry="34"
+          transform="rotate(14 128 34)"
+          fill="#fffaf0"
+          stroke="#d9b98c"
+          strokeWidth="2"
+        />
+        <ellipse
+          cx="128"
+          cy="34"
+          rx="6"
+          ry="22"
+          transform="rotate(14 128 34)"
+          fill="#f8b4be"
+        />
+        <path
+          d="M54 70Q103 54 152 70"
+          fill="none"
+          stroke="#e63e2e"
+          strokeWidth="11"
+          strokeLinecap="round"
+        />
+        <path
+          d="M103 44L107 53L117 54L109.5 60.5L111.7 70L103 65L94.3 70L96.5 60.5L89 54L99 53Z"
+          fill="#ffe58f"
+          stroke="#d97706"
+          strokeWidth="1.6"
+        />
+      </g>
     </>
   );
 }

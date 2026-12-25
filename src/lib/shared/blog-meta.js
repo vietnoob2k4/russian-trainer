@@ -99,6 +99,8 @@ export const THEME_VOCAB_COUNTS = {
   christmas: 36,
   tet: 36,
   halloween: 36,
+  "new-year": 36,
+  "mid-autumn": 36,
 };
 
 export function themeVocabCountFor(theme) {

@@ -49,6 +49,24 @@ const THEME_OPTIONS = [
     symbol: "🎃",
     image: "/images/menu-halloween.png",
   },
+  {
+    id: "new-year",
+    label: "Năm mới",
+    labelRu: "Новый год",
+    description: "Pháo hoa & 1/1",
+    descriptionRu: "салют и полночь",
+    symbol: "🎆",
+    image: "/images/menu-new-year.png",
+  },
+  {
+    id: "mid-autumn",
+    label: "Trung thu",
+    labelRu: "Середина осени",
+    description: "Trăng rằm & Đèn sao",
+    descriptionRu: "луна и фонарики",
+    symbol: "🥮",
+    image: "/images/menu-mid-autumn.png",
+  },
 ];
 
 /**

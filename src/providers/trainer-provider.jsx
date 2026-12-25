@@ -136,7 +136,9 @@ export function TrainerProvider({ children }) {
         theme === "red-gold" ||
         theme === "christmas" ||
         theme === "tet" ||
-        theme === "halloween"
+        theme === "halloween" ||
+        theme === "new-year" ||
+        theme === "mid-autumn"
       ) {
         syncPreferences({ theme });
       }

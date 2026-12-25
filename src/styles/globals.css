@@ -950,6 +950,12 @@
   [data-theme="halloween"] .auth-page .brand-logo {
     color: #ffb454;
   }
+  [data-theme="new-year"] .auth-page .brand-logo {
+    color: #ffe58f;
+  }
+  [data-theme="mid-autumn"] .auth-page .brand-logo {
+    color: #ffd666;
+  }
   @media (max-width: 1400px) {
     .sidebar .brand-logo {
       --brand-symbol-size: 35px;
@@ -2632,7 +2638,9 @@
   .auth-page .auth-social,
   .auth-page .auth-christmas,
   .auth-page .auth-tet,
-  .auth-page .auth-halloween {
+  .auth-page .auth-halloween,
+  .auth-page .auth-new-year,
+  .auth-page .auth-mid-autumn {
     display: none;
   }
   .auth-topbar {
@@ -3328,6 +3336,74 @@
     display: none;
   }
   [data-theme="halloween"] .auth-page .auth-halloween {
+    display: block;
+  }
+
+  /* ===== Login: New Year (Gregorian) ===== */
+  [data-theme="new-year"] .auth-page {
+    --red: #ffd666;
+    --red-dark: #ffe89c;
+    --ink: #f4f7ff;
+    --muted: #c8d5f5;
+    --line: rgba(245, 200, 76, 0.36);
+    --soft: rgba(245, 200, 76, 0.16);
+    --gold: #f5c84c;
+    --auth-paper: #0f1a47;
+    --auth-glow: #25409e;
+    --auth-art: linear-gradient(150deg, #101b4a, #1d3280 55%, #2b45a1);
+    --auth-form: linear-gradient(180deg, #1b2a6b, #0c1438);
+    --auth-edge: #f5c84c;
+    --auth-shadow: 0 30px 70px rgba(5, 10, 30, 0.58);
+    --auth-title: #ffe58f;
+    --auth-field: #243885;
+    --auth-field-line: #6d85cf;
+    --auth-hint: #ccd8f7;
+    --auth-button: linear-gradient(100deg, #ffe58f, #e5a918);
+    --auth-button-ink: #0f1a47;
+    --auth-button-line: #ffe58f;
+    --auth-chip: #16245c;
+    --auth-chip-line: #5b75c4;
+    --auth-on: #ffe58f;
+    --auth-on-ink: #0f1a47;
+  }
+  [data-theme="new-year"] .auth-page .auth-default {
+    display: none;
+  }
+  [data-theme="new-year"] .auth-page .auth-new-year {
+    display: block;
+  }
+
+  /* ===== Login: Mid-Autumn (Tết Trung thu) ===== */
+  [data-theme="mid-autumn"] .auth-page {
+    --red: #ffcf5c;
+    --red-dark: #ffe8a3;
+    --ink: #fff8eb;
+    --muted: #f0d7b8;
+    --line: rgba(255, 207, 92, 0.36);
+    --soft: rgba(255, 207, 92, 0.16);
+    --gold: #ffcf5c;
+    --auth-paper: #241226;
+    --auth-glow: #6b2d3a;
+    --auth-art: linear-gradient(150deg, #2d1633, #522334 55%, #7a3626);
+    --auth-form: linear-gradient(180deg, #47202d, #211022);
+    --auth-edge: #ffcf5c;
+    --auth-shadow: 0 30px 70px rgba(14, 6, 18, 0.56);
+    --auth-title: #ffe58f;
+    --auth-field: #5e2c3a;
+    --auth-field-line: #b07a68;
+    --auth-hint: #edd5be;
+    --auth-button: linear-gradient(100deg, #ffe066, #e8891a);
+    --auth-button-ink: #2b1420;
+    --auth-button-line: #ffe066;
+    --auth-chip: #381928;
+    --auth-chip-line: #9c6a58;
+    --auth-on: #ffe066;
+    --auth-on-ink: #2b1420;
+  }
+  [data-theme="mid-autumn"] .auth-page .auth-default {
+    display: none;
+  }
+  [data-theme="mid-autumn"] .auth-page .auth-mid-autumn {
     display: block;
   }
 

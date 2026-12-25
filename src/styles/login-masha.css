@@ -45,6 +45,22 @@
     --masha-dress: #7a48c0;
     --masha-dress-dark: #3f1f75;
   }
+  [data-theme="new-year"] .auth-page {
+    --masha-tall: 168;
+    --masha-scarf: #f5c84c;
+    --masha-scarf-light: #ffe58f;
+    --masha-scarf-dark: #c98a09;
+    --masha-dress: #1e40af;
+    --masha-dress-dark: #0f1e54;
+  }
+  [data-theme="mid-autumn"] .auth-page {
+    --masha-tall: 168;
+    --masha-scarf: #f59e0b;
+    --masha-scarf-light: #ffe08a;
+    --masha-scarf-dark: #b45309;
+    --masha-dress: #b83b2a;
+    --masha-dress-dark: #5e1d16;
+  }
 
   /* Room for her between the heading and the field. */
   .auth-login-form.has-masha {

@@ -483,11 +483,109 @@ function Pennants({ lang, say }) {
   );
 }
 
+/** New Year: twinkling star garland and a midnight countdown star button. */
+function NewYearStars({ lang, say }) {
+  const [off, setOff] = useState([]);
+  const starColors = ["#ffe58f", "#7cb3ff", "#ffae66", "#ffffff", "#ffd666"];
+  return (
+    <>
+      <Garland loops={5} pieces={5} sag={13}>
+        {(loop, i, style) => {
+          const id = loop * 5 + i;
+          return (
+            <i
+              key={id}
+              className="ornament-bulb"
+              data-off={off.includes(id) || undefined}
+              style={{ ...style, "--i": id, "--color": starColors[id % 5] }}
+              onPointerEnter={(e) => swing(e.currentTarget, 14)}
+              onClick={() => setOff(toggled(off, id))}
+            />
+          );
+        }}
+      </Garland>
+      <Key
+        className="ornament-cord"
+        label={pick(lang, "Bắn pháo hoa năm mới", "Запустить новогодний салют")}
+        onClick={(e) => {
+          play(
+            e.currentTarget,
+            [
+              { scale: 1 },
+              { scale: 1.38, rotate: "24deg", offset: 0.4 },
+              { scale: 1, rotate: "0deg" },
+            ],
+            { duration: 520, easing: "ease-out" },
+          );
+          setOff([]);
+          say();
+        }}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 1l3.1 7.3 7.9.7-6 5.2 1.8 7.8L12 17.9 5.2 22 7 14.2 1 9l7.9-.7z" />
+        </svg>
+      </Key>
+    </>
+  );
+}
+
+/** Mid-Autumn: glowing star lanterns that swing on touch. */
+function MidAutumnLanterns({ lang, say }) {
+  const [dimmed, setDimmed] = useState([]);
+  return (
+    <>
+      <Garland loops={4} pieces={3} sag={15}>
+        {(loop, i, style) => {
+          const id = loop * 3 + i;
+          return (
+            <i
+              key={id}
+              className="ornament-bulb"
+              data-off={dimmed.includes(id) || undefined}
+              style={{
+                ...style,
+                "--i": id,
+                "--color": i % 2 === 0 ? "#ffcf5c" : "#ff6b4a",
+              }}
+              onPointerEnter={(e) => swing(e.currentTarget, 18)}
+              onClick={() => setDimmed(toggled(dimmed, id))}
+            />
+          );
+        }}
+      </Garland>
+      <Key
+        className="ornament-cord"
+        label={pick(lang, "Thắp sáng đèn ông sao", "Зажечь фонарики")}
+        onClick={(e) => {
+          swing(e.currentTarget, 22);
+          setDimmed([]);
+          say();
+        }}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            fill="#e63e2e"
+            stroke="#ffd43b"
+            strokeWidth="1.2"
+            d="M12 2l2.9 7 7.6.6-5.8 4.9 1.8 7.5L12 18l-6.5 4 1.8-7.5-5.8-4.9 7.6-.6z"
+          />
+        </svg>
+      </Key>
+    </>
+  );
+}
+
 const ORNAMENTS = {
   christmas: [Lights, "Ёлочка, гори!", "Cây thông ơi, sáng lên!"],
   halloween: [Webs, "Бу!", "Hù!"],
   tet: [PeachBranch, "С Новым годом!", "Chúc mừng năm mới!"],
   "red-gold": [Pennants, "Поехали!", "Lên đường nào!"],
+  "new-year": [NewYearStars, "С Новым годом!", "Chúc mừng năm mới!"],
+  "mid-autumn": [
+    MidAutumnLanterns,
+    "С праздником луны!",
+    "Trung thu đoàn viên!",
+  ],
 };
 
 /**

@@ -11,6 +11,8 @@ const VALID_THEMES = new Set([
   "christmas",
   "tet",
   "halloween",
+  "new-year",
+  "mid-autumn",
 ]);
 
 export function normalizeTheme(value) {

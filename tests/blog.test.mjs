@@ -823,6 +823,8 @@ test("every interface theme has its own complete set of new words", () => {
     "christmas",
     "default",
     "halloween",
+    "mid-autumn",
+    "new-year",
     "red-gold",
     "tet",
   ]);

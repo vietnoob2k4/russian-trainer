@@ -48,6 +48,15 @@
   .season-swing-ghost {
     transform-origin: 72% 21.5%;
   }
+  .season-swing-star-1 {
+    transform-origin: 42% 0%;
+  }
+  .season-swing-star-2 {
+    transform-origin: 68% 0%;
+  }
+  .season-swing-lantern {
+    transform-origin: 38% 0%;
+  }
 
   .season-card > .season-fall {
     position: absolute;
@@ -82,6 +91,22 @@
   .season-fall-halloween i::before {
     border-radius: 80% 10% 80% 30%;
     background: linear-gradient(135deg, #ffb347, #e2570f);
+  }
+  .season-fall-new-year i::before {
+    border-radius: 2px;
+    background: linear-gradient(135deg, #ffe58f, #f59e0b);
+  }
+  .season-fall-new-year i:nth-child(even)::before {
+    border-radius: 50%;
+    background: linear-gradient(135deg, #dbeafe, #60a5fa);
+  }
+  .season-fall-mid-autumn i::before {
+    border-radius: 80% 10% 80% 30%;
+    background: linear-gradient(135deg, #ffe88a, #e8891a);
+  }
+  .season-fall-mid-autumn i:nth-child(even)::before {
+    border-radius: 50%;
+    background: radial-gradient(#fff6d4 35%, rgba(255, 207, 92, 0.35));
   }
   /* Every third one is a bat, and bats fly up. */
   .season-fall-halloween i:nth-child(3n) {
@@ -182,6 +207,10 @@
     .season-fall-halloween i::before {
       animation: season-flutter 2.6s ease-in-out infinite alternate;
     }
+    .season-fall-new-year i::before,
+    .season-fall-mid-autumn i::before {
+      animation: season-flutter 2.8s ease-in-out infinite alternate;
+    }
     .season-fall-halloween i:nth-child(3n)::before {
       animation:
         season-drift 2.2s ease-in-out infinite alternate,
@@ -279,6 +308,14 @@
     --sky: linear-gradient(90deg, #fcf5f8, #efdff5 55%, #ffd9b8);
     --land: url("/images/topbar/halloween.svg");
   }
+  .topbar-scene-new-year {
+    --sky: linear-gradient(90deg, #f3f7ff, #dde8fc 55%, #fef1c7);
+    --land: url("/images/topbar/new-year.svg");
+  }
+  .topbar-scene-mid-autumn {
+    --sky: linear-gradient(90deg, #fff8eb, #fde8c7 55%, #f9d8c4);
+    --land: url("/images/topbar/mid-autumn.svg");
+  }
   /* One tile wider than the bar, so that it can move by a whole tile. */
   .topbar-scene-land {
     position: absolute;
@@ -352,6 +389,12 @@
   }
   .topbar-scene-halloween .topbar-scene-hang i {
     background-image: url("/images/topbar/hang-halloween.svg");
+  }
+  .topbar-scene-new-year .topbar-scene-hang i {
+    background-image: url("/images/topbar/hang-new-year.svg");
+  }
+  .topbar-scene-mid-autumn .topbar-scene-hang i {
+    background-image: url("/images/topbar/hang-mid-autumn.svg");
   }
   .topbar-scene-hang i:nth-child(2) {
     top: -14px;

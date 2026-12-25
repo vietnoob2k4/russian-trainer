@@ -4496,6 +4496,142 @@
     color: #ffcf8f;
   }
 
+  /* ===== Admin: New Year (Gregorian) ===== */
+  [data-theme="new-year"] .admin-sidebar {
+    background: linear-gradient(165deg, #1b2a6b 0%, #132054 55%, #0c1438 100%);
+    border-right: 3px solid #f5c84c;
+    color: #eef3ff;
+    box-shadow: 4px 0 24px rgba(12, 20, 56, 0.24);
+  }
+  [data-theme="new-year"] .admin-brand-link,
+  [data-theme="new-year"] .admin-brand-link .brand-logo {
+    color: #ffe58f;
+  }
+  [data-theme="new-year"] .admin-role-chip,
+  [data-theme="new-year"] .admin-module-group.has-active .admin-module-icon {
+    background: linear-gradient(135deg, #ffe58f 0%, #e5a918 100%);
+    color: #0f1a47;
+  }
+  [data-theme="new-year"] .admin-module-trigger,
+  [data-theme="new-year"] .admin-op-link {
+    color: #e4ecff;
+  }
+  [data-theme="new-year"] .admin-module-trigger:hover {
+    background: linear-gradient(95deg, #284096 0%, #111b47 100%);
+    color: #ffe58f;
+  }
+  [data-theme="new-year"] .admin-module-icon {
+    background: rgba(12, 20, 56, 0.78);
+    border-color: rgba(245, 200, 76, 0.45);
+    color: #ffe58f;
+  }
+  [data-theme="new-year"] .admin-op-link.active {
+    background: linear-gradient(95deg, #ffe58f 0%, #e5a918 100%);
+    color: #0f1a47;
+  }
+  [data-theme="new-year"] .admin-sidebar-bottom {
+    border-top-color: rgba(245, 200, 76, 0.36);
+  }
+  [data-theme="new-year"] .admin-sidebar-account,
+  [data-theme="new-year"] .admin-sidebar-season {
+    border-color: rgba(245, 200, 76, 0.45);
+    background: linear-gradient(
+      135deg,
+      rgba(12, 20, 56, 0.86) 0%,
+      rgba(37, 64, 158, 0.74) 100%
+    );
+  }
+  [data-theme="new-year"] .admin-sidebar-season-text strong,
+  [data-theme="new-year"] .admin-module-caret,
+  [data-theme="new-year"] .admin-sidebar-user-meta small {
+    color: #ffe58f;
+  }
+  [data-theme="new-year"] .admin-sidebar-user-meta strong {
+    color: #fff;
+  }
+  [data-theme="new-year"] .admin-sidebar-logout {
+    background: rgba(12, 20, 56, 0.72);
+    border-color: rgba(245, 200, 76, 0.45);
+    color: #ffe58f;
+  }
+  [data-theme="new-year"] .admin-topbar {
+    background: linear-gradient(90deg, #eef3fc 0%, #fcfdff 52%, #fff3cf 100%);
+    border-bottom-color: #d6e0f5;
+  }
+  [data-theme="new-year"] .admin-chip {
+    background: #eaf0fc;
+    border-color: #c5d4f2;
+    color: #1b2a6b;
+  }
+
+  /* ===== Admin: Mid-Autumn (Tết Trung thu) ===== */
+  [data-theme="mid-autumn"] .admin-sidebar {
+    background: linear-gradient(165deg, #5d2b18 0%, #3b1c2a 55%, #201224 100%);
+    border-right: 3px solid #ffcf5c;
+    color: #fff5e3;
+    box-shadow: 4px 0 24px rgba(32, 18, 36, 0.24);
+  }
+  [data-theme="mid-autumn"] .admin-brand-link,
+  [data-theme="mid-autumn"] .admin-brand-link .brand-logo {
+    color: #ffe58f;
+  }
+  [data-theme="mid-autumn"] .admin-role-chip,
+  [data-theme="mid-autumn"] .admin-module-group.has-active .admin-module-icon {
+    background: linear-gradient(135deg, #ffe58f 0%, #f59e0b 100%);
+    color: #2b1420;
+  }
+  [data-theme="mid-autumn"] .admin-module-trigger,
+  [data-theme="mid-autumn"] .admin-op-link {
+    color: #f8e8d0;
+  }
+  [data-theme="mid-autumn"] .admin-module-trigger:hover {
+    background: linear-gradient(95deg, #7a3820 0%, #2b152a 100%);
+    color: #ffe58f;
+  }
+  [data-theme="mid-autumn"] .admin-module-icon {
+    background: rgba(32, 18, 36, 0.78);
+    border-color: rgba(255, 207, 92, 0.45);
+    color: #ffe58f;
+  }
+  [data-theme="mid-autumn"] .admin-op-link.active {
+    background: linear-gradient(95deg, #ffe58f 0%, #f59e0b 100%);
+    color: #2b1420;
+  }
+  [data-theme="mid-autumn"] .admin-sidebar-bottom {
+    border-top-color: rgba(255, 207, 92, 0.36);
+  }
+  [data-theme="mid-autumn"] .admin-sidebar-account,
+  [data-theme="mid-autumn"] .admin-sidebar-season {
+    border-color: rgba(255, 207, 92, 0.45);
+    background: linear-gradient(
+      135deg,
+      rgba(32, 18, 36, 0.86) 0%,
+      rgba(122, 56, 32, 0.74) 100%
+    );
+  }
+  [data-theme="mid-autumn"] .admin-sidebar-season-text strong,
+  [data-theme="mid-autumn"] .admin-module-caret,
+  [data-theme="mid-autumn"] .admin-sidebar-user-meta small {
+    color: #ffe58f;
+  }
+  [data-theme="mid-autumn"] .admin-sidebar-user-meta strong {
+    color: #fff;
+  }
+  [data-theme="mid-autumn"] .admin-sidebar-logout {
+    background: rgba(32, 18, 36, 0.72);
+    border-color: rgba(255, 207, 92, 0.45);
+    color: #ffe58f;
+  }
+  [data-theme="mid-autumn"] .admin-topbar {
+    background: linear-gradient(90deg, #fff8eb 0%, #fffdf8 52%, #fde4c2 100%);
+    border-bottom-color: #eedcc0;
+  }
+  [data-theme="mid-autumn"] .admin-chip {
+    background: #faedd6;
+    border-color: #e6cba0;
+    color: #5d2b18;
+  }
+
   /* Post editor */
   .admin-post-meta {
     display: grid;

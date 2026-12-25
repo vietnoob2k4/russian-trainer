@@ -81,6 +81,38 @@
     --chat-own-ink: #fff3e4;
     --chat-ring: #f4811f;
   }
+  :root[data-theme="new-year"] {
+    --chat-doll: url("/images/chat/new-year-doll.png");
+    --chat-hero: url("/images/chat/new-year-hero.png");
+    --chat-corner: url("/images/chat/new-year-corner.png");
+    --chat-pattern: url("/images/chat/new-year-pattern.png");
+    --chat-corner-size: 100px;
+    --chat-banner: linear-gradient(120deg, #1b2a6b, #0c1538);
+    --chat-banner-ink: #ffe58f;
+    --chat-banner-line: #f5c84c;
+    --chat-button: rgba(255, 229, 143, 0.18);
+    --chat-surface: #fdfeff;
+    --chat-wall: #f4f7fd;
+    --chat-own: linear-gradient(135deg, #1e40af, #13286b);
+    --chat-own-ink: #fff8dc;
+    --chat-ring: #f5c84c;
+  }
+  :root[data-theme="mid-autumn"] {
+    --chat-doll: url("/images/chat/mid-autumn-doll.png");
+    --chat-hero: url("/images/chat/mid-autumn-hero.png");
+    --chat-corner: url("/images/chat/mid-autumn-corner.png");
+    --chat-pattern: url("/images/chat/mid-autumn-pattern.png");
+    --chat-corner-size: 100px;
+    --chat-banner: linear-gradient(120deg, #5d2b18, #2b152a);
+    --chat-banner-ink: #ffe8a3;
+    --chat-banner-line: #ffcf5c;
+    --chat-button: rgba(255, 207, 92, 0.18);
+    --chat-surface: #fffdf9;
+    --chat-wall: #fcf6ec;
+    --chat-own: linear-gradient(135deg, #b84a14, #7a2c0e);
+    --chat-own-ink: #fff7e0;
+    --chat-ring: #f5a623;
+  }
 
   .nav-badge {
     flex: none;

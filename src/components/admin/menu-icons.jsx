@@ -628,6 +628,214 @@ const sets = {
       </>
     ),
   },
+  // New Year: fireworks, clock, star, gift, champagne sparkles.
+  "new-year": {
+    chart: (
+      <>
+        <path d="M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M15.5 15.5L19 19M19 5l-3.5 3.5M8.5 15.5L5 19" />
+        <circle fill="currentColor" stroke="none" cx="12" cy="12" r="2.2" />
+      </>
+    ),
+    users: (
+      <>
+        <circle
+          fill="currentColor"
+          fillOpacity="0.25"
+          cx="12"
+          cy="12"
+          r="8.5"
+        />
+        <path d="M12 7v5l3.5 2" />
+      </>
+    ),
+    shield: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.28"
+          d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"
+        />
+      </>
+    ),
+    exercises: (
+      <>
+        <rect
+          fill="currentColor"
+          fillOpacity="0.25"
+          x="4"
+          y="9"
+          width="16"
+          height="12"
+          rx="2"
+        />
+        <path d="M3 9h18M12 9v12M8.5 9C7 7 7.5 4.5 10 5c1.3.3 2 2.2 2 4M15.5 9C17 7 16.5 4.5 14 5c-1.3.3-2 2.2-2 4" />
+      </>
+    ),
+    blog: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.25"
+          d="M4 5h16v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"
+        />
+        <path d="M8 3v4M16 3v4M4 10h16M12 13v5M9.5 15.5L12 13" />
+      </>
+    ),
+    book: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.25"
+          d="M4 5a2 2 0 0 1 2-2h12a1 1 0 0 1 1 1v17H6a2 2 0 0 1-2-2z"
+        />
+        <path d="M8 3v18M11 8l2 4 2-4M13 12v4" />
+      </>
+    ),
+    message: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.25"
+          d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.9L12 16l-1.8-4.6L5.5 9.5l4.7-1.9z"
+        />
+        <path d="M18.5 16.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
+      </>
+    ),
+    globe: (
+      <>
+        <circle
+          fill="currentColor"
+          fillOpacity="0.22"
+          cx="12"
+          cy="12"
+          r="8.5"
+        />
+        <path d="M3.5 12h17M12 3.5c2.5 2.5 2.5 14.5 0 17M12 3.5c-2.5 2.5-2.5 14.5 0 17" />
+      </>
+    ),
+    sliders: (
+      <>
+        <path d="M8 3h8l-1 7a3 3 0 0 1-6 0zM12 13v7M9 20h6" />
+        <circle fill="currentColor" stroke="none" cx="11" cy="6" r="0.9" />
+        <circle fill="currentColor" stroke="none" cx="13.5" cy="7.5" r="0.8" />
+      </>
+    ),
+    layers: (
+      <>
+        <path d="M12 3l2.2 5.4 5.8.5-4.4 3.8 1.3 5.7L12 15.3 7.1 18.4l1.3-5.7L4 8.9l5.8-.5z" />
+      </>
+    ),
+  },
+  // Mid-Autumn: full moon, star lantern, mooncake, rabbit ears, lotus.
+  "mid-autumn": {
+    chart: (
+      <>
+        <circle
+          fill="currentColor"
+          fillOpacity="0.28"
+          cx="12"
+          cy="12"
+          r="8.5"
+        />
+        <circle cx="9.5" cy="9.5" r="1.6" />
+        <circle cx="14.5" cy="14" r="2" />
+      </>
+    ),
+    users: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.25"
+          d="M9 11c-1.5-3.2-1.8-6.5-.2-7.3 1.5-.7 2.8 2 3.2 5.3.4-3.3 1.7-6 3.2-5.3 1.6.8 1.3 4.1-.2 7.3a5 5 0 1 1-6 0z"
+        />
+        <circle fill="currentColor" stroke="none" cx="10.2" cy="14.5" r="0.9" />
+        <circle fill="currentColor" stroke="none" cx="13.8" cy="14.5" r="0.9" />
+      </>
+    ),
+    shield: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.28"
+          d="M12 2.5l2.7 6.3 6.8.6-5.2 4.4 1.6 6.7-5.9-3.5-5.9 3.5 1.6-6.7-5.2-4.4 6.8-.6z"
+        />
+        <circle cx="12" cy="12.2" r="2.6" />
+      </>
+    ),
+    exercises: (
+      <>
+        <rect
+          fill="currentColor"
+          fillOpacity="0.26"
+          x="4"
+          y="5"
+          width="16"
+          height="14"
+          rx="5"
+        />
+        <path d="M9 9h6M9 15h6M9 9v6M15 9v6" />
+      </>
+    ),
+    blog: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.25"
+          d="M12 4c2.8 3.2 3.6 6 2.4 9 3.2-1.2 5.4.2 6.1 3-3.2 1.8-6.2 2.4-8.5 1.5-2.3.9-5.3.3-8.5-1.5.7-2.8 2.9-4.2 6.1-3C8.4 10 9.2 7.2 12 4z"
+        />
+      </>
+    ),
+    book: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.25"
+          d="M6 4h11a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1z"
+        />
+        <path d="M8.5 4v16M12 9.5a3 3 0 1 0 2 5 2.4 2.4 0 0 1-2-5z" />
+      </>
+    ),
+    message: (
+      <>
+        <ellipse
+          fill="currentColor"
+          fillOpacity="0.25"
+          cx="12"
+          cy="11"
+          rx="6.5"
+          ry="6"
+        />
+        <path d="M9 5h6M9 17h6M12 2v3M12 17v4" />
+      </>
+    ),
+    globe: (
+      <>
+        <circle
+          fill="currentColor"
+          fillOpacity="0.26"
+          cx="12"
+          cy="11"
+          r="7.5"
+        />
+        <path d="M3 18h18M6 15.5c3-1.4 9-1.4 12 0" />
+      </>
+    ),
+    sliders: (
+      <>
+        <path
+          fill="currentColor"
+          fillOpacity="0.25"
+          d="M6 10h11a2 2 0 0 1 0 4v1a5 5 0 0 1-10 0v-5z"
+        />
+        <path d="M17 11h2a2 2 0 0 1 0 4h-2M8 10c0-2 1.8-3 4-3s4 1 4 3M5 20h14" />
+      </>
+    ),
+    layers: (
+      <>
+        <path d="M12 3l2.4 5.8 6.1.5-4.7 4 1.5 6-5.3-3.2-5.3 3.2 1.5-6-4.7-4 6.1-.5z" />
+      </>
+    ),
+  },
 };
 
 /** Picture `name` of the menu in the set of `theme`; outlines by default. */

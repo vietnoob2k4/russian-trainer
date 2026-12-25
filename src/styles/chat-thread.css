@@ -611,6 +611,16 @@
     --bubble-top: 55px;
     --bubble-line: #68309c;
   }
+  .chat-sticker.is-new-year,
+  [data-theme="new-year"] .chat-greeter {
+    --bubble-top: 55px;
+    --bubble-line: #1e40af;
+  }
+  .chat-sticker.is-mid-autumn,
+  [data-theme="mid-autumn"] .chat-greeter {
+    --bubble-top: 55px;
+    --bubble-line: #b84a14;
+  }
   .chat-sticker {
     position: relative;
     display: block;

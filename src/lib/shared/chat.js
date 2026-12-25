@@ -28,7 +28,15 @@ export const TTL_OPTIONS = [0, 86400, 604800];
 
 // Every site theme has a doll; its first frames are different faces, and each
 // face has something to say.
-const STICKER_SETS = ["default", "red-gold", "christmas", "tet", "halloween"];
+const STICKER_SETS = [
+  "default",
+  "red-gold",
+  "christmas",
+  "tet",
+  "halloween",
+  "new-year",
+  "mid-autumn",
+];
 export const STICKER_WORDS = ["Привет!", "Спасибо!", "Ой!", "Ура!", "Хм…"];
 export const STICKERS = STICKER_SETS.flatMap((set) =>
   STICKER_WORDS.map((_, face) => `${set}-${face}`),
