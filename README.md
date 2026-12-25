@@ -382,12 +382,14 @@ Layout và các page là Server Components; phần tương tác dùng Client Com
 
 `backend.mjs` giữ một backend trong mỗi tiến trình để các route dùng chung connection pool DB và khóa mã hóa, kể cả khi tải lại module trong development. Bản này dành cho một tiến trình Node.js lâu dài.
 
-## Triển khai lên Render (Blueprint)
+## Triển khai lên Render (Blueprint) & Tự động deploy khi push
 
-Repo đã có sẵn `render.yaml` và `Dockerfile` (cài sẵn Node 22, Python3 và `libespeak-ng` cho phần nghe tiếng Nga):
+Repo đã có sẵn [render.yaml](./render.yaml), [Dockerfile](./Dockerfile) (cài sẵn Node 22, Python3 và `libespeak-ng` cho phần nghe tiếng Nga) và workflow GitHub Actions [.github/workflows/deploy.yml](./.github/workflows/deploy.yml):
 
-1. Trên Render Dashboard, chọn **New +** → **Blueprint** → chọn repo `vietnoob2k4/russian-trainer` (nhánh `main`).
+1. Trên Render Dashboard, chọn **New +** → **Blueprint** → chọn repo `vietnoob2k4/russian-trainer` (nhánh `main`). Render tự bật `autoDeployTrigger: commit`, nên mỗi lần `git push` lên `main` là tự động build Docker và deploy.
 2. Điền các biến môi trường bắt buộc khi Render hỏi:
    - `MONGODB_USERNAME` và `MONGODB_PASSWORD` (thay cho `appsettings.local.json` khi chạy trên Render).
    - `OPENAI_API_KEY` (tùy chọn, dùng khi tạo đề mới hoặc chấm tự luận bằng AI).
+   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (tùy chọn, để lưu ảnh đại diện).
 3. Trong MongoDB Atlas → **Network Access**, cho phép IP từ Render kết nối tới cluster.
+4. _(Tùy chọn)_ Nếu bạn muốn Render chỉ deploy sau khi GitHub Actions chạy pass toàn bộ `npm test` và `npm run build`, hãy tắt auto-deploy trực tiếp trên Render Dashboard và thêm secret `RENDER_DEPLOY_HOOK_URL` (lấy trong Render Service → **Settings → Deploy Hook**) vào **GitHub Repo → Settings → Secrets and variables → Actions**.

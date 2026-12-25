@@ -2,12 +2,18 @@ services:
   - type: web
     name: russian-trainer
     runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     plan: free
+    branch: main
+    autoDeployTrigger: commit
     healthCheckPath: /api/status
     numInstances: 1
     envVars:
       - key: NODE_ENV
         value: production
+      - key: PUBLIC_ORIGIN
+        sync: false
       - key: MONGODB_USERNAME
         sync: false
       - key: MONGODB_PASSWORD
@@ -20,3 +26,11 @@ services:
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CLOUDINARY_UPLOAD_FOLDER
+        value: russo-avatars
