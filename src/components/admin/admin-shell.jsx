@@ -1,6 +1,7 @@
 "use client";
 
 import "@/styles/admin.css";
+import "@/styles/menu.css";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";

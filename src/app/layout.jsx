@@ -5,7 +5,6 @@ import "@/styles/responsive.css";
 import "@/styles/chat.css";
 import "@/styles/season.css";
 import "@/styles/blog-scene.css";
-import "@/styles/menu.css";
 import "@/styles/inbox.css";
 import "@/styles/phone.css";
 import dynamic from "next/dynamic";
