@@ -384,3 +384,120 @@ body:has(.header-popover-panel) .notification-toasts {
     width: auto;
   }
 }
+
+/* Header weekday/date pill + clickable calendar popover */
+.header-date-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  min-height: 0;
+  padding: 0 12px;
+  border: 1px solid var(--chat-banner-line);
+  border-radius: 999px;
+  background: var(--chat-surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.header-date-trigger:hover,
+.header-date-trigger.open {
+  border-color: var(--chat-ring);
+  box-shadow: 0 4px 14px rgba(24, 34, 35, 0.12);
+}
+.header-date-trigger svg {
+  width: 15px;
+  height: 15px;
+  color: var(--chat-ring);
+  flex-shrink: 0;
+}
+.header-date-short {
+  display: none;
+}
+
+.header-calendar-panel {
+  --blog-bg: var(--chat-wall, #faf7f2);
+  --blog-surface: var(--chat-surface, #ffffff);
+  --blog-surface-soft: var(--soft, #f3ede3);
+  --blog-ink: var(--ink, #1d232a);
+  --blog-muted: var(--muted, #626b75);
+  --blog-line: var(--line, #e6dfd3);
+  --blog-red: var(--red, #c44638);
+  --blog-red-dark: var(--red-dark, #9d3125);
+  --blog-soft-red: var(--soft, #fcece9);
+  width: 318px;
+  max-height: none;
+  overflow: visible;
+}
+.header-calendar-panel > .header-popover-head {
+  border-radius: 15px 15px 0 0;
+}
+.header-calendar-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.header-calendar-body .blog-mini-cal {
+  box-shadow: none;
+}
+.header-calendar-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--chat-banner-line);
+  border-radius: 12px;
+  background: var(--chat-wall);
+}
+.header-calendar-readout-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.header-calendar-readout-text strong {
+  font-size: 13px;
+  color: var(--red-dark, var(--ink));
+}
+.header-calendar-readout-text span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+@media (max-width: 1280px) {
+  .blog-header .header-date-trigger {
+    padding: 0 9px;
+    gap: 5px;
+  }
+  .blog-header .header-date-full {
+    display: none;
+  }
+  .blog-header .header-date-short {
+    display: inline;
+  }
+}
+
+@media (max-width: 950px) {
+  .header-date-trigger {
+    padding: 0 9px;
+    gap: 5px;
+  }
+  .header-date-full {
+    display: none;
+  }
+  .header-date-short {
+    display: inline;
+  }
+}
+
+@media (max-width: 767px) {
+  .header-calendar-panel {
+    width: auto;
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+  }
+}

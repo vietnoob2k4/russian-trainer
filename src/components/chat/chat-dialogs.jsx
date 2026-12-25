@@ -318,7 +318,14 @@ export function ChatNicknameDialog({ person, onClose }) {
   const members =
     person.kind === "group"
       ? person.members
-      : [person, { ...user, avatar: profile?.avatarUrl }];
+      : [
+          person,
+          {
+            ...user,
+            avatar: profile?.avatarUrl,
+            avatarFrame: profile?.avatarFrame,
+          },
+        ];
   return (
     <ChatDialog title={pick(lang, "Biệt danh", "Прозвища")} onClose={onClose}>
       <p className="chat-hint">

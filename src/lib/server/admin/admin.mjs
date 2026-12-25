@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { exerciseTypes, isChoice } from "../../shared/exercise-types.js";
+import {
+  exerciseTypes,
+  isChoice,
+  skillLabels,
+} from "../../shared/exercise-types.js";
+import { activityGroups } from "../../shared/activity.js";
 import {
   adminSections,
   hasPermissions,
@@ -248,6 +253,7 @@ export function createAdminStore(db, now = Date.now) {
             studyGoal: 1,
             bio: 1,
             avatarColor: 1,
+            avatarFrame: 1,
             avatarUrl: 1,
             targetLevel: 1,
           },
@@ -260,13 +266,42 @@ export function createAdminStore(db, now = Date.now) {
 
   return {
     async blogOverview(user) {
-      const { rows, statusCounts } = await blogStore.listAdmin({
-        limit: 6,
-        authorId: hasPermissions(user, ["BLOG_MODERATE"]) ? null : user.id,
-      });
+      const canMod = hasPermissions(user, ["BLOG_MODERATE"]);
+      const filter = canMod ? {} : { authorId: user.id };
+      const [{ rows, statusCounts }, allBlogMeta] = await Promise.all([
+        blogStore.listAdmin({
+          limit: 6,
+          authorId: canMod ? null : user.id,
+        }),
+        db
+          .collection("blog_posts")
+          .find(filter, { projection: { category: 1, level: 1 } })
+          .toArray(),
+      ]);
+      const categoryBreakdown = {
+        pronunciation: 0,
+        grammar: 0,
+        conversation: 0,
+        roadmap: 0,
+      };
+      const levelCounts = new Map(ALLOWED_LEVELS.map((l) => [l, 0]));
+      for (const p of allBlogMeta) {
+        if (Object.hasOwn(categoryBreakdown, p.category)) {
+          categoryBreakdown[p.category]++;
+        }
+        const lvl = String(p.level || "").toUpperCase();
+        if (levelCounts.has(lvl)) {
+          levelCounts.set(lvl, levelCounts.get(lvl) + 1);
+        }
+      }
       return {
         scope: "blog",
         postStatusBreakdown: statusCounts,
+        categoryBreakdown,
+        levelBreakdown: ALLOWED_LEVELS.map((level) => ({
+          level,
+          count: levelCounts.get(level) || 0,
+        })),
         recentPosts: rows.map((p) => ({
           slug: p.slug,
           titleVi: p.titleVi,
@@ -284,56 +319,137 @@ export function createAdminStore(db, now = Date.now) {
         body,
         now(),
       );
+      const activityLo = new Date(
+        Date.parse(`${addDaysKey(fromDate, -1)}T00:00:00Z`),
+      );
+      const activityHi = new Date(
+        Date.parse(`${addDaysKey(toDate, 1)}T23:59:59.999Z`),
+      );
       const [
-        examCount,
-        archivedCount,
-        questionCount,
-        attemptCount,
+        examDocs,
+        questionDocs,
+        attemptDocs,
         assetCount,
         gradeCount,
-        blogCount,
-        feedbackCount,
-        statusCounts,
         pendingData,
-        publishedDocs,
+        blogDocs,
+        feedbackDocs,
+        activityDocs,
+        classCount,
+        assignmentCount,
         profileMap,
       ] = await Promise.all([
-        exams.countDocuments({ version: 1, archived: { $ne: true } }),
-        exams.countDocuments({ version: 1, archived: true }),
-        questions.countDocuments({}),
-        attempts.countDocuments({}),
+        exams
+          .find(
+            { version: 1 },
+            { projection: { level: 1, archived: 1, origin: 1 } },
+          )
+          .toArray(),
+        questions.find({}, { projection: { "content.type": 1 } }).toArray(),
+        attempts
+          .find(
+            {},
+            {
+              projection: {
+                "exam.level": 1,
+                "exam.sessionMode": 1,
+                "result.score": 1,
+                completedAt: 1,
+              },
+            },
+          )
+          .toArray(),
         db.collection("assets").countDocuments({}),
         db.collection("grades").countDocuments({}),
-        blogStore.countDocuments({ published: { $ne: false } }),
-        feedbackStore.countDocuments({ status: "new" }),
-        blogStore.getStatusCounts(),
         blogStore.listAdmin({ status: "pending", limit: 5, offset: 0 }),
         db
           .collection("blog_posts")
           .find(
+            {},
             {
-              $or: [
-                { status: "published" },
-                { status: { $exists: false }, published: { $ne: false } },
-              ],
+              projection: {
+                status: 1,
+                published: 1,
+                category: 1,
+                level: 1,
+                publishedAt: 1,
+                date: 1,
+              },
             },
-            { projection: { publishedAt: 1, date: 1 } },
           )
           .toArray(),
+        db
+          .collection("feedbacks")
+          .find({}, { projection: { status: 1, category: 1 } })
+          .toArray(),
+        db
+          .collection("activity_log")
+          .find(
+            { at: { $gte: activityLo, $lte: activityHi } },
+            { projection: { group: 1, kind: 1, at: 1 } },
+          )
+          .toArray()
+          .catch(() => []),
+        db
+          .collection("classrooms")
+          .countDocuments({ archived: { $ne: true } })
+          .catch(() => 0),
+        db
+          .collection("class_assignments")
+          .countDocuments({})
+          .catch(() => 0),
         loadProfileMap(),
       ]);
 
+      const statusCounts = pendingData.statusCounts;
+      const examCount = examDocs.filter((e) => e.archived !== true).length;
+      const archivedCount = examDocs.filter((e) => e.archived === true).length;
+      const questionCount = questionDocs.length;
+      const attemptCount = attemptDocs.length;
+
       const regCounts = new Map(keys.map((k) => [k, 0]));
+      const attemptDayCounts = new Map(keys.map((k) => [k, 0]));
+      const activityDayCounts = new Map(keys.map((k) => [k, 0]));
       const span = keys.length;
       const prevEnd = addDaysKey(fromDate, -1);
       const prevStart = addDaysKey(fromDate, -span);
       let newUsersInRange = 0;
       let prevUsersInRange = 0;
-      const activeCutoff = now() - 30 * DAY_MS;
+      const nowMs = now();
+      const activeCutoff = nowMs - 30 * DAY_MS;
       let activeUsers30d = 0;
       let trackedActiveCount = 0;
 
+      let activeAccountCount = 0;
+      let lockedAccountCount = 0;
+      let disabledAccountCount = 0;
+      const roleCountMap = new Map();
+
       for (const u of users) {
+        if (u.disabled) {
+          disabledAccountCount++;
+        } else if (u.lockedUntil && new Date(u.lockedUntil).getTime() > nowMs) {
+          lockedAccountCount++;
+        } else {
+          activeAccountCount++;
+        }
+        const userRoles =
+          Array.isArray(u.roles) && u.roles.length
+            ? u.roles
+            : [{ code: "student", name: "Người làm bài" }];
+        const seenRoleCodes = new Set();
+        for (const r of userRoles) {
+          if (!r?.code || seenRoleCodes.has(r.code)) continue;
+          seenRoleCodes.add(r.code);
+          const cur = roleCountMap.get(r.code) || {
+            code: r.code,
+            name: r.name || r.code,
+            count: 0,
+          };
+          cur.count++;
+          roleCountMap.set(r.code, cur);
+        }
+
         if (u.lastActiveAt) {
           trackedActiveCount++;
           if (
@@ -360,8 +476,133 @@ export function createAdminStore(db, now = Date.now) {
             ) / 10
           : null;
 
+      // Exams by CEFR level & origin
+      const examsByLevel = new Map(ALLOWED_LEVELS.map((l) => [l, 0]));
+      const examsByOrigin = { sample: 0, ai: 0, admin: 0 };
+      for (const ex of examDocs) {
+        if (ex.archived === true) continue;
+        const lvl = String(ex.level || "").toUpperCase();
+        if (examsByLevel.has(lvl)) {
+          examsByLevel.set(lvl, examsByLevel.get(lvl) + 1);
+        }
+        const origin = ["sample", "ai", "admin"].includes(ex.origin)
+          ? ex.origin
+          : "ai";
+        examsByOrigin[origin]++;
+      }
+
+      // Questions by Russian skill
+      const skillOrder = Object.keys(skillLabels);
+      const skillCounts = Object.fromEntries(skillOrder.map((k) => [k, 0]));
+      for (const q of questionDocs) {
+        const type = q?.content?.type || "choice";
+        const skill = exerciseTypes[type]?.skill || "language";
+        if (Object.hasOwn(skillCounts, skill)) skillCounts[skill]++;
+        else skillCounts.language++;
+      }
+      const questionSkillBreakdown = skillOrder.map((skill) => ({
+        skill,
+        count: skillCounts[skill] || 0,
+      }));
+
+      // Attempts by date, CEFR level, score band, and mode
+      const attemptsByLevel = new Map(
+        ALLOWED_LEVELS.map((l) => [l, { count: 0, sum: 0, scored: 0 }]),
+      );
+      let attemptsInRange = 0;
+      let prevAttemptsInRange = 0;
+      let totalScoreSum = 0;
+      let totalScoredCount = 0;
+      let practiceAttemptCount = 0;
+      let examAttemptCount = 0;
+      const scoreDistribution = {
+        excellent: 0,
+        good: 0,
+        average: 0,
+        needsWork: 0,
+        unscored: 0,
+      };
+      for (const att of attemptDocs) {
+        const mode = att?.exam?.sessionMode;
+        if (mode === "exam") examAttemptCount++;
+        else practiceAttemptCount++;
+
+        const score = att?.result?.score;
+        if (Number.isFinite(score)) {
+          totalScoreSum += score;
+          totalScoredCount++;
+          if (score >= 85) scoreDistribution.excellent++;
+          else if (score >= 70) scoreDistribution.good++;
+          else if (score >= 50) scoreDistribution.average++;
+          else scoreDistribution.needsWork++;
+        } else {
+          scoreDistribution.unscored++;
+        }
+
+        const lvl = String(att?.exam?.level || "").toUpperCase();
+        if (attemptsByLevel.has(lvl)) {
+          const entry = attemptsByLevel.get(lvl);
+          entry.count++;
+          if (Number.isFinite(score)) {
+            entry.sum += score;
+            entry.scored++;
+          }
+        }
+
+        const key = att.completedAt
+          ? dateKeyInTz(att.completedAt, timezone)
+          : null;
+        if (key) {
+          if (key >= fromDate && key <= toDate) {
+            attemptsInRange++;
+            attemptDayCounts.set(key, (attemptDayCounts.get(key) || 0) + 1);
+          } else if (key >= prevStart && key <= prevEnd) {
+            prevAttemptsInRange++;
+          }
+        }
+      }
+
+      const averageScore =
+        totalScoredCount > 0
+          ? Math.round((totalScoreSum / totalScoredCount) * 10) / 10
+          : null;
+
+      const cefrBreakdown = ALLOWED_LEVELS.map((level) => {
+        const att = attemptsByLevel.get(level);
+        return {
+          level,
+          exams: examsByLevel.get(level) || 0,
+          attempts: att.count,
+          avgScore:
+            att.scored > 0
+              ? Math.round((att.sum / att.scored) * 10) / 10
+              : null,
+        };
+      });
+
+      // Blog metadata & categories
+      let blogCount = 0;
       let publishedInRange = 0;
-      for (const post of publishedDocs) {
+      const blogCategoryBreakdown = {
+        pronunciation: 0,
+        grammar: 0,
+        conversation: 0,
+        roadmap: 0,
+      };
+      const blogLevelCounts = new Map(ALLOWED_LEVELS.map((l) => [l, 0]));
+      for (const post of blogDocs) {
+        if (post.published !== false) blogCount++;
+        if (Object.hasOwn(blogCategoryBreakdown, post.category)) {
+          blogCategoryBreakdown[post.category]++;
+        }
+        const lvl = String(post.level || "").toUpperCase();
+        if (blogLevelCounts.has(lvl)) {
+          blogLevelCounts.set(lvl, blogLevelCounts.get(lvl) + 1);
+        }
+        const isPublished =
+          post.status === "published" ||
+          (post.status === undefined && post.published !== false);
+        if (!isPublished) continue;
         const key = post.publishedAt
           ? dateKeyInTz(post.publishedAt, timezone)
           : /^\d{4}-\d{2}-\d{2}$/.test(String(post.date || ""))
@@ -372,10 +613,55 @@ export function createAdminStore(db, now = Date.now) {
         }
       }
 
+      // Feedback breakdown
+      let feedbackCount = 0;
+      let feedbackDoneCount = 0;
+      const feedbackByCategory = {
+        lesson: 0,
+        exam: 0,
+        feature: 0,
+        bug: 0,
+        report: 0,
+        other: 0,
+      };
+      for (const fb of feedbackDocs) {
+        if (fb.status === "done") feedbackDoneCount++;
+        else if (fb.status === "new") feedbackCount++;
+        const cat = Object.hasOwn(feedbackByCategory, fb.category)
+          ? fb.category
+          : "other";
+        feedbackByCategory[cat]++;
+      }
+
+      // Activity log breakdown within the chosen range
+      const groupKeys = Object.keys(activityGroups);
+      const activityGroupCounts = Object.fromEntries(
+        groupKeys.map((g) => [g, 0]),
+      );
+      let activityTotal = 0;
+      let activityLogins = 0;
+      let activitySubmissions = 0;
+      for (const act of activityDocs) {
+        const key = act.at ? dateKeyInTz(act.at, timezone) : null;
+        if (!key || key < fromDate || key > toDate) continue;
+        activityTotal++;
+        activityDayCounts.set(key, (activityDayCounts.get(key) || 0) + 1);
+        if (Object.hasOwn(activityGroupCounts, act.group)) {
+          activityGroupCounts[act.group]++;
+        }
+        if (["login", "login-google", "register"].includes(act.kind)) {
+          activityLogins++;
+        } else if (act.kind === "exam-submit") {
+          activitySubmissions++;
+        }
+      }
+
       const growthSeries = keys.map((date) => ({
         date,
         label: `${date.slice(8, 10)}/${date.slice(5, 7)}`,
         count: regCounts.get(date) || 0,
+        attempts: attemptDayCounts.get(date) || 0,
+        activity: activityDayCounts.get(date) || 0,
       }));
 
       const recentUsers = [...users]
@@ -393,6 +679,7 @@ export function createAdminStore(db, now = Date.now) {
             fullName: prof?.fullName || null,
             email: prof?.email || null,
             avatarColor: prof?.avatarColor || "crimson",
+            avatarFrame: prof?.avatarFrame || "none",
             avatarUrl: prof?.avatarUrl || "",
             roles: u.roles,
             disabled: !!u.disabled,
@@ -421,6 +708,8 @@ export function createAdminStore(db, now = Date.now) {
         gradeCount,
         blogCount,
         feedbackCount,
+        classCount,
+        assignmentCount,
         range,
         timezone,
         fromDate,
@@ -435,9 +724,50 @@ export function createAdminStore(db, now = Date.now) {
           newUsersInRange,
           prevUsersInRange,
           growthPct,
+          attemptsInRange,
+          prevAttemptsInRange,
+          averageScore,
+          totalActivityInRange: activityTotal,
+          classCount,
+          assignmentCount,
         },
         growthSeries,
         postStatusBreakdown: statusCounts,
+        cefrBreakdown,
+        scoreDistribution: {
+          ...scoreDistribution,
+          scoredTotal: totalScoredCount,
+          total: attemptCount,
+          averageScore,
+          practiceCount: practiceAttemptCount,
+          examCount: examAttemptCount,
+        },
+        questionSkillBreakdown,
+        examsByOrigin,
+        activityBreakdown: {
+          total: activityTotal,
+          logins: activityLogins,
+          submissions: activitySubmissions,
+          groups: activityGroupCounts,
+        },
+        userBreakdown: {
+          total: users.length,
+          active: activeAccountCount,
+          locked: lockedAccountCount,
+          disabled: disabledAccountCount,
+          roles: [...roleCountMap.values()].sort((a, b) => b.count - a.count),
+        },
+        blogCategoryBreakdown,
+        blogLevelBreakdown: ALLOWED_LEVELS.map((level) => ({
+          level,
+          count: blogLevelCounts.get(level) || 0,
+        })),
+        feedbackBreakdown: {
+          total: feedbackDocs.length,
+          new: feedbackCount,
+          done: feedbackDoneCount,
+          byCategory: feedbackByCategory,
+        },
         recentUsers,
         pendingPreview,
       };
@@ -478,6 +808,20 @@ export function createAdminStore(db, now = Date.now) {
             .map(csvCell)
             .join(","),
           [
+            "Bai tap da nop trong ky",
+            attemptsInRange,
+            `Tong luot lam: ${attemptCount}`,
+          ]
+            .map(csvCell)
+            .join(","),
+          [
+            "Diem trung binh bai lam",
+            averageScore ?? "Chua co",
+            `Tong de hoat dong: ${examCount}`,
+          ]
+            .map(csvCell)
+            .join(","),
+          [
             "Bai viet cho duyet (hien tai)",
             statusCounts.pending + statusCounts.revisions,
             "",
@@ -495,9 +839,27 @@ export function createAdminStore(db, now = Date.now) {
           ["Ban nhap", statusCounts.draft, ""].map(csvCell).join(","),
           ["Bai da an", statusCounts.hidden, ""].map(csvCell).join(","),
           "",
-          ["Ngay", "Tai khoan dang ky moi"].map(csvCell).join(","),
+          [
+            "Ngay",
+            "Tai khoan dang ky moi",
+            "Bai tap da nop",
+            "Su kien he thong",
+          ]
+            .map(csvCell)
+            .join(","),
           ...growthSeries.map((pt) =>
-            [pt.date, pt.count].map(csvCell).join(","),
+            [pt.date, pt.count, pt.attempts, pt.activity]
+              .map(csvCell)
+              .join(","),
+          ),
+          "",
+          ["Trinh do CEFR", "So de", "Luot lam bai", "Diem trung binh"]
+            .map(csvCell)
+            .join(","),
+          ...cefrBreakdown.map((item) =>
+            [item.level, item.exams, item.attempts, item.avgScore ?? ""]
+              .map(csvCell)
+              .join(","),
           ),
         ];
         return {
@@ -550,6 +912,7 @@ export function createAdminStore(db, now = Date.now) {
           studyGoal: prof?.studyGoal || null,
           bio: prof?.bio || null,
           avatarColor: prof?.avatarColor || "crimson",
+          avatarFrame: prof?.avatarFrame || "none",
           avatarUrl: prof?.avatarUrl || "",
           targetLevel: prof?.targetLevel || null,
           isStaff: isStaffUser(u),
@@ -1532,6 +1895,7 @@ export function createAdminStore(db, now = Date.now) {
           email: p?.email || "",
           phone: p?.phone || "",
           avatarColor: p?.avatarColor || "crimson",
+          avatarFrame: p?.avatarFrame || "none",
           avatarUrl: p?.avatarUrl || "",
           disabled: !!u.disabled,
           isAdmin: !!u.isAdmin,

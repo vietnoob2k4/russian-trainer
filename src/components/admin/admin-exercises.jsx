@@ -991,37 +991,23 @@ export function AdminExercisesScreen() {
 
         {data && (
           <div className="admin-table-footer">
-            <div className="admin-footer-meta">
-              <span className="admin-muted-note">
-                {pick(
-                  lang,
-                  `Hiển thị ${rows.length} / ${data.total} bản ghi`,
-                  `Показано ${rows.length} из ${data.total}`,
-                )}
-              </span>
-              <label className="admin-sort-select">
-                <span>{pick(lang, "Số dòng:", "Строк:")}</span>
-                <select
-                  className="admin-pagesize-select"
-                  value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setPage(0);
-                  }}
-                >
-                  {[10, 20, 50].map((size) => (
-                    <option key={size} value={size}>
-                      {size}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
             <Pagination
               page={page}
+              total={data.total}
+              pageSize={pageSize}
+              rowCount={rows.length}
+              itemLabel={
+                section === "exams"
+                  ? pick(lang, "bộ bài tập", "тестов")
+                  : pick(lang, "câu hỏi", "вопросов")
+              }
               hasMore={!!data.hasMore}
               disabled={loading}
               onChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(0);
+              }}
             />
           </div>
         )}

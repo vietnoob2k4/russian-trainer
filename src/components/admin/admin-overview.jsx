@@ -11,45 +11,18 @@ import { pick } from "@/lib/shared/i18n";
 import { UserStatusBadge } from "./admin-status-badge";
 import { AdminSearchCard, AdminSearchToggleButton } from "./admin-list-chrome";
 import { AdminTableFrame } from "./admin-table-frame";
+import {
+  ActivityGroupChart,
+  BlogAndFeedbackChart,
+  CefrBarChart,
+  GrowthChart,
+  QuestionSkillChart,
+  ScoreDistributionChart,
+  StatusDonut,
+  UserRoleChart,
+} from "./overview-charts";
 
-// Colors come from the active theme, see `--adm-seg-*` in admin.css.
-const POST_SEGMENTS = [
-  {
-    key: "published",
-    gradStart: "var(--adm-seg-published-1)",
-    gradEnd: "var(--adm-seg-published-2)",
-    vi: "Đã xuất bản",
-    ru: "Опубликовано",
-  },
-  {
-    key: "pending",
-    gradStart: "var(--adm-seg-pending-1)",
-    gradEnd: "var(--adm-seg-pending-2)",
-    vi: "Chờ duyệt",
-    ru: "На проверке",
-  },
-  {
-    key: "rejected",
-    gradStart: "var(--adm-seg-rejected-1)",
-    gradEnd: "var(--adm-seg-rejected-2)",
-    vi: "Từ chối",
-    ru: "Отклонено",
-  },
-  {
-    key: "draft",
-    gradStart: "var(--adm-seg-draft-1)",
-    gradEnd: "var(--adm-seg-draft-2)",
-    vi: "Bản nháp",
-    ru: "Черновик",
-  },
-  {
-    key: "hidden",
-    gradStart: "#e2e8f0",
-    gradEnd: "#94a3b8",
-    vi: "Đã ẩn",
-    ru: "Скрыто",
-  },
-];
+export { StatusDonut };
 
 function foldText(v) {
   return String(v || "")
@@ -58,283 +31,6 @@ function foldText(v) {
     .replace(/đ/gi, "d")
     .toLowerCase()
     .trim();
-}
-
-function GrowthChart({ series, lang }) {
-  const [hoverIdx, setHoverIdx] = useState(null);
-  const width = 620;
-  const height = 220;
-  const padL = 36;
-  const padR = 16;
-  const padT = 18;
-  const padB = 30;
-  const innerW = width - padL - padR;
-  const innerH = height - padT - padB;
-
-  const maxVal = Math.max(4, ...series.map((p) => p.count));
-  const step = Math.ceil(maxVal / 4);
-  const yMax = step * 4;
-  const yTicks = [0, step, step * 2, step * 3, yMax];
-
-  const points = series.map((p, idx) => {
-    const x =
-      series.length <= 1
-        ? padL + innerW / 2
-        : padL + (idx / (series.length - 1)) * innerW;
-    const y = padT + innerH - (p.count / yMax) * innerH;
-    return { ...p, x, y };
-  });
-
-  const linePath = points
-    .map(
-      (pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`,
-    )
-    .join(" ");
-  const areaPath = points.length
-    ? `${linePath} L${points[points.length - 1].x.toFixed(1)},${(padT + innerH).toFixed(1)} L${points[0].x.toFixed(1)},${(padT + innerH).toFixed(1)} Z`
-    : "";
-
-  const labelStep = Math.max(1, Math.ceil(points.length / 6));
-  const activePt = hoverIdx !== null ? points[hoverIdx] : null;
-
-  return (
-    <div className="admin-chart-wrap">
-      {activePt && (
-        <div className="admin-chart-readout" role="status">
-          <strong>{activePt.date}</strong>:{" "}
-          {pick(
-            lang,
-            `${activePt.count} tài khoản mới`,
-            `новых аккаунтов: ${activePt.count}`,
-          )}
-        </div>
-      )}
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="admin-line-svg"
-        role="img"
-        aria-label={pick(
-          lang,
-          "Biểu đồ tài khoản đăng ký mới theo ngày",
-          "График регистраций по дням",
-        )}
-      >
-        <defs>
-          <linearGradient id="russoGrowthArea" x1="0" y1="0" x2="0" y2="1">
-            <stop
-              offset="0%"
-              style={{ stopColor: "var(--adm-chart-2)" }}
-              stopOpacity="0.26"
-            />
-            <stop
-              offset="60%"
-              style={{ stopColor: "var(--adm-chart-1)" }}
-              stopOpacity="0.1"
-            />
-            <stop
-              offset="100%"
-              style={{ stopColor: "var(--adm-chart-2)" }}
-              stopOpacity="0.01"
-            />
-          </linearGradient>
-          <linearGradient id="russoGrowthStroke" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" style={{ stopColor: "var(--adm-chart-1)" }} />
-            <stop offset="50%" style={{ stopColor: "var(--adm-chart-2)" }} />
-            <stop offset="100%" style={{ stopColor: "var(--adm-chart-3)" }} />
-          </linearGradient>
-        </defs>
-
-        {yTicks.map((val) => {
-          const y = padT + innerH - (val / yMax) * innerH;
-          return (
-            <g key={val}>
-              <line
-                x1={padL}
-                y1={y}
-                x2={width - padR}
-                y2={y}
-                style={{ stroke: "var(--adm-line)" }}
-                strokeWidth="1"
-              />
-              <text
-                x={padL - 8}
-                y={y + 4}
-                textAnchor="end"
-                fontSize="11"
-                style={{ fill: "var(--adm-muted)" }}
-              >
-                {val}
-              </text>
-            </g>
-          );
-        })}
-
-        {areaPath && <path d={areaPath} fill="url(#russoGrowthArea)" />}
-        {linePath && (
-          <path
-            d={linePath}
-            fill="none"
-            stroke="url(#russoGrowthStroke)"
-            strokeWidth="2.8"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-        )}
-
-        {points.map((pt, idx) => {
-          const showLabel =
-            idx === 0 || idx === points.length - 1 || idx % labelStep === 0;
-          return (
-            <g
-              key={pt.date}
-              onMouseEnter={() => setHoverIdx(idx)}
-              onMouseLeave={() => setHoverIdx(null)}
-            >
-              {showLabel && (
-                <text
-                  x={pt.x}
-                  y={height - 8}
-                  textAnchor="middle"
-                  fontSize="11"
-                  style={{ fill: "var(--adm-muted)" }}
-                >
-                  {pt.label}
-                </text>
-              )}
-              <circle
-                cx={pt.x}
-                cy={pt.y}
-                r={hoverIdx === idx ? 5.5 : 3.5}
-                fill="#ffffff"
-                style={{ stroke: "var(--adm-chart-2)" }}
-                strokeWidth="2.2"
-              />
-              <circle cx={pt.x} cy={pt.y} r="10" fill="transparent" />
-            </g>
-          );
-        })}
-      </svg>
-    </div>
-  );
-}
-
-export function StatusDonut({ breakdown, lang }) {
-  const total =
-    breakdown?.total ??
-    breakdown?.all ??
-    POST_SEGMENTS.reduce((sum, seg) => sum + (breakdown?.[seg.key] || 0), 0);
-  const r = 64;
-  const cx = 86;
-  const cy = 86;
-  const circumference = 2 * Math.PI * r;
-  const nonZero = POST_SEGMENTS.filter(
-    (seg) => (breakdown?.[seg.key] || 0) > 0,
-  );
-  let offset = 0;
-
-  return (
-    <div className="admin-donut-layout">
-      <svg
-        width="172"
-        height="172"
-        viewBox="0 0 172 172"
-        className="admin-donut-svg"
-        role="img"
-        aria-label={pick(
-          lang,
-          `Tổng ${total} bài viết`,
-          `Всего статей: ${total}`,
-        )}
-      >
-        <defs>
-          {POST_SEGMENTS.map((seg) => (
-            <linearGradient
-              key={seg.key}
-              id={`russoDonut_${seg.key}`}
-              x1="0"
-              y1="0"
-              x2="1"
-              y2="1"
-            >
-              <stop offset="0%" style={{ stopColor: seg.gradStart }} />
-              <stop offset="100%" style={{ stopColor: seg.gradEnd }} />
-            </linearGradient>
-          ))}
-        </defs>
-        <circle
-          cx={cx}
-          cy={cy}
-          r={r}
-          fill="none"
-          style={{ stroke: "var(--adm-line)" }}
-          strokeWidth="22"
-        />
-        {total > 0 &&
-          nonZero.map((seg) => {
-            const count = breakdown[seg.key] || 0;
-            const len = (count / total) * circumference;
-            const dashOffset = -offset;
-            offset += len;
-            return (
-              <circle
-                key={seg.key}
-                cx={cx}
-                cy={cy}
-                r={r}
-                fill="none"
-                stroke={`url(#russoDonut_${seg.key})`}
-                strokeWidth="22"
-                strokeDasharray={`${Math.max(0, len - 1.5)} ${circumference}`}
-                strokeDashoffset={dashOffset}
-                transform={`rotate(-90 ${cx} ${cy})`}
-              />
-            );
-          })}
-        <text
-          x={cx}
-          y={cy - 2}
-          textAnchor="middle"
-          fontSize="26"
-          fontWeight="800"
-          style={{ fill: "var(--adm-ink)" }}
-        >
-          {total}
-        </text>
-        <text
-          x={cx}
-          y={cy + 18}
-          textAnchor="middle"
-          fontSize="11.5"
-          style={{ fill: "var(--adm-muted)" }}
-        >
-          {pick(lang, "Tổng bài viết", "Всего статей")}
-        </text>
-      </svg>
-
-      <ul className="admin-donut-legend">
-        {POST_SEGMENTS.map((seg) => {
-          const count = breakdown?.[seg.key] || 0;
-          if (count === 0 && !["published", "pending"].includes(seg.key)) {
-            return null;
-          }
-          return (
-            <li key={seg.key}>
-              <span className="admin-legend-left">
-                <i
-                  style={{
-                    background: `linear-gradient(135deg, ${seg.gradStart}, ${seg.gradEnd})`,
-                  }}
-                  aria-hidden="true"
-                />
-                <span>{pick(lang, seg.vi, seg.ru)}</span>
-              </span>
-              <strong>{count}</strong>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
 }
 
 export function AdminOverviewScreen() {
@@ -928,77 +624,495 @@ export function AdminOverviewScreen() {
               </article>
             </section>
 
-            {viewMode !== "TABLES" && (
-              <section className="admin-charts-grid">
-                <article className="admin-card admin-colored-card">
-                  <div className="admin-colored-head is-green">
-                    <div className="admin-colored-head-left">
-                      <span className="admin-colored-icon" aria-hidden="true">
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                        >
-                          <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
-                          <polyline points="17 6 23 6 23 12" />
-                        </svg>
-                      </span>
-                      <div>
-                        <h2>
-                          {pick(
-                            lang,
-                            "Tăng trưởng người dùng",
-                            "Рост пользователей",
-                          )}
-                        </h2>
-                        <small>
-                          {data.fromDate} → {data.toDate} ({data.timezone})
-                        </small>
-                      </div>
-                    </div>
-                    <span className="admin-colored-pill">{rangeLabel}</span>
-                  </div>
-                  <div className="admin-colored-body">
-                    <GrowthChart series={data.growthSeries} lang={lang} />
-                  </div>
-                </article>
+            <section
+              className="admin-pulse-strip"
+              aria-label={pick(lang, "Chỉ số hệ thống", "Сводка системы")}
+            >
+              <Link
+                href={can("EXAM_VIEW") ? "/admin/exercises" : "/admin"}
+                className="admin-card admin-pulse-item"
+              >
+                <span className="admin-pulse-icon" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                  </svg>
+                </span>
+                <div>
+                  <small>{pick(lang, "Đề & Câu hỏi", "Тесты и вопросы")}</small>
+                  <strong>
+                    {pick(
+                      lang,
+                      `${data.examCount || 0} đề · ${data.questionCount || 0} câu`,
+                      `${data.examCount || 0} тест. · ${data.questionCount || 0} вопр.`,
+                    )}
+                  </strong>
+                </div>
+              </Link>
 
-                <article className="admin-card admin-colored-card">
-                  <div className="admin-colored-head is-crimson">
-                    <div className="admin-colored-head-left">
-                      <span className="admin-colored-icon" aria-hidden="true">
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                        >
-                          <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
-                          <path d="M22 12A10 10 0 0 0 12 2v10z" />
-                        </svg>
-                      </span>
-                      <div>
-                        <h2>
-                          {pick(lang, "Trạng thái bài viết", "Статус статей")}
-                        </h2>
-                        <small>
-                          {pick(lang, "Ảnh chụp hiện tại", "Текущее состояние")}
-                        </small>
+              <Link
+                href={can("EXAM_VIEW") ? "/admin/exercises" : "/admin"}
+                className="admin-card admin-pulse-item"
+              >
+                <span className="admin-pulse-icon" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                    <polyline points="22 4 12 14.01 9 11.01" />
+                  </svg>
+                </span>
+                <div>
+                  <small>
+                    {pick(lang, "Bài nộp & Điểm TB", "Попытки и ср. балл")}
+                  </small>
+                  <strong>
+                    {pick(
+                      lang,
+                      `${data.attemptCount || 0} lượt · ${kpis.averageScore !== null && kpis.averageScore !== undefined ? `${kpis.averageScore}/100` : "—"}`,
+                      `${data.attemptCount || 0} поп. · ${kpis.averageScore !== null && kpis.averageScore !== undefined ? `${kpis.averageScore}/100` : "—"}`,
+                    )}
+                  </strong>
+                </div>
+              </Link>
+
+              <Link
+                href={can("CLASS_VIEW") ? "/admin/classes" : "/admin"}
+                className="admin-card admin-pulse-item"
+              >
+                <span className="admin-pulse-icon" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                </span>
+                <div>
+                  <small>
+                    {pick(lang, "Lớp học & Giao bài", "Классы и задания")}
+                  </small>
+                  <strong>
+                    {pick(
+                      lang,
+                      `${kpis.classCount || 0} lớp · ${kpis.assignmentCount || 0} bài giao`,
+                      `${kpis.classCount || 0} кл. · ${kpis.assignmentCount || 0} зад.`,
+                    )}
+                  </strong>
+                </div>
+              </Link>
+
+              <Link
+                href={can("FEEDBACK_VIEW") ? "/admin/feedback" : "/admin"}
+                className="admin-card admin-pulse-item"
+              >
+                <span className="admin-pulse-icon" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  </svg>
+                </span>
+                <div>
+                  <small>
+                    {pick(lang, "Góp ý & Hoạt động", "Отзывы и события")}
+                  </small>
+                  <strong>
+                    {pick(
+                      lang,
+                      `${data.feedbackCount || 0} góp ý mới · ${kpis.totalActivityInRange || 0} sự kiện`,
+                      `${data.feedbackCount || 0} нов. · ${kpis.totalActivityInRange || 0} соб.`,
+                    )}
+                  </strong>
+                </div>
+              </Link>
+            </section>
+
+            {viewMode !== "TABLES" && (
+              <>
+                <section className="admin-charts-grid">
+                  <article className="admin-card admin-colored-card">
+                    <div className="admin-colored-head is-green">
+                      <div className="admin-colored-head-left">
+                        <span className="admin-colored-icon" aria-hidden="true">
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                          >
+                            <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+                            <polyline points="17 6 23 6 23 12" />
+                          </svg>
+                        </span>
+                        <div>
+                          <h2>
+                            {pick(
+                              lang,
+                              "Tăng trưởng & Nộp bài theo ngày",
+                              "Рост аккаунтов и тесты по дням",
+                            )}
+                          </h2>
+                          <small>
+                            {data.fromDate} → {data.toDate} ({data.timezone})
+                          </small>
+                        </div>
                       </div>
+                      <span className="admin-colored-pill">{rangeLabel}</span>
                     </div>
-                    <Link href="/admin/posts" className="admin-colored-link">
-                      {pick(lang, "Chi tiết →", "Подробнее →")}
-                    </Link>
-                  </div>
-                  <div className="admin-colored-body">
-                    <StatusDonut
-                      breakdown={data.postStatusBreakdown}
-                      lang={lang}
-                    />
-                  </div>
-                </article>
-              </section>
+                    <div className="admin-colored-body">
+                      <GrowthChart series={data.growthSeries} lang={lang} />
+                    </div>
+                  </article>
+
+                  <article className="admin-card admin-colored-card">
+                    <div className="admin-colored-head is-crimson">
+                      <div className="admin-colored-head-left">
+                        <span className="admin-colored-icon" aria-hidden="true">
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                          >
+                            <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
+                            <path d="M22 12A10 10 0 0 0 12 2v10z" />
+                          </svg>
+                        </span>
+                        <div>
+                          <h2>
+                            {pick(lang, "Trạng thái bài viết", "Статус статей")}
+                          </h2>
+                          <small>
+                            {pick(
+                              lang,
+                              "Ảnh chụp hiện tại",
+                              "Текущее состояние",
+                            )}
+                          </small>
+                        </div>
+                      </div>
+                      <Link href="/admin/posts" className="admin-colored-link">
+                        {pick(lang, "Chi tiết →", "Подробнее →")}
+                      </Link>
+                    </div>
+                    <div className="admin-colored-body">
+                      <StatusDonut
+                        breakdown={data.postStatusBreakdown}
+                        lang={lang}
+                      />
+                    </div>
+                  </article>
+                </section>
+
+                <section className="admin-charts-grid-even">
+                  <article className="admin-card admin-colored-card">
+                    <div className="admin-colored-head is-indigo">
+                      <div className="admin-colored-head-left">
+                        <span className="admin-colored-icon" aria-hidden="true">
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                          >
+                            <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+                          </svg>
+                        </span>
+                        <div>
+                          <h2>
+                            {pick(
+                              lang,
+                              "Đề thi & Lượt làm bài theo CEFR",
+                              "Тесты и попытки по уровням CEFR",
+                            )}
+                          </h2>
+                          <small>
+                            {pick(
+                              lang,
+                              "Phân bổ trình độ A1–C2 và điểm trung bình",
+                              "Распределение A1–C2 и средний балл",
+                            )}
+                          </small>
+                        </div>
+                      </div>
+                      {can("EXAM_VIEW") && (
+                        <Link
+                          href="/admin/exercises"
+                          className="admin-colored-link"
+                        >
+                          {pick(lang, "Bài tập →", "Тесты →")}
+                        </Link>
+                      )}
+                    </div>
+                    <div className="admin-colored-body">
+                      <CefrBarChart
+                        breakdown={data.cefrBreakdown || []}
+                        lang={lang}
+                      />
+                    </div>
+                  </article>
+
+                  <article className="admin-card admin-colored-card">
+                    <div className="admin-colored-head is-amber">
+                      <div className="admin-colored-head-left">
+                        <span className="admin-colored-icon" aria-hidden="true">
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                          >
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                          </svg>
+                        </span>
+                        <div>
+                          <h2>
+                            {pick(
+                              lang,
+                              "Phổ điểm bài làm & Hình thức",
+                              "Распределение баллов и режимы",
+                            )}
+                          </h2>
+                          <small>
+                            {pick(
+                              lang,
+                              "Toàn bộ bài đã nộp trên hệ thống",
+                              "Все сданные попытки в системе",
+                            )}
+                          </small>
+                        </div>
+                      </div>
+                      <span className="admin-colored-pill">
+                        {data.attemptCount || 0} {pick(lang, "bài", "поп.")}
+                      </span>
+                    </div>
+                    <div className="admin-colored-body">
+                      <ScoreDistributionChart
+                        distribution={data.scoreDistribution}
+                        lang={lang}
+                      />
+                    </div>
+                  </article>
+                </section>
+
+                <section className="admin-charts-grid-even">
+                  <article className="admin-card admin-colored-card">
+                    <div className="admin-colored-head is-crimson">
+                      <div className="admin-colored-head-left">
+                        <span className="admin-colored-icon" aria-hidden="true">
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                          >
+                            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+                          </svg>
+                        </span>
+                        <div>
+                          <h2>
+                            {pick(
+                              lang,
+                              "Hoạt động hệ thống theo nhóm",
+                              "Активность системы по группам",
+                            )}
+                          </h2>
+                          <small>
+                            {data.fromDate} → {data.toDate}
+                          </small>
+                        </div>
+                      </div>
+                      {can("USER_ACTIVITY") ? (
+                        <Link
+                          href="/admin/activity"
+                          className="admin-colored-link"
+                        >
+                          {pick(lang, "Nhật ký →", "Журнал →")}
+                        </Link>
+                      ) : (
+                        <span className="admin-colored-pill">{rangeLabel}</span>
+                      )}
+                    </div>
+                    <div className="admin-colored-body">
+                      <ActivityGroupChart
+                        breakdown={data.activityBreakdown}
+                        lang={lang}
+                      />
+                    </div>
+                  </article>
+
+                  <article className="admin-card admin-colored-card">
+                    <div className="admin-colored-head is-green">
+                      <div className="admin-colored-head-left">
+                        <span className="admin-colored-icon" aria-hidden="true">
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                          >
+                            <path d="M4 6h16M4 12h12M4 18h8" />
+                          </svg>
+                        </span>
+                        <div>
+                          <h2>
+                            {pick(
+                              lang,
+                              "Ngân hàng câu hỏi theo kỹ năng",
+                              "Банк вопросов по навыкам",
+                            )}
+                          </h2>
+                          <small>
+                            {pick(
+                              lang,
+                              `Tổng ${data.questionCount || 0} câu hỏi dùng chung`,
+                              `Всего ${data.questionCount || 0} общих вопросов`,
+                            )}
+                          </small>
+                        </div>
+                      </div>
+                      {can("QUESTION_VIEW") && (
+                        <Link
+                          href="/admin/exercises?tab=questions"
+                          className="admin-colored-link"
+                        >
+                          {pick(lang, "Ngân hàng →", "Банк →")}
+                        </Link>
+                      )}
+                    </div>
+                    <div className="admin-colored-body">
+                      <QuestionSkillChart
+                        skills={data.questionSkillBreakdown || []}
+                        examsByOrigin={data.examsByOrigin}
+                        totals={{
+                          classCount: kpis.classCount,
+                          assignmentCount: kpis.assignmentCount,
+                        }}
+                        lang={lang}
+                      />
+                    </div>
+                  </article>
+                </section>
+
+                <section className="admin-charts-grid-even">
+                  <article className="admin-card admin-colored-card">
+                    <div className="admin-colored-head is-amber">
+                      <div className="admin-colored-head-left">
+                        <span className="admin-colored-icon" aria-hidden="true">
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                          >
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                          </svg>
+                        </span>
+                        <div>
+                          <h2>
+                            {pick(
+                              lang,
+                              "Cơ cấu tài khoản & Vai trò",
+                              "Аккаунты по ролям и статусам",
+                            )}
+                          </h2>
+                          <small>
+                            {pick(
+                              lang,
+                              "Phân quyền và trạng thái bảo mật",
+                              "Роли и состояние доступа",
+                            )}
+                          </small>
+                        </div>
+                      </div>
+                      {can("USER_VIEW") && (
+                        <Link
+                          href="/admin/users"
+                          className="admin-colored-link"
+                        >
+                          {pick(lang, "Người dùng →", "Пользователи →")}
+                        </Link>
+                      )}
+                    </div>
+                    <div className="admin-colored-body">
+                      <UserRoleChart
+                        breakdown={data.userBreakdown}
+                        lang={lang}
+                      />
+                    </div>
+                  </article>
+
+                  <article className="admin-card admin-colored-card">
+                    <div className="admin-colored-head is-indigo">
+                      <div className="admin-colored-head-left">
+                        <span className="admin-colored-icon" aria-hidden="true">
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                          >
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <path d="M8 13h8M8 17h5" />
+                          </svg>
+                        </span>
+                        <div>
+                          <h2>
+                            {pick(
+                              lang,
+                              "Chuyên mục Blog & Góp ý bạn đọc",
+                              "Рубрики блога и отзывы",
+                            )}
+                          </h2>
+                          <small>
+                            {pick(
+                              lang,
+                              "Nội dung chia sẻ và phản hồi người dùng",
+                              "Контент блога и обращения читателей",
+                            )}
+                          </small>
+                        </div>
+                      </div>
+                      {can("FEEDBACK_VIEW") && (
+                        <Link
+                          href="/admin/feedback"
+                          className="admin-colored-link"
+                        >
+                          {pick(lang, "Góp ý →", "Отзывы →")}
+                        </Link>
+                      )}
+                    </div>
+                    <div className="admin-colored-body">
+                      <BlogAndFeedbackChart
+                        categories={data.blogCategoryBreakdown}
+                        feedback={data.feedbackBreakdown}
+                        lang={lang}
+                      />
+                    </div>
+                  </article>
+                </section>
+              </>
             )}
 
             {viewMode !== "CHARTS" && (

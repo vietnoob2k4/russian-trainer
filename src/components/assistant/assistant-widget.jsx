@@ -27,20 +27,37 @@ const HELLO_KEY = "russo-assistant-hello";
 const SPOT_KEY = "russo-assistant-spot";
 // A press that moves less than this is still a click.
 const DRAG_AFTER_PX = 6;
+const SHAKE_WINDOW_MS = 750;
+const SHAKE_REVERSALS = 2;
+const SHAKE_STEP_PX = 12;
+const SHAKE_REACTION_MS = 2600;
+const DROP_REACTION_MS = 750;
+const SHAKE_REACTIONS = [
+  ["Ой-ой! Chóng mặt quá!", "Ой-ой! Кружится голова!"],
+  ["Hihi, mình là lật đật Nga mà!", "Хи-хи, я ведь неваляшка!"],
+  ["Ух! Nhẹ tay chút thôi nhé!", "Ух! Полегче, пожалуйста!"],
+];
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const share = (value) => Math.min(1, Math.max(0, value));
+const clampTilt = (value) => Math.min(24, Math.max(-24, value));
 
 /**
  * Lets her be dragged anywhere on the screen. `spot` is null in her usual
  * corner, otherwise her share (0–1) of the free width and height, so that she
- * stays on screen in a window of any size.
+ * stays on screen in a window of any size. Rapid back-and-forth dragging wakes
+ * a matryoshka wobble + dizzy star reaction.
  */
 function useDraggableSpot() {
   const [spot, setSpot] = useState(null);
   const [dragging, setDragging] = useState(false);
+  const [shaking, setShaking] = useState(false);
+  const [reaction, setReaction] = useState(null); // null | { kind: "dropped" | "shaken", line: number }
   const press = useRef(null);
   const wasDragged = useRef(false);
+  const shakeCalmTimer = useRef(null);
+  const tiltResetTimer = useRef(null);
+  const reactionTimer = useRef(null);
 
   useEffect(() => {
     try {
@@ -50,6 +67,11 @@ function useDraggableSpot() {
     } catch {
       /* Ignore storage errors. */
     }
+    return () => {
+      clearTimeout(shakeCalmTimer.current);
+      clearTimeout(tiltResetTimer.current);
+      clearTimeout(reactionTimer.current);
+    };
   }, []);
 
   function onPointerDown(e) {
@@ -57,11 +79,28 @@ function useDraggableSpot() {
     // From the start: a quick flick leaves her before the first move event.
     e.currentTarget.setPointerCapture(e.pointerId);
     const box = e.currentTarget.getBoundingClientRect();
+    const now = performance.now();
     wasDragged.current = false;
+    clearTimeout(reactionTimer.current);
+    clearTimeout(shakeCalmTimer.current);
+    clearTimeout(tiltResetTimer.current);
+    setReaction(null);
+    setShaking(false);
+    e.currentTarget.style.setProperty("--masha-tilt", "0deg");
     press.current = {
       id: e.pointerId,
+      target: e.currentTarget,
       startX: e.clientX,
       startY: e.clientY,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      lastTime: now,
+      anchorX: e.clientX,
+      anchorY: e.clientY,
+      dirX: 0,
+      dirY: 0,
+      reversals: [],
+      shakenEver: false,
       dx: e.clientX - box.left,
       dy: e.clientY - box.top,
       moved: null,
@@ -77,6 +116,49 @@ function useDraggableSpot() {
         return;
       setDragging(true);
     }
+    const now = performance.now();
+    const dt = Math.max(8, now - p.lastTime);
+    const vx = (e.clientX - p.lastX) / dt;
+    const tilt = clampTilt(-vx * 14);
+    e.currentTarget.style.setProperty("--masha-tilt", `${tilt.toFixed(1)}deg`);
+
+    clearTimeout(tiltResetTimer.current);
+    tiltResetTimer.current = setTimeout(() => {
+      p.target?.style.setProperty("--masha-tilt", "0deg");
+    }, 90);
+
+    // Track rapid horizontal or vertical reversals while holding her.
+    let flipped = false;
+    const spanX = e.clientX - p.anchorX;
+    if (Math.abs(spanX) >= SHAKE_STEP_PX) {
+      const dir = Math.sign(spanX);
+      if (p.dirX && dir !== p.dirX) flipped = true;
+      p.dirX = dir;
+      p.anchorX = e.clientX;
+    }
+    const spanY = e.clientY - p.anchorY;
+    if (Math.abs(spanY) >= SHAKE_STEP_PX) {
+      const dir = Math.sign(spanY);
+      if (p.dirY && dir !== p.dirY) flipped = true;
+      p.dirY = dir;
+      p.anchorY = e.clientY;
+    }
+    if (flipped) {
+      p.reversals = p.reversals
+        .filter((ts) => now - ts <= SHAKE_WINDOW_MS)
+        .concat(now);
+      if (p.reversals.length >= SHAKE_REVERSALS) {
+        p.shakenEver = true;
+        setShaking(true);
+        clearTimeout(shakeCalmTimer.current);
+        shakeCalmTimer.current = setTimeout(() => setShaking(false), 420);
+      }
+    }
+
+    p.lastX = e.clientX;
+    p.lastY = e.clientY;
+    p.lastTime = now;
+
     const { offsetWidth, offsetHeight } = e.currentTarget;
     const { clientWidth, clientHeight } = document.documentElement;
     p.moved = {
@@ -89,11 +171,29 @@ function useDraggableSpot() {
     const p = press.current;
     if (p?.id !== e.pointerId) return;
     press.current = null;
+    clearTimeout(tiltResetTimer.current);
+    clearTimeout(shakeCalmTimer.current);
+    e.currentTarget.style.setProperty("--masha-tilt", "0deg");
+    setShaking(false);
     if (!p.moved) return;
     setDragging(false);
     // The browser reports a click right after the drop.
     wasDragged.current = true;
     setTimeout(() => (wasDragged.current = false));
+    if (p.shakenEver) {
+      const line = Math.floor(Math.random() * SHAKE_REACTIONS.length);
+      setReaction({ kind: "shaken", line });
+      reactionTimer.current = setTimeout(
+        () => setReaction(null),
+        SHAKE_REACTION_MS,
+      );
+    } else {
+      setReaction({ kind: "dropped", line: 0 });
+      reactionTimer.current = setTimeout(
+        () => setReaction(null),
+        DROP_REACTION_MS,
+      );
+    }
     try {
       localStorage.setItem(SPOT_KEY, JSON.stringify(p.moved));
     } catch {
@@ -103,6 +203,9 @@ function useDraggableSpot() {
   return {
     spot,
     dragging,
+    shaking,
+    reaction,
+    clearReaction: () => setReaction(null),
     wasDragged,
     handlers: {
       onPointerDown,
@@ -420,13 +523,24 @@ function Assistant() {
   const [hello, setHello] = useState(false);
   const launcher = useRef(null);
   const open = panel === "assistant";
-  const { spot, dragging, wasDragged, handlers } = useDraggableSpot();
+  const {
+    spot,
+    dragging,
+    shaking,
+    reaction,
+    clearReaction,
+    wasDragged,
+    handlers,
+  } = useDraggableSpot();
   const spotStyle = spot
     ? { "--spot-x": spot.x, "--spot-y": spot.y }
     : undefined;
   const spotClass = spot
     ? ` is-moved${spot.x > 0.5 ? " on-right" : ""}${spot.y < 0.2 ? " on-top" : ""}`
     : "";
+  const isShaken = reaction?.kind === "shaken";
+  const isDropped = reaction?.kind === "dropped";
+  const showStars = (dragging && shaking) || isShaken;
 
   // She introduces herself once per visit.
   useEffect(() => {
@@ -452,6 +566,7 @@ function Assistant() {
   function toggle() {
     if (wasDragged.current) return;
     setHello(false);
+    clearReaction();
     setPanel(open ? null : "assistant");
   }
   return (
@@ -483,7 +598,16 @@ function Assistant() {
         </section>
       )}
       <div className={`assistant-spot${spotClass}`} style={spotStyle}>
-        {hello && !open && (
+        {isShaken && !open && (
+          <button
+            type="button"
+            className="assistant-hello assistant-shake-note"
+            onClick={toggle}
+          >
+            {pick(lang, ...SHAKE_REACTIONS[reaction.line])}
+          </button>
+        )}
+        {hello && !open && !isShaken && (
           <button type="button" className="assistant-hello" onClick={toggle}>
             {pick(
               lang,
@@ -495,7 +619,7 @@ function Assistant() {
         <button
           ref={launcher}
           type="button"
-          className={`assistant-launcher${dragging ? " is-dragging" : ""}`}
+          className={`assistant-launcher${dragging ? " is-dragging" : ""}${shaking ? " is-shaking" : ""}${isShaken ? " is-shaken" : ""}${isDropped ? " is-dropped" : ""}`}
           aria-label={
             open
               ? pick(lang, "Đóng trợ lý Masha", "Закрыть помощницу")
@@ -503,14 +627,24 @@ function Assistant() {
           }
           title={pick(
             lang,
-            "Trợ lý AI Masha · kéo để di chuyển",
-            "ИИ-помощница Маша · можно перетащить",
+            "Trợ lý AI Masha · kéo hoặc lắc để đùa cùng Masha",
+            "ИИ-помощница Маша · перетащите или встряхните",
           )}
           aria-expanded={open}
           aria-controls="assistant-widget"
           onClick={toggle}
           {...handlers}
         >
+          {showStars && (
+            <span
+              className={`assistant-shake-stars${!shaking && isShaken ? " is-fading" : ""}`}
+              aria-hidden="true"
+            >
+              <span className="shake-star s1">✦</span>
+              <span className="shake-star s2">★</span>
+              <span className="shake-star s3">✧</span>
+            </span>
+          )}
           <span
             className={`doll doll-${hello && !open ? "talk" : mood}`}
             aria-hidden="true"

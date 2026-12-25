@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { useTrainer } from "@/providers/trainer-provider";
 import { ThemeSwitch } from "@/components/layout/theme-switch";
+import { HeaderCalendar } from "@/components/layout/header-calendar";
 import { MailMenu } from "@/components/layout/mail-menu";
 import { NotificationMenu } from "@/components/layout/notification-menu";
 import { TopbarScene } from "@/components/layout/topbar-scene";
@@ -120,6 +121,7 @@ export function BlogHeader({
         )}
 
         <div className="blog-header-actions">
+          <HeaderCalendar />
           <LanguageSwitch compact />
           <ThemeSwitch />
           <MailMenu />

@@ -585,11 +585,17 @@ test("/api/profile persists and validates user profile info per account", async 
   const initialData = await initialRes.json();
   assert.equal(initialData.profile.targetLevel, "A2");
   assert.equal(initialData.profile.avatarColor, "crimson");
+  assert.equal(initialData.profile.avatarFrame, "none");
 
   const badEmail = await app.fetch(
     request("/api/profile", { email: "not-an-email" }, cookie),
   );
   assert.equal(badEmail.status, 400);
+
+  const badFrame = await app.fetch(
+    request("/api/profile", { avatarFrame: "invalid-frame" }, cookie),
+  );
+  assert.equal(badFrame.status, 400);
 
   const saveRes = await app.fetch(
     request(
@@ -602,6 +608,7 @@ test("/api/profile persists and validates user profile info per account", async 
         studyGoal: "Thi TORFL B2",
         bio: "Ôn luyện mỗi tối.",
         avatarColor: "forest",
+        avatarFrame: "gold",
       },
       cookie,
     ),
@@ -611,9 +618,27 @@ test("/api/profile persists and validates user profile info per account", async 
   assert.equal(saved.profile.fullName, "Nguyễn Minh Anh");
   assert.equal(saved.profile.targetLevel, "B2");
   assert.equal(saved.profile.avatarColor, "forest");
+  assert.equal(saved.profile.avatarFrame, "gold");
 
   const reloadRes = await app.fetch(request("/api/profile", undefined, cookie));
-  assert.equal((await reloadRes.json()).profile.fullName, "Nguyễn Minh Anh");
+  const reloaded = await reloadRes.json();
+  assert.equal(reloaded.profile.fullName, "Nguyễn Minh Anh");
+  assert.equal(reloaded.profile.avatarFrame, "gold");
+
+  for (const frame of [
+    "peach",
+    "lights",
+    "spiderweb",
+    "holly",
+    "frost",
+    "soviet",
+  ]) {
+    const res = await app.fetch(
+      request("/api/profile", { avatarFrame: frame }, cookie),
+    );
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).profile.avatarFrame, frame);
+  }
 
   // Rejects non-Cloudinary URLs
   const badAvatarUrl = await app.fetch(

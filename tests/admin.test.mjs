@@ -894,3 +894,107 @@ test("modules, operations, dynamic menu, and user-role assignments work cohesive
   assert.equal(classDetail.assignments[0].completedCount, 1);
   assert.equal(classDetail.assignments[0].submissions[0].score, 90);
 });
+
+test("admin overview returns rich breakdowns for CEFR, score bands, skills, activity, roles, blog and feedback", async (t) => {
+  const f = await fixture(t);
+
+  f.rows.questions.push(
+    { _id: "q-1", content: { type: "reading_choice" } },
+    { _id: "q-2", content: { type: "listening_choice" } },
+    { _id: "q-3", content: { type: "writing" } },
+  );
+  f.rows.exams.push(
+    {
+      _id: "ex-a1",
+      version: 1,
+      level: "A1",
+      origin: "sample",
+      archived: false,
+    },
+    { _id: "ex-b1", version: 1, level: "B1", origin: "ai", archived: false },
+  );
+  f.rows.attempts.push(
+    {
+      _id: "att-1",
+      owner: ownerOf(f.learner.id),
+      exam: { level: "A1", sessionMode: "practice" },
+      result: { score: 92 },
+      completedAt: new Date(),
+    },
+    {
+      _id: "att-2",
+      owner: ownerOf(f.learner.id),
+      exam: { level: "B1", sessionMode: "exam" },
+      result: { score: 65 },
+      completedAt: new Date(),
+    },
+    {
+      _id: "att-3",
+      owner: ownerOf(f.learner.id),
+      exam: { level: "B1", sessionMode: "practice" },
+      result: { score: null },
+      completedAt: new Date(),
+    },
+  );
+  f.rows.activity_log.push(
+    { _id: "act-1", group: "study", kind: "exam-submit", at: new Date() },
+    { _id: "act-2", group: "access", kind: "login", at: new Date() },
+  );
+  f.rows.blog_posts.push({
+    _id: "post-1",
+    slug: "post-1",
+    category: "grammar",
+    level: "A2",
+    status: "published",
+    published: true,
+    publishedAt: new Date(),
+  });
+  f.rows.feedbacks.push(
+    { id: "fb-new", category: "bug", status: "new" },
+    { id: "fb-done", category: "lesson", status: "done" },
+  );
+
+  const stats = await (
+    await f.call("overview", { range: "7d", timezone: "Asia/Ho_Chi_Minh" })
+  ).json();
+
+  assert.equal(stats.cefrBreakdown.length, 6);
+  const a1 = stats.cefrBreakdown.find((x) => x.level === "A1");
+  const b1 = stats.cefrBreakdown.find((x) => x.level === "B1");
+  assert.equal(a1.exams, 1);
+  assert.equal(a1.attempts, 1);
+  assert.equal(a1.avgScore, 92);
+  assert.equal(b1.attempts, 2);
+  assert.equal(b1.avgScore, 65);
+
+  assert.equal(stats.scoreDistribution.excellent, 1);
+  assert.equal(stats.scoreDistribution.average, 1);
+  assert.equal(stats.scoreDistribution.unscored, 1);
+  assert.equal(stats.scoreDistribution.practiceCount, 2);
+  assert.equal(stats.scoreDistribution.examCount, 1);
+  assert.equal(stats.scoreDistribution.averageScore, 78.5);
+
+  const readingSkill = stats.questionSkillBreakdown.find(
+    (s) => s.skill === "reading",
+  );
+  assert.equal(readingSkill.count, 1);
+  assert.equal(stats.examsByOrigin.sample, 1);
+  assert.equal(stats.examsByOrigin.ai, 1);
+
+  assert.equal(stats.activityBreakdown.total, 2);
+  assert.equal(stats.activityBreakdown.logins, 1);
+  assert.equal(stats.activityBreakdown.submissions, 1);
+  assert.equal(stats.activityBreakdown.groups.study, 1);
+
+  assert.equal(stats.userBreakdown.total, 3);
+  assert.ok(stats.userBreakdown.roles.length >= 2);
+  assert.equal(stats.blogCategoryBreakdown.grammar, 1);
+  assert.equal(stats.feedbackBreakdown.new, 1);
+  assert.equal(stats.feedbackBreakdown.done, 1);
+  assert.ok(
+    stats.growthSeries.every(
+      (pt) =>
+        typeof pt.attempts === "number" && typeof pt.activity === "number",
+    ),
+  );
+});

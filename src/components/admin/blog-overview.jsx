@@ -6,7 +6,8 @@ import { useTrainer } from "@/providers/trainer-provider";
 import { usesBlogOverview } from "@/lib/shared/permissions";
 import { formatDate } from "@/lib/client/constants";
 import { pick } from "@/lib/shared/i18n";
-import { AdminOverviewScreen, StatusDonut } from "./admin-overview";
+import { AdminOverviewScreen } from "./admin-overview";
+import { BlogCategoryLevelCharts, StatusDonut } from "./overview-charts";
 import { PostStatusBadge } from "./admin-status-badge";
 import { AdminTableFrame } from "./admin-table-frame";
 
@@ -248,6 +249,12 @@ function BlogOverviewScreen() {
               </div>
             </article>
           </section>
+
+          <BlogCategoryLevelCharts
+            categories={data.categoryBreakdown}
+            levels={data.levelBreakdown}
+            lang={lang}
+          />
         </>
       )}
     </div>

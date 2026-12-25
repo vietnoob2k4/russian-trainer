@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTrainer } from "@/providers/trainer-provider";
+import { resolveAvatarFrame } from "@/lib/shared/avatar-frames";
 import { roleName } from "@/lib/shared/permissions";
 import { pick } from "@/lib/shared/i18n";
+import { AvatarFrameArt } from "./avatar-frame-art";
 
 export function avatarInitials(profile, user) {
   const name = profile?.fullName?.trim();
@@ -22,20 +24,28 @@ export function UserAvatarBadge({
   user,
   size = "sm",
   className = "",
+  frameOverride,
 }) {
   const color = profile?.avatarColor || "crimson";
+  const frame = resolveAvatarFrame(
+    frameOverride ?? profile?.avatarFrame ?? user?.avatarFrame,
+  );
   const initials = avatarInitials(profile, user);
   const sizeClass = size === "xl" ? "is-xl" : size === "lg" ? "is-lg" : "";
+  const frameClass = frame !== "none" ? `has-frame frame-${frame}` : "";
   return (
     <span
-      className={`user-avatar-badge ${sizeClass} tone-${color} ${className}`.trim()}
+      className={`user-avatar-badge ${sizeClass} ${frameClass} ${className}`.trim()}
       aria-hidden="true"
     >
-      {profile?.avatarUrl ? (
-        <img src={profile.avatarUrl} alt="" className="user-avatar-img" />
-      ) : (
-        initials
-      )}
+      <span className={`user-avatar-core tone-${color}`}>
+        {profile?.avatarUrl ? (
+          <img src={profile.avatarUrl} alt="" className="user-avatar-img" />
+        ) : (
+          initials
+        )}
+      </span>
+      <AvatarFrameArt frame={frame} />
     </span>
   );
 }
@@ -97,53 +107,28 @@ export function UserMenu() {
           role="menu"
           aria-label={pick(lang, "Menu tài khoản", "Меню аккаунта")}
         >
-          <div className="user-menu-header">
+          <button
+            type="button"
+            role="menuitem"
+            className="user-menu-header"
+            title={pick(lang, "Mở thông tin cá nhân", "Открыть профиль")}
+            onClick={() => {
+              setOpen(false);
+              navigate("/profile");
+            }}
+          >
             <UserAvatarBadge profile={profile} user={user} size="lg" />
-            <div className="user-menu-identity">
+            <span className="user-menu-identity">
               <strong>{displayName}</strong>
               <span>@{user.username}</span>
-              <div className="user-menu-badges">
+              <span className="user-menu-badges">
                 {roleNames && (
                   <span className="user-menu-role">{roleNames}</span>
                 )}
                 {profile?.targetLevel && (
                   <span className="user-menu-level">{profile.targetLevel}</span>
                 )}
-              </div>
-            </div>
-          </div>
-
-          <div className="user-menu-divider" role="separator" />
-
-          <button
-            type="button"
-            role="menuitem"
-            className="user-menu-item"
-            onClick={() => {
-              setOpen(false);
-              navigate("/profile");
-            }}
-          >
-            <span className="user-menu-icon" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4 20a8 8 0 0 1 16 0" />
-              </svg>
-            </span>
-            <span className="user-menu-item-text">
-              <strong>
-                {pick(lang, "Thông tin cá nhân", "Личный профиль")}
-              </strong>
-              <small>
-                {pick(lang, "Hồ sơ, mục tiêu & bảo mật", "Профиль и пароль")}
-              </small>
+              </span>
             </span>
           </button>
 

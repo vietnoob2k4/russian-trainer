@@ -10,6 +10,7 @@ import {
   AdminSearchCard,
   AdminSearchToggleButton,
 } from "./admin-list-chrome";
+import { AdminTableFrame } from "./admin-table-frame";
 
 function foldText(v) {
   return String(v || "")
@@ -425,7 +426,7 @@ function ClassesWorkspaceInner() {
               </p>
             </div>
           ) : (
-            <div className="admin-table-scroll">
+            <AdminTableFrame>
               <table className="admin-table admin-table-bordered">
                 <thead>
                   <tr>
@@ -511,7 +512,7 @@ function ClassesWorkspaceInner() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </AdminTableFrame>
           )
         ) : !allAssignments.length ? (
           <div className="admin-empty-mini">
@@ -524,7 +525,7 @@ function ClassesWorkspaceInner() {
             </p>
           </div>
         ) : (
-          <div className="admin-table-scroll">
+          <AdminTableFrame>
             <table className="admin-table admin-table-bordered">
               <thead>
                 <tr>
@@ -591,7 +592,7 @@ function ClassesWorkspaceInner() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminTableFrame>
         )}
       </section>
 

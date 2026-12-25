@@ -1,8 +1,14 @@
+import {
+  AVATAR_FRAME_IDS,
+  resolveAvatarFrame,
+} from "../../shared/avatar-frames.js";
+
 const fail = (message, status = 400) =>
   Object.assign(new Error(message), { status });
 
 export const PROFILE_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 export const AVATAR_COLORS = ["crimson", "forest", "gold", "slate", "plum"];
+export { AVATAR_FRAME_IDS };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CLOUDINARY_URL_RE = /^https:\/\/res\.cloudinary\.com\/[^\s]+$/;
@@ -16,6 +22,7 @@ export function defaultProfile() {
     studyGoal: "",
     bio: "",
     avatarColor: "crimson",
+    avatarFrame: "none",
     avatarUrl: "",
     avatarPublicId: "",
   };
@@ -37,14 +44,7 @@ function sanitizeProfile(doc) {
     avatarColor: AVATAR_COLORS.includes(doc.avatarColor)
       ? doc.avatarColor
       : base.avatarColor,
-    avatarUrl:
-      typeof doc.avatarUrl === "string" && CLOUDINARY_URL_RE.test(doc.avatarUrl)
-        ? doc.avatarUrl
-        : base.avatarUrl,
-    avatarPublicId:
-      typeof doc.avatarPublicId === "string"
-        ? doc.avatarPublicId
-        : base.avatarPublicId,
+    avatarFrame: resolveAvatarFrame(doc.avatarFrame),
     avatarUrl:
       typeof doc.avatarUrl === "string" && CLOUDINARY_URL_RE.test(doc.avatarUrl)
         ? doc.avatarUrl
@@ -84,6 +84,25 @@ export function createProfileStore(db, now = Date.now) {
         .toArray();
       return new Map(
         rows.map((row) => [row.userId, sanitizeProfile(row).avatarUrl]),
+      );
+    },
+
+    /** Pictures and avatar frames of these people, by their id. */
+    async avatarDetailsOf(userIds) {
+      const rows = await profiles
+        .find(
+          { userId: { $in: userIds } },
+          { projection: { userId: 1, avatarUrl: 1, avatarFrame: 1 } },
+        )
+        .toArray();
+      return new Map(
+        rows.map((row) => {
+          const clean = sanitizeProfile(row);
+          return [
+            row.userId,
+            { avatarUrl: clean.avatarUrl, avatarFrame: clean.avatarFrame },
+          ];
+        }),
       );
     },
 
@@ -153,6 +172,13 @@ export function createProfileStore(db, now = Date.now) {
         next.avatarColor = body.avatarColor;
       }
 
+      if (body.avatarFrame !== undefined) {
+        if (!AVATAR_FRAME_IDS.includes(body.avatarFrame)) {
+          throw fail("Khung ảnh đại diện không hợp lệ.", 400);
+        }
+        next.avatarFrame = body.avatarFrame;
+      }
+
       if (body.avatarUrl !== undefined) {
         if (typeof body.avatarUrl !== "string")
           throw fail("Đường dẫn ảnh đại diện không hợp lệ.", 400);
@@ -182,6 +208,7 @@ export function createProfileStore(db, now = Date.now) {
             studyGoal: next.studyGoal,
             bio: next.bio,
             avatarColor: next.avatarColor,
+            avatarFrame: next.avatarFrame,
             avatarUrl: next.avatarUrl,
             avatarPublicId: next.avatarPublicId,
             updatedAt,

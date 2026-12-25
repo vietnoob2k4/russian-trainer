@@ -235,7 +235,11 @@ function ActiveCall() {
           })}
           <Tile
             isOwn
-            person={{ ...user, avatar: profile?.avatarUrl }}
+            person={{
+              ...user,
+              avatar: profile?.avatarUrl,
+              avatarFrame: profile?.avatarFrame,
+            }}
             name={pick(lang, "Bạn", "Вы")}
             stream={picture}
             media={media}

@@ -19,7 +19,6 @@ import {
 } from "./admin-list-chrome";
 import { AdminTableFrame } from "./admin-table-frame";
 
-const PAGE_SIZE = 20;
 const NO_DAYS = { from: "", to: "" };
 const timeOf = (value, lang) =>
   new Date(value).toLocaleTimeString(lang === "ru" ? "ru-RU" : "vi-VN", {
@@ -70,6 +69,7 @@ export function AdminActivityScreen() {
   const [group, setGroup] = useState("all");
   const [days, setDays] = useState(NO_DAYS);
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -86,8 +86,8 @@ export function AdminActivityScreen() {
         userId,
         group,
         ...days,
-        offset: page * PAGE_SIZE,
-        limit: PAGE_SIZE,
+        offset: page * pageSize,
+        limit: pageSize,
       });
       if (id === request.current) setData(next);
     } catch (e) {
@@ -95,7 +95,7 @@ export function AdminActivityScreen() {
     } finally {
       if (id === request.current) setLoading(false);
     }
-  }, [api, userId, group, days, page]);
+  }, [api, userId, group, days, page, pageSize]);
 
   useEffect(() => {
     if (allowed) load();
@@ -157,7 +157,7 @@ export function AdminActivityScreen() {
   const person = personOf.get(userId);
   const rows = data?.rows || [];
   const filtered = !!(userId || days.from || days.to || group !== "all");
-  const first = page * PAGE_SIZE;
+  const first = page * pageSize;
 
   return (
     <div className="admin-page-stack">
@@ -394,18 +394,28 @@ export function AdminActivityScreen() {
 
         {data && (
           <div className="admin-table-footer">
-            <span className="admin-muted-note">
-              {pick(
-                lang,
-                `Hiển thị ${rows.length ? first + 1 : 0}–${first + rows.length} trong ${data.total} dòng · giữ ${data.keptDays} ngày gần nhất`,
-                `${rows.length ? first + 1 : 0}–${first + rows.length} из ${data.total} · хранится ${data.keptDays} дней`,
-              )}
-            </span>
             <Pagination
               page={page}
+              total={data.total}
+              pageSize={pageSize}
+              rowCount={rows.length}
+              itemLabel={pick(lang, "dòng", "записей")}
               hasMore={data.hasMore}
               disabled={loading}
+              extraLeft={
+                <span className="admin-muted-note">
+                  {pick(
+                    lang,
+                    `Giữ ${data.keptDays} ngày gần nhất`,
+                    `Хранится ${data.keptDays} дней`,
+                  )}
+                </span>
+              }
               onChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(0);
+              }}
             />
           </div>
         )}

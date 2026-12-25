@@ -291,7 +291,11 @@ export function SocialProvider({ articles, children }) {
     personOf: (id) =>
       people[id] ||
       (id === me
-        ? { ...user, avatar: profile?.avatarUrl }
+        ? {
+            ...user,
+            avatar: profile?.avatarUrl,
+            avatarFrame: profile?.avatarFrame,
+          }
         : { id, username: "…", avatar: null }),
     /** "self", "friend", "incoming", "outgoing", "blocked" or "none". */
     relationTo(id) {

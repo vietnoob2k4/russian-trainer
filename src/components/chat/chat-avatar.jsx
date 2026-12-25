@@ -1,6 +1,8 @@
 "use client";
 
 import { useTrainer } from "@/providers/trainer-provider";
+import { AvatarFrameArt } from "@/components/layout/avatar-frame-art";
+import { resolveAvatarFrame } from "@/lib/shared/avatar-frames";
 import { fileUrl } from "@/lib/client/chat-media";
 import { titleOf } from "@/lib/client/chat-names";
 
@@ -39,13 +41,20 @@ export function ChatAvatar({ person }) {
         ))}
       </span>
     );
+  const frame =
+    person.kind === "group" ? "none" : resolveAvatarFrame(person.avatarFrame);
+  const frameClass = frame !== "none" ? `has-frame frame-${frame}` : "";
   return (
-    <span aria-hidden="true" className={`chat-avatar ${online}`}>
+    <span
+      aria-hidden="true"
+      className={`chat-avatar ${online} ${frameClass}`.trim()}
+    >
       <Face
         className="chat-avatar-face"
         name={person.kind === "group" ? person.username : titleOf(person)}
         picture={person.photo ? fileUrl(person.photo) : person.avatar}
       />
+      <AvatarFrameArt frame={frame} />
     </span>
   );
 }

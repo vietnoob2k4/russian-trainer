@@ -70,6 +70,7 @@ export function createActivityStore(db, now = Date.now) {
             userId: 1,
             fullName: 1,
             avatarColor: 1,
+            avatarFrame: 1,
             avatarUrl: 1,
           },
         },
@@ -82,6 +83,7 @@ export function createActivityStore(db, now = Date.now) {
       lastActiveAt,
       fullName: profileOf.get(id)?.fullName || "",
       avatarColor: profileOf.get(id)?.avatarColor || "crimson",
+      avatarFrame: profileOf.get(id)?.avatarFrame || "none",
       avatarUrl: profileOf.get(id)?.avatarUrl || "",
     }));
   }

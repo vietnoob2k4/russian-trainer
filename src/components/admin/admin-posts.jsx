@@ -38,6 +38,7 @@ export function AdminPostsScreen() {
     dateTo: "",
   });
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -53,8 +54,8 @@ export function AdminPostsScreen() {
         category: filters.category,
         dateFrom: filters.dateFrom,
         dateTo: filters.dateTo,
-        offset: page * 20,
-        limit: 20,
+        offset: page * pageSize,
+        limit: pageSize,
       });
       setData(res);
     } catch (err) {
@@ -69,6 +70,7 @@ export function AdminPostsScreen() {
     filters.dateTo,
     filters.search,
     page,
+    pageSize,
     status,
   ]);
 
@@ -283,7 +285,7 @@ export function AdminPostsScreen() {
           </div>
         ) : (
           <AdminTableFrame>
-            <table className="admin-table">
+            <table className="admin-table admin-table-bordered">
               <thead>
                 <tr>
                   <th>{pick(lang, "Tiêu đề", "Заголовок")}</th>
@@ -361,18 +363,19 @@ export function AdminPostsScreen() {
 
         {data && (
           <div className="admin-table-footer">
-            <span className="admin-muted-note">
-              {pick(
-                lang,
-                `Hiển thị ${rows.length} / ${data.total} bài viết`,
-                `Показано ${rows.length} из ${data.total}`,
-              )}
-            </span>
             <Pagination
               page={page}
+              total={data.total}
+              pageSize={pageSize}
+              rowCount={rows.length}
+              itemLabel={pick(lang, "bài viết", "статей")}
               hasMore={!!data.hasMore}
               disabled={loading}
               onChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(0);
+              }}
             />
           </div>
         )}

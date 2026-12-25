@@ -94,6 +94,7 @@ export function FeedbackScreen() {
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
   const [listData, setListData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -117,8 +118,8 @@ export function FeedbackScreen() {
       const qs = new URLSearchParams({
         state: stateTab,
         search: debouncedSearch,
-        offset: String(page * 10),
-        limit: "10",
+        offset: String(page * pageSize),
+        limit: String(pageSize),
       });
       const res = await fetch(`/api/feedback?${qs.toString()}`, {
         cache: "no-store",
@@ -140,7 +141,7 @@ export function FeedbackScreen() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, lang, page, stateTab, user]);
+  }, [debouncedSearch, lang, page, pageSize, stateTab, user]);
 
   useEffect(() => {
     loadMine();
@@ -628,18 +629,19 @@ export function FeedbackScreen() {
 
           {listData && (
             <div className="admin-table-footer">
-              <span className="admin-muted-note">
-                {pick(
-                  lang,
-                  `Hiển thị ${rows.length} / ${listData.total} mục`,
-                  `Показано ${rows.length} из ${listData.total}`,
-                )}
-              </span>
               <Pagination
                 page={page}
+                total={listData.total}
+                pageSize={pageSize}
+                rowCount={rows.length}
+                itemLabel={pick(lang, "mục", "записей")}
                 hasMore={!!listData.hasMore}
                 disabled={loading}
                 onChange={setPage}
+                onPageSizeChange={(size) => {
+                  setPageSize(size);
+                  setPage(0);
+                }}
               />
             </div>
           )}

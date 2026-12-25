@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTrainer } from "@/providers/trainer-provider";
+import { AVATAR_FRAMES } from "@/lib/shared/avatar-frames";
 import { roleName } from "@/lib/shared/permissions";
 import { pick } from "@/lib/shared/i18n";
 import { UserAvatarBadge } from "@/components/layout/user-menu";
@@ -60,6 +61,7 @@ export function ProfileScreen() {
     lang,
   } = useTrainer();
   const fileInputRef = useRef(null);
+  const syncedUserRef = useRef("");
 
   const [form, setForm] = useState({
     fullName: "",
@@ -69,11 +71,14 @@ export function ProfileScreen() {
     studyGoal: "",
     bio: "",
     avatarColor: "crimson",
+    avatarFrame: "none",
   });
   const [savedNotice, setSavedNotice] = useState("");
 
   useEffect(() => {
-    if (!profile) return;
+    if (!profile || !user?.id) return;
+    if (syncedUserRef.current === user.id) return;
+    syncedUserRef.current = user.id;
     setForm({
       fullName: profile.fullName || "",
       email: profile.email || "",
@@ -82,8 +87,9 @@ export function ProfileScreen() {
       studyGoal: profile.studyGoal || "",
       bio: profile.bio || "",
       avatarColor: profile.avatarColor || "crimson",
+      avatarFrame: profile.avatarFrame || "none",
     });
-  }, [profile]);
+  }, [profile, user?.id]);
 
   if (!user) return null;
 
@@ -115,6 +121,27 @@ export function ProfileScreen() {
       await removeAvatar();
       setSavedNotice(pick(lang, "✓ Đã gỡ ảnh đại diện.", "✓ Аватар удалён."));
     });
+  }
+
+  async function handleFrameSelect(frameId) {
+    setError("");
+    setSavedNotice("");
+    const prevFrame = form.avatarFrame;
+    setForm((prev) => ({ ...prev, avatarFrame: frameId }));
+    const saved = await run(async () => {
+      await updateProfile({ avatarFrame: frameId });
+      setSavedNotice(
+        pick(
+          lang,
+          "✓ Đã cập nhật khung ảnh đại diện.",
+          "✓ Рамка аватара обновлена.",
+        ),
+      );
+      return true;
+    });
+    if (!saved) {
+      setForm((prev) => ({ ...prev, avatarFrame: prevFrame }));
+    }
   }
 
   async function handleSubmit(e) {
@@ -260,6 +287,46 @@ export function ProfileScreen() {
                         setForm((prev) => ({ ...prev, avatarColor: id }));
                       }}
                     />
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="profile-frames">
+              <span className="tiny">
+                {pick(lang, "Khung ảnh đại diện", "Рамка аватара")}
+              </span>
+              <div
+                className="profile-frame-grid"
+                role="radiogroup"
+                aria-label={pick(
+                  lang,
+                  "Chọn khung ảnh đại diện",
+                  "Выбрать рамку аватара",
+                )}
+              >
+                {AVATAR_FRAMES.map((frame) => {
+                  const selected = form.avatarFrame === frame.id;
+                  return (
+                    <button
+                      key={frame.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      disabled={busy}
+                      className={`profile-frame-option${selected ? " active" : ""}`}
+                      onClick={() => handleFrameSelect(frame.id)}
+                    >
+                      <UserAvatarBadge
+                        profile={previewProfile}
+                        user={user}
+                        size="lg"
+                        frameOverride={frame.id}
+                      />
+                      <span className="profile-frame-label">
+                        {pick(lang, frame.vi, frame.ru)}
+                      </span>
+                    </button>
                   );
                 })}
               </div>

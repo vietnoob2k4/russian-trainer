@@ -680,33 +680,19 @@ export function AdminUsersScreen() {
 
         {data && (
           <div className="admin-table-footer">
-            <div className="admin-footer-meta">
-              <span className="admin-muted-note">
-                {pick(
-                  lang,
-                  `Hiển thị ${rows.length ? page * pageSize + 1 : 0}–${page * pageSize + rows.length} trong ${data.total} tài khoản`,
-                  `${rows.length ? page * pageSize + 1 : 0}–${page * pageSize + rows.length} из ${data.total}`,
-                )}
-              </span>
-              <select
-                aria-label={pick(lang, "Số dòng mỗi trang", "На странице")}
-                className="admin-pagesize-select"
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
-                  setPage(0);
-                }}
-              >
-                <option value={10}>10 / {pick(lang, "trang", "стр.")}</option>
-                <option value={20}>20 / {pick(lang, "trang", "стр.")}</option>
-                <option value={50}>50 / {pick(lang, "trang", "стр.")}</option>
-              </select>
-            </div>
             <Pagination
               page={page}
+              total={data.total}
+              pageSize={pageSize}
+              rowCount={rows.length}
+              itemLabel={pick(lang, "tài khoản", "аккаунтов")}
               hasMore={!!data.hasMore}
               disabled={loading}
               onChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(0);
+              }}
             />
           </div>
         )}

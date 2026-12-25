@@ -377,6 +377,7 @@
 .chat-avatar > span {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -388,6 +389,12 @@
   font-size: calc(var(--size) * 0.38);
   font-weight: 700;
   line-height: 1;
+}
+.chat-avatar.has-frame > .chat-avatar-face {
+  box-shadow: none;
+}
+.chat-seen .chat-avatar .avatar-frame-svg {
+  display: none;
 }
 .chat-avatar > .tone-1 {
   background: linear-gradient(135deg, #3b8f77, #1d5f4c);
@@ -420,6 +427,7 @@
   position: absolute;
   right: -3px;
   bottom: -3px;
+  z-index: 3;
   width: 13px;
   height: 13px;
   border: 2px solid white;

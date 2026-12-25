@@ -203,15 +203,23 @@ const peopleIn = ({ by, companions = [], reactions, poll }) => [
 export async function peopleOf({ connection }, { user, users }, ids) {
   const wanted = new Set(ids);
   const found = users.filter(({ id }) => wanted.has(id));
-  const avatars =
-    (await connection.profile?.avatarsOf(found.map(({ id }) => id))) ||
-    new Map();
-  return found.map(({ id, username, roles }) => ({
-    id,
-    username,
-    avatar: avatars.get(id) || null,
-    ...(user ? { roles } : {}),
-  }));
+  const targetIds = found.map(({ id }) => id);
+  const avatarDetails = connection.profile?.avatarDetailsOf
+    ? await connection.profile.avatarDetailsOf(targetIds)
+    : null;
+  const avatars = avatarDetails
+    ? null
+    : (await connection.profile?.avatarsOf?.(targetIds)) || new Map();
+  return found.map(({ id, username, roles }) => {
+    const detail = avatarDetails?.get(id);
+    return {
+      id,
+      username,
+      avatar: detail ? detail.avatarUrl || null : avatars?.get(id) || null,
+      avatarFrame: detail?.avatarFrame || "none",
+      ...(user ? { roles } : {}),
+    };
+  });
 }
 
 /** Rows as the viewer gets them, with the posts that they pass on. */

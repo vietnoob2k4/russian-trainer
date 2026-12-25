@@ -47,8 +47,13 @@ export async function listPeople({ connection, user, hub, calls, now }) {
     chat.conversationsOf(user.id),
     chat.invisibleUsers(),
   ]);
-  const avatars =
-    (await profile?.avatarsOf(users.map((other) => other.id))) || new Map();
+  const ids = users.map((other) => other.id);
+  const avatarDetails = profile?.avatarDetailsOf
+    ? await profile.avatarDetailsOf(ids)
+    : null;
+  const avatars = avatarDetails
+    ? null
+    : (await profile?.avatarsOf?.(ids)) || new Map();
   const byKey = new Map(conversations.map((row) => [row._id, row]));
   const byId = new Map(users.map((other) => [other.id, other]));
   const time = now();
@@ -64,12 +69,18 @@ export async function listPeople({ connection, user, hub, calls, now }) {
     );
     return { online, activeAt: activeAt || null };
   }
-  const personOf = (other) => ({
-    id: other.id,
-    username: other.username,
-    roles: other.roles,
-    avatar: avatars.get(other.id) || null,
-  });
+  const personOf = (other) => {
+    const detail = avatarDetails?.get(other.id);
+    return {
+      id: other.id,
+      username: other.username,
+      roles: other.roles,
+      avatar: detail
+        ? detail.avatarUrl || null
+        : avatars?.get(other.id) || null,
+      avatarFrame: detail?.avatarFrame || "none",
+    };
+  };
 
   const people = users
     .filter((other) => other.id !== user.id)

@@ -7,6 +7,7 @@ import { BrandLogo } from "@/components/layout/brand-logo";
 import { LanguageSwitch } from "@/components/layout/language-switch";
 import { TopbarScene } from "@/components/layout/topbar-scene";
 import { ThemeSwitch } from "@/components/layout/theme-switch";
+import { HeaderCalendar } from "@/components/layout/header-calendar";
 import { MailMenu } from "@/components/layout/mail-menu";
 import { NotificationMenu } from "@/components/layout/notification-menu";
 import { UserAvatarBadge, UserMenu } from "@/components/layout/user-menu";
@@ -882,6 +883,7 @@ export function AdminShell({ children }) {
             </div>
           </div>
           <div className="admin-topbar-right">
+            <HeaderCalendar />
             <LanguageSwitch compact />
             <ThemeSwitch compact />
             <MailMenu />

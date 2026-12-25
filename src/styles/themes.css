@@ -153,6 +153,7 @@
   --soft: #fff0c2;
   --green: #28705a;
   --gold: #ffd34d;
+  --pg-active: #ae1723;
 }
 [data-theme="red-gold"] body {
   background:
@@ -978,6 +979,7 @@
   --soft: #e3f4eb;
   --green: #145a41;
   --gold: #eab308;
+  --pg-active: #0f4a34;
 }
 
 [data-theme="christmas"] body {
@@ -1290,6 +1292,7 @@
   --soft: #ffedd0;
   --green: #1f7a5c;
   --gold: #ffca28;
+  --pg-active: #c81e28;
 }
 
 [data-theme="tet"] body {
@@ -1584,6 +1587,7 @@
   --soft: #fef0e2;
   --green: #3f7a35;
   --gold: #f59e0b;
+  --pg-active: #542887;
 }
 
 [data-theme="halloween"] body {

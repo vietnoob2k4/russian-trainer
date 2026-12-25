@@ -543,6 +543,8 @@ test("blog staff get a blog-only overview without account data", async (t) => {
   assert.equal(body.scope, "blog");
   assert.ok(Array.isArray(body.recentPosts));
   assert.equal(typeof body.postStatusBreakdown.total, "number");
+  assert.equal(typeof body.categoryBreakdown.grammar, "number");
+  assert.equal(body.levelBreakdown.length, 6);
   for (const key of ["kpis", "recentUsers", "growthSeries", "userCount"])
     assert.ok(!(key in body), key);
   assert.equal(
