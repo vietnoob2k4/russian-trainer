@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { canMessage, hasPermissions } from "../../shared/permissions.js";
 import { MAX_GROUP_NAME, isGroupId } from "../../shared/chat.js";
 import {
@@ -209,5 +210,55 @@ export const groupActions = {
     if (old) await chatFiles.release([old], PHOTO);
     await post(ctx, chat, { event: { type: "photo", value: !!body.photo } });
     return { photo: body.photo };
+  },
+
+  /** Creates, rotates, or disables a shareable invite link for a group. */
+  async "group-invite"(ctx, body) {
+    const chat = await openGroup(ctx, body.with);
+    assertAdmin(chat, ctx.user);
+    const mode = body.mode || "get";
+    if (mode === "disable") {
+      await changeChat(ctx, chat, { $unset: { inviteCode: "" } });
+      return { inviteCode: null };
+    }
+    if (
+      mode === "create" ||
+      mode === "rotate" ||
+      !chat.conversation.inviteCode
+    ) {
+      if (mode === "get")
+        return { inviteCode: chat.conversation.inviteCode || null };
+      const code = randomBytes(12).toString("base64url");
+      await changeChat(ctx, chat, { $set: { inviteCode: code } });
+      return { inviteCode: code };
+    }
+    return { inviteCode: chat.conversation.inviteCode || null };
+  },
+
+  /** Joins a group via a valid invite link code. */
+  async "group-join"(ctx, body) {
+    limit(ctx);
+    const code = typeof body.code === "string" ? body.code.trim() : "";
+    if (!/^[A-Za-z0-9_-]{8,40}$/.test(code)) {
+      throw fail("Liên kết mời nhóm không hợp lệ.");
+    }
+    const conv = await ctx.connection.chat.groupByInvite(code);
+    if (!conv) throw fail("Liên kết mời đã hết hạn hoặc không tồn tại.", 404);
+    if (conv.participants.includes(ctx.user.id)) {
+      return { id: conv._id, alreadyMember: true };
+    }
+    if (conv.participants.length >= MAX_MEMBERS) {
+      throw fail(`Nhóm đã đủ tối đa ${MAX_MEMBERS} người.`, 409);
+    }
+    await ctx.connection.chat.change(conv, {
+      $addToSet: { participants: ctx.user.id },
+      $set: { [`names.${ctx.user.id}`]: ctx.user.username },
+    });
+    const chat = await openChat(ctx, conv._id);
+    await post(ctx, chat, {
+      event: { type: "added", targets: [ctx.user.id] },
+    });
+    tell(ctx.hub, chat, "people");
+    return { id: conv._id, alreadyMember: false };
   },
 };

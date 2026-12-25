@@ -8,13 +8,26 @@ import { ChatIcon } from "@/components/chat/chat-icon";
 import { pick } from "@/lib/shared/i18n";
 import { useChat } from "@/providers/chat-provider";
 import { useTrainer } from "@/providers/trainer-provider";
-import { HelperAnswer, TranslationAnswer } from "./assistant-answers";
+import {
+  AnalyzerAnswer,
+  HelperAnswer,
+  RoleplayAnswer,
+  TranslationAnswer,
+} from "./assistant-answers";
 
 const MAX_TEXT = 400;
 const MAX_TRANSLATION = 1000;
 const MODES = [
-  ["ask", "Hỏi đáp", "Вопросы"],
-  ["translate", "Dịch", "Перевод"],
+  ["ask", "Hỏi đáp", "Вопросы", false],
+  ["translate", "Dịch", "Перевод", true],
+  ["analyze", "Phân tích", "Разбор", false],
+  ["roleplay", "Nhập vai", "Диалог", false],
+];
+const ROLEPLAY_SCENARIOS = [
+  ["cafe", "Quán cà phê", "Кафе"],
+  ["shop", "Cửa hàng", "Магазин"],
+  ["directions", "Hỏi đường", "Дорога"],
+  ["clinic", "Phòng khám", "Клиника"],
 ];
 const TRANSLATION_SAMPLES = [
   "Сколько это стоит?",
@@ -223,35 +236,54 @@ function Conversation({ mode, setMode, mood, setMood, talk, onClose }) {
   const [messages, setMessages] = talk;
   const [text, setText] = useState("");
   const [error, setError] = useState("");
+  const [scenario, setScenario] = useState("cafe");
   const input = useRef(null);
   const log = useRef(null);
   const talking = useRef(null);
   const mounted = useRef(true);
   const busy = mood === "think";
   const translating = mode === "translate";
+  const analyzing = mode === "analyze";
+  const roleplaying = mode === "roleplay";
   // Translations are paid for, so they are for people with an account.
   const locked = translating && status?.authRequired && !user;
 
   const ask = useCallback(
-    async (question) => {
+    async (question, scenarioOverride) => {
       setError("");
+      const activeScenario = scenarioOverride || scenario;
       if (question)
         setMessages((old) => [...old, { id: old.length, own: true, question }]);
       setMood("think");
       clearTimeout(talking.current);
       try {
+        const history = roleplaying
+          ? messages.slice(-6).map((m) => ({
+              role: m.own ? "user" : "assistant",
+              text: m.own ? m.question : m.answer?.reply || "",
+            }))
+          : undefined;
         const [answer] = await Promise.all([
-          api("/api/assistant", { text: question, lang, mode }),
+          api("/api/assistant", {
+            text: question,
+            lang,
+            mode,
+            ...(roleplaying ? { scenario: activeScenario, history } : {}),
+          }),
           wait(question ? THINKING_MS : 0),
         ]);
         setMessages((old) => [...old, { id: old.length, answer }]);
         setMood("talk");
+        const spokenLen = (
+          answer.text ||
+          answer.translation ||
+          answer.reply ||
+          answer.summary ||
+          ""
+        ).length;
         talking.current = setTimeout(
           () => setMood("idle"),
-          Math.min(
-            1200 + (answer.text || answer.translation).length * 12,
-            4500,
-          ),
+          Math.min(1200 + spokenLen * 12, 4500),
         );
       } catch (e) {
         setMood("idle");
@@ -263,11 +295,11 @@ function Conversation({ mode, setMode, mood, setMood, talk, onClose }) {
         setText((typed) => typed || question);
       }
     },
-    [api, lang, mode, setMessages, setMood],
+    [api, lang, mode, messages, roleplaying, scenario, setMessages, setMood],
   );
 
-  // In the helper's mode she speaks first; the translator's greeting is below.
-  const started = useRef(translating || messages.length > 0);
+  // In the helper's and roleplay modes she speaks first.
+  const started = useRef(translating || analyzing || messages.length > 0);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
@@ -352,19 +384,42 @@ function Conversation({ mode, setMode, mood, setMood, talk, onClose }) {
           </button>
         </div>
       </div>
-      {status?.ai && (
-        <div
-          className="assistant-modes"
-          role="group"
-          aria-label={pick(lang, "Chế độ của Masha", "Режим Маши")}
-        >
-          {MODES.map(([key, vi, ru]) => (
+      <div
+        className="assistant-modes"
+        role="group"
+        aria-label={pick(lang, "Chế độ của Masha", "Режим Маши")}
+      >
+        {MODES.filter(([, , , needsAi]) => !needsAi || status?.ai).map(
+          ([key, vi, ru]) => (
             <button
               key={key}
               type="button"
               aria-pressed={mode === key}
               disabled={busy}
               onClick={() => setMode(key)}
+            >
+              {pick(lang, vi, ru)}
+            </button>
+          ),
+        )}
+      </div>
+      {roleplaying && (
+        <div
+          className="assistant-modes is-sub"
+          role="group"
+          aria-label={pick(lang, "Tình huống nhập vai", "Ситуация")}
+        >
+          {ROLEPLAY_SCENARIOS.map(([id, vi, ru]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={scenario === id}
+              disabled={busy}
+              onClick={() => {
+                setScenario(id);
+                setMessages([]);
+                void ask("", id);
+              }}
             >
               {pick(lang, vi, ru)}
             </button>
@@ -404,6 +459,17 @@ function Conversation({ mode, setMode, mood, setMood, talk, onClose }) {
             )}
           </article>
         )}
+        {analyzing && !messages.length && (
+          <article className="chat-message">
+            <p>
+              {pick(
+                lang,
+                "Dán một câu tiếng Nga để mình tách từ, chỉ ra giới từ, cách và đuôi động từ nhé.",
+                "Пришлите русское предложение — я разберу слова и грамматику.",
+              )}
+            </p>
+          </article>
+        )}
         {messages.map((m) => (
           <article
             key={m.id}
@@ -413,6 +479,14 @@ function Conversation({ mode, setMode, mood, setMood, talk, onClose }) {
               <p>{m.question}</p>
             ) : translating ? (
               <TranslationAnswer answer={m.answer} lang={lang} />
+            ) : analyzing ? (
+              <AnalyzerAnswer answer={m.answer} lang={lang} />
+            ) : roleplaying ? (
+              <RoleplayAnswer
+                answer={m.answer}
+                lang={lang}
+                onHint={(hint) => ask(hint)}
+              />
             ) : (
               <HelperAnswer answer={m.answer} lang={lang} onLeave={leave} />
             )}
@@ -520,7 +594,12 @@ function Assistant() {
   const [mood, setMood] = useState("idle");
   const [mode, setMode] = useState("ask");
   // Each mode keeps a conversation of its own.
-  const talks = { ask: useState([]), translate: useState([]) };
+  const talks = {
+    ask: useState([]),
+    translate: useState([]),
+    analyze: useState([]),
+    roleplay: useState([]),
+  };
   const [hello, setHello] = useState(false);
   const launcher = useRef(null);
   const open = panel === "assistant";

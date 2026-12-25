@@ -694,6 +694,9 @@ function ClassFormDialog({
   const [description, setDescription] = useState(
     initialClass?.description || "",
   );
+  const [leaderboardVisible, setLeaderboardVisible] = useState(
+    initialClass?.leaderboardVisible !== false,
+  );
   const [selectedIds, setSelectedIds] = useState(
     () => new Set(initialClass?.studentIds || []),
   );
@@ -724,6 +727,7 @@ function ClassFormDialog({
         name: name.trim(),
         level,
         description: description.trim(),
+        leaderboardVisible,
         studentIds: [...selectedIds],
       });
     } catch (err) {
@@ -802,6 +806,21 @@ function ClassFormDialog({
                 "Расписание или заметки к классу…",
               )}
             />
+          </label>
+
+          <label className="cls-checkbox-row">
+            <input
+              type="checkbox"
+              checked={leaderboardVisible}
+              onChange={(e) => setLeaderboardVisible(e.target.checked)}
+            />
+            <span>
+              {pick(
+                lang,
+                "Hiển thị bảng xếp hạng tuần cho học viên trong lớp",
+                "Показывать недельный рейтинг ученикам",
+              )}
+            </span>
           </label>
 
           <div className="cls-picker-box">
@@ -1166,6 +1185,23 @@ function ClassDetailModal({
   const cls = detail?.classroom;
   const students = detail?.students || [];
   const assignments = detail?.assignments || [];
+  const { api } = useTrainer();
+  const [report, setReport] = useState(null);
+  const [reportBusy, setReportBusy] = useState(false);
+
+  async function loadReport() {
+    if (!cls) return;
+    setReportBusy(true);
+    try {
+      const res = await api("/api/admin/classes", {
+        action: "report",
+        id: cls.id,
+      });
+      setReport(res);
+    } finally {
+      setReportBusy(false);
+    }
+  }
 
   return (
     <div className="admin-modal-backdrop" role="presentation">
@@ -1185,6 +1221,18 @@ function ClassDetailModal({
             </h3>
           </div>
           <div className="cls-row-actions">
+            {cls && (
+              <button
+                type="button"
+                className="admin-btn-outline is-sm"
+                disabled={reportBusy}
+                onClick={loadReport}
+              >
+                {reportBusy
+                  ? pick(lang, "Đang tính…", "Расчёт…")
+                  : pick(lang, "📊 Báo cáo tuần", "📊 Отчёт за неделю")}
+              </button>
+            )}
             {cls && (
               <button
                 type="button"
@@ -1237,6 +1285,42 @@ function ClassDetailModal({
                 </span>
               </div>
             </div>
+
+            {report && (
+              <section className="panel cls-report-card">
+                <div className="blog-card-meta">
+                  <strong>
+                    {pick(
+                      lang,
+                      "Báo cáo tuần (7 ngày gần nhất)",
+                      "Отчёт за 7 дней",
+                    )}
+                  </strong>
+                  <span className="tiny">
+                    {pick(
+                      lang,
+                      `Hoạt động: ${report.active7d}/${report.totalStudents} · ${report.attempts7d} bài · TB: ${report.avgScore7d ?? "—"}/100`,
+                      `Активны: ${report.active7d}/${report.totalStudents} · Попыток: ${report.attempts7d} · Ср. балл: ${report.avgScore7d ?? "—"}/100`,
+                    )}
+                  </span>
+                </div>
+                {report.leaderboard?.length > 0 && (
+                  <ol className="cls-leaderboard-list">
+                    {report.leaderboard.slice(0, 10).map((row, idx) => (
+                      <li key={row.studentId}>
+                        <span>
+                          <strong>#{idx + 1}</strong> {row.name}
+                        </span>
+                        <span className="tiny">
+                          {row.attempts7d} {pick(lang, "bài", "поп.")} ·{" "}
+                          {row.avgScore7d ?? "—"}/100
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </section>
+            )}
 
             {!assignments.length ? (
               <p className="admin-muted-note">

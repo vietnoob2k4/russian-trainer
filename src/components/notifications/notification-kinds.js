@@ -74,6 +74,18 @@ const KINDS = {
     url: ({ attemptId }) =>
       attemptId ? `/history/${encodeURIComponent(attemptId)}` : "/history",
   },
+  vocab_due: {
+    symbol: "🃏",
+    heading: ["Nhắc ôn tập từ vựng", "Пора повторить слова"],
+    tone: "info",
+    title: ({ count }, lang) =>
+      pick(
+        lang,
+        `Hôm nay có ${count} từ vựng đến hạn ôn tập SM-2`,
+        `Сегодня к повторению (SM-2): ${count} слов`,
+      ),
+    url: () => "/vocab",
+  },
   posts_waiting: {
     symbol: "⏳",
     heading: ["Bài viết chờ duyệt quá lâu", "Статьи долго ждут проверки"],

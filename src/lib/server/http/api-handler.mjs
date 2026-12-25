@@ -46,6 +46,7 @@ import {
 
 const SESSION_MS = 4 * 60 * 60 * 1000;
 const MAX_BODY = 1500000;
+const MAX_AUDIO_JSON_BODY = 3200000;
 const MAX_FORM_BODY = 4096;
 const RATE_WINDOW_MS = 60000;
 // Per-client limits; the shared ceilings bound clients that rotate addresses.
@@ -407,8 +408,12 @@ function createApi({
       // did.
       if (request.body && !UPLOAD_PATHS.includes(url.pathname)) {
         let body;
+        const maxBytes =
+          url.pathname === "/api/admin/questions"
+            ? MAX_AUDIO_JSON_BODY
+            : MAX_BODY;
         try {
-          body = await readBytes(request, MAX_BODY);
+          body = await readBytes(request, maxBytes);
         } catch {
           return json({ error: "Dữ liệu không hợp lệ." }, 400);
         }
@@ -594,6 +599,7 @@ function createApi({
           connection,
           user,
           mayTranslate: !!user || !requireAccounts,
+          env,
           rateLimited: (translating) =>
             translating
               ? rateLimited(
@@ -848,6 +854,45 @@ function createApi({
           return methodNotAllowed();
         } catch (error) {
           return failure(error, "Không lưu được thông tin cá nhân.");
+        }
+      }
+      if (url.pathname.startsWith("/api/push/")) {
+        if (!user) return authRequired();
+        if (!connection?.push)
+          return json(
+            { error: "Hệ thống chưa kết nối được cơ sở dữ liệu." },
+            503,
+          );
+        try {
+          if (url.pathname === "/api/push/config") {
+            if (request.method !== "GET") return methodNotAllowed();
+            return json({
+              enabled: connection.push.enabled,
+              publicKey: connection.push.publicKey,
+              subscribed: await connection.push.hasSubscription(user.id),
+            });
+          }
+          if (request.method !== "POST") return methodNotAllowed();
+          const { body, response } = await readForm(
+            request,
+            "Dữ liệu đăng ký thông báo đẩy quá dài.",
+          );
+          if (response) return response;
+          if (url.pathname === "/api/push/subscribe") {
+            return json(
+              await connection.push.upsert(user.id, body?.subscription, {
+                userAgent: request.headers.get("user-agent") || "",
+              }),
+            );
+          }
+          if (url.pathname === "/api/push/unsubscribe") {
+            return json(
+              await connection.push.remove(user.id, body?.endpoint || ""),
+            );
+          }
+          return json({ error: "Không tìm thấy chức năng." }, 404);
+        } catch (error) {
+          return failure(error, "Không cập nhật được thông báo đẩy.");
         }
       }
       if (url.pathname === "/api/notifications") {

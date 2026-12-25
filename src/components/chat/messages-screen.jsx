@@ -1,6 +1,7 @@
 "use client";
 
 import "@/styles/chat-thread.css";
+import { useEffect, useRef } from "react";
 import { useTrainer } from "@/providers/trainer-provider";
 import { useChat } from "@/providers/chat-provider";
 import { pick } from "@/lib/shared/i18n";
@@ -8,8 +9,34 @@ import { ChatPeople } from "./chat-people";
 import { ChatThread } from "./chat-thread";
 
 export function MessagesScreen() {
-  const { lang } = useTrainer();
-  const { enabled, person, setSelected } = useChat();
+  const { lang, notify } = useTrainer();
+  const { enabled, person, setSelected, act } = useChat();
+  const joinedRef = useRef("");
+
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("invite")?.trim();
+    if (!code || joinedRef.current === code) return;
+    joinedRef.current = code;
+    act("group-join", { code })
+      .then((res) => {
+        if (res?.id) setSelected(res.id);
+        notify?.(
+          res?.alreadyMember
+            ? pick(lang, "Bạn đã ở trong nhóm này.", "Вы уже в этой группе.")
+            : pick(
+                lang,
+                "Đã tham gia nhóm thành công!",
+                "Вы вступили в группу!",
+              ),
+        );
+        const url = new URL(window.location.href);
+        url.searchParams.delete("invite");
+        window.history.replaceState({}, "", url.pathname + url.search);
+      })
+      .catch((err) => notify?.(err.message));
+  }, [act, enabled, lang, notify, setSelected]);
   if (!enabled)
     return (
       <section className="panel empty">

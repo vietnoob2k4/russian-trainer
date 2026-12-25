@@ -9,6 +9,8 @@ import {
 import { createBagOfWords, fold, wordsOf } from "./bag-of-words.mjs";
 import { phrasebook, topics } from "./knowledge.mjs";
 import { directionOf, MAX_TRANSLATION } from "./translator.mjs";
+import { analyzeSentence } from "./analyzer.mjs";
+import { runRoleplay } from "./roleplay.mjs";
 
 const MAX_TEXT = 400;
 const ARTICLES_MS = 5 * 60 * 1000;
@@ -437,12 +439,36 @@ async function translate(text, translator) {
 
 export async function handleAssistant(
   request,
-  { assistant, translator, connection, user, mayTranslate, rateLimited },
+  { assistant, translator, connection, user, mayTranslate, rateLimited, env },
 ) {
   if (request.method !== "POST")
     return json({ error: "Phương thức không hỗ trợ." }, 405);
   const body = await request.json().catch(() => null);
-  const translating = body?.mode === "translate";
+  const mode = body?.mode || "ask";
+  if (mode === "analyze") {
+    if (rateLimited(false))
+      return json({ error: "Bạn hỏi nhanh quá. Hãy chờ một phút." }, 429);
+    try {
+      return json(await analyzeSentence(body?.text, env || process.env));
+    } catch (error) {
+      return json({ error: error.message }, 400);
+    }
+  }
+  if (mode === "roleplay") {
+    if (rateLimited(false))
+      return json({ error: "Bạn hỏi nhanh quá. Hãy chờ một phút." }, 429);
+    return json(
+      await runRoleplay(
+        {
+          scenarioId: body?.scenario,
+          text: body?.text,
+          history: body?.history,
+        },
+        env || process.env,
+      ),
+    );
+  }
+  const translating = mode === "translate";
   if (translating) {
     const refusal = refuseTranslation(body, translator, mayTranslate);
     if (refusal) return refusal;

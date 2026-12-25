@@ -1,7 +1,16 @@
+"use client";
+
+import { isNativeCapacitor, openGoogleLogin } from "@/lib/client/google-login";
+
 /** Shape, colours and logo follow Google's sign-in branding guidelines. */
 export function GoogleButton({ href, children }) {
+  function handleClick(e) {
+    if (!isNativeCapacitor()) return;
+    e.preventDefault();
+    void openGoogleLogin(href);
+  }
   return (
-    <a className="google-btn" href={href}>
+    <a className="google-btn" href={href} onClick={handleClick}>
       <svg viewBox="10 10 20 20" width="20" height="20" aria-hidden="true">
         <path
           fill="#4285F4"

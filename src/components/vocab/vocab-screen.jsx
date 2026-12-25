@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTrainer } from "@/providers/trainer-provider";
 import { speakRussian } from "@/lib/client/speech";
 import { levels } from "@/lib/client/constants";
@@ -16,8 +17,18 @@ const RATINGS = [
 ];
 
 export function VocabScreen() {
+  const searchParams = useSearchParams();
+  const urlTab = searchParams.get("tab");
   const { connected, databaseSettings, api, notify, lang } = useTrainer();
-  const [tab, setTab] = useState("review"); // review | list | drills
+  const [tab, setTab] = useState(
+    urlTab === "drills" || urlTab === "list" ? urlTab : "review",
+  ); // review | list | drills
+
+  useEffect(() => {
+    if (urlTab === "drills" || urlTab === "list" || urlTab === "review") {
+      setTab(urlTab);
+    }
+  }, [urlTab]);
   const [cards, setCards] = useState([]);
   const [dueCards, setDueCards] = useState([]);
   const [summary, setSummary] = useState({
@@ -33,6 +44,9 @@ export function VocabScreen() {
   const [search, setSearch] = useState("");
   const [levelFilter, setLevelFilter] = useState("");
   const [showAdd, setShowAdd] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [importing, setImporting] = useState(false);
   const [form, setForm] = useState({
     word: "",
     meaning: "",
@@ -157,6 +171,66 @@ export function VocabScreen() {
     }
   }
 
+  async function handleExportCsv() {
+    setError("");
+    try {
+      const res = await api("/api/vocab", { action: "export" });
+      const blob = new Blob([res.csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = res.filename || "russo-vocab-anki.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      notify?.(
+        pick(
+          lang,
+          `Đã xuất ${res.count} từ ra CSV chuẩn Anki.`,
+          `Экспортировано слов (Anki CSV): ${res.count}.`,
+        ),
+      );
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleImportSubmit(e) {
+    e.preventDefault();
+    if (!importText.trim() || importing) return;
+    setImporting(true);
+    setError("");
+    try {
+      const res = await api("/api/vocab", {
+        action: "import",
+        text: importText,
+      });
+      notify?.(
+        pick(
+          lang,
+          `Đã nhập ${res.imported} từ mới (bỏ qua ${res.skipped} trùng/lỗi).`,
+          `Импортировано: ${res.imported} (пропущено: ${res.skipped}).`,
+        ),
+      );
+      setImportText("");
+      setShowImport(false);
+      await loadAll();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  function handleImportFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setImportText(String(reader.result || ""));
+    reader.readAsText(file, "utf-8");
+  }
+
   return (
     <div className="admin-page-stack">
       <div className="vocab-head-row">
@@ -174,18 +248,39 @@ export function VocabScreen() {
           </h1>
         </div>
         {connected && (
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
-              setTab("list");
-              setShowAdd((v) => !v);
-            }}
-          >
-            {showAdd
-              ? pick(lang, "Đóng form thêm", "Скрыть форму")
-              : pick(lang, "+ Thêm từ mới", "+ Новое слово")}
-          </button>
+          <div className="vocab-head-actions">
+            <button
+              type="button"
+              className="secondary"
+              onClick={handleExportCsv}
+            >
+              {pick(lang, "↓ Xuất Anki CSV", "↓ Экспорт CSV")}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setTab("list");
+                setShowAdd(false);
+                setShowImport((v) => !v);
+              }}
+            >
+              {pick(lang, "↑ Nhập CSV/Anki", "↑ Импорт CSV")}
+            </button>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                setTab("list");
+                setShowImport(false);
+                setShowAdd((v) => !v);
+              }}
+            >
+              {showAdd
+                ? pick(lang, "Đóng form thêm", "Скрыть форму")
+                : pick(lang, "+ Thêm từ mới", "+ Новое слово")}
+            </button>
+          </div>
         )}
       </div>
 
@@ -415,6 +510,49 @@ export function VocabScreen() {
         )
       ) : (
         <div className="admin-page-stack">
+          {showImport && (
+            <form
+              className="panel vocab-add-form"
+              onSubmit={handleImportSubmit}
+            >
+              <p className="tiny">
+                {pick(
+                  lang,
+                  "Hỗ trợ CSV/TSV Anki (cột: word, meaning, phonetic, example, level, note, tag) hoặc JSON array. Tự động bỏ qua từ trùng.",
+                  "Поддерживается CSV/TSV Anki или JSON-массив. Дубликаты пропускаются автоматически.",
+                )}
+              </p>
+              <input
+                type="file"
+                accept=".csv,.tsv,.txt,.json"
+                onChange={handleImportFile}
+              />
+              <textarea
+                rows={5}
+                value={importText}
+                onChange={(e) => setImportText(e.target.value)}
+                placeholder={"привет,xin chào,/privet/,Привет!,A1"}
+              />
+              <div className="admin-modal-actions">
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setShowImport(false)}
+                >
+                  {pick(lang, "Hủy", "Отмена")}
+                </button>
+                <button
+                  type="submit"
+                  className="primary"
+                  disabled={importing || !importText.trim()}
+                >
+                  {importing
+                    ? pick(lang, "Đang nhập…", "Импорт…")
+                    : pick(lang, "Nhập từ vựng", "Импортировать")}
+                </button>
+              </div>
+            </form>
+          )}
           {showAdd && (
             <form className="panel vocab-add-form" onSubmit={handleFormSubmit}>
               <div className="fb-two-cols">

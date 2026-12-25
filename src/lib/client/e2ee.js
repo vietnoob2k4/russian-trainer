@@ -230,3 +230,85 @@ export async function decryptE2eeText(sharedKey, e2ee) {
     return null;
   }
 }
+
+const BACKUP_ITERATIONS = 120000;
+
+async function deriveBackupKey(pin, saltBytes) {
+  const base = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(String(pin)),
+    "PBKDF2",
+    false,
+    ["deriveKey"],
+  );
+  return crypto.subtle.deriveKey(
+    {
+      name: "PBKDF2",
+      salt: saltBytes,
+      iterations: BACKUP_ITERATIONS,
+      hash: "SHA-256",
+    },
+    base,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+}
+
+/**
+ * Encrypts this device's E2EE identity key pair with a user PIN (PBKDF2 120k +
+ * AES-256-GCM) so it can be backed up safely on the server without exposing the
+ * private key or PIN.
+ */
+export async function encryptIdentityBackup(userId, pin) {
+  const cleanPin = String(pin || "").trim();
+  if (!/^\d{6,12}$/.test(cleanPin)) {
+    throw new Error("Mã PIN cần từ 6 đến 12 chữ số.");
+  }
+  const slot = `id:${userId}`;
+  const stored = await readRecord(slot);
+  if (!stored?.publicJwk || !stored?.privateJwk) {
+    throw new Error("Chưa có khóa E2EE trên thiết bị này để sao lưu.");
+  }
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveBackupKey(cleanPin, salt);
+  const ct = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    enc.encode(JSON.stringify(stored)),
+  );
+  return {
+    v: 1,
+    salt: toB64Url(salt),
+    iv: toB64Url(iv),
+    ct: toB64Url(ct),
+  };
+}
+
+/** Restores the E2EE identity from an encrypted backup blob using the user PIN. */
+export async function decryptIdentityBackup(userId, backup, pin) {
+  const cleanPin = String(pin || "").trim();
+  if (!/^\d{6,12}$/.test(cleanPin)) {
+    throw new Error("Mã PIN cần từ 6 đến 12 chữ số.");
+  }
+  if (!backup?.salt || !backup?.iv || !backup?.ct) {
+    throw new Error("Chưa có bản sao lưu khóa E2EE.");
+  }
+  try {
+    const key = await deriveBackupKey(cleanPin, fromB64Url(backup.salt));
+    const plain = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: fromB64Url(backup.iv) },
+      key,
+      fromB64Url(backup.ct),
+    );
+    const parsed = JSON.parse(dec.decode(plain));
+    if (!parsed?.publicJwk || !parsed?.privateJwk || !parsed?.keyId) {
+      throw new Error("invalid");
+    }
+    await writeRecord(`id:${userId}`, parsed);
+    return parsed;
+  } catch {
+    throw new Error("Mã PIN không đúng hoặc bản sao lưu bị hỏng.");
+  }
+}

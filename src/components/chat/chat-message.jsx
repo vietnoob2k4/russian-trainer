@@ -1,6 +1,7 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useEffect, useState } from "react";
+import { useChat } from "@/providers/chat-provider";
 import { formatDate } from "@/lib/client/constants";
 import { chatTime } from "@/lib/client/chat-dates";
 import { fileUrl } from "@/lib/client/chat-media";
@@ -52,6 +53,58 @@ function QuestionCard({ question: q, lang }) {
         </span>
       )}
     </div>
+  );
+}
+
+const previewCache = new Map();
+
+function ChatLinkPreview({ text }) {
+  const { act } = useChat();
+  const match =
+    typeof text === "string" ? text.match(/https?:\/\/[^\s<>()]+/i) : null;
+  const rawUrl = match ? match[0].replace(/[.,!?;:]+$/, "") : "";
+  const [preview, setPreview] = useState(() =>
+    rawUrl && previewCache.has(rawUrl) ? previewCache.get(rawUrl) : null,
+  );
+
+  useEffect(() => {
+    if (!rawUrl) return;
+    if (previewCache.has(rawUrl)) {
+      setPreview(previewCache.get(rawUrl));
+      return;
+    }
+    let cancelled = false;
+    act("link-preview", { url: rawUrl })
+      .then((res) => {
+        const data = res?.preview || null;
+        previewCache.set(rawUrl, data);
+        if (!cancelled) setPreview(data);
+      })
+      .catch(() => {
+        previewCache.set(rawUrl, null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [act, rawUrl]);
+
+  if (!preview || (!preview.title && !preview.description)) return null;
+  return (
+    <a
+      className="chat-link-preview"
+      href={preview.url}
+      target="_blank"
+      rel="noopener noreferrer nofollow"
+    >
+      {preview.image && (
+        <img src={preview.image} alt="" loading="lazy" decoding="async" />
+      )}
+      <span>
+        <small>{preview.host}</small>
+        {preview.title && <strong>{preview.title}</strong>}
+        {preview.description && <small>{preview.description}</small>}
+      </span>
+    </a>
   );
 }
 
@@ -176,9 +229,12 @@ function MessageBody({
       {message.shared && <ChatShared shared={message.shared} />}
       {files && <ChatFiles files={files} />}
       {text && (
-        <p className={!files && isOnlyEmoji(text) ? "is-emoji" : ""}>
-          <ChatText text={text} names={names} />
-        </p>
+        <>
+          <p className={!files && isOnlyEmoji(text) ? "is-emoji" : ""}>
+            <ChatText text={text} names={names} />
+          </p>
+          <ChatLinkPreview text={text} />
+        </>
       )}
     </>
   );

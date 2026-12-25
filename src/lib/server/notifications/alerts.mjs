@@ -31,8 +31,9 @@ export function stageOf(dueAt, today) {
  * being sent twice.
  */
 export function createAlerts(connection, hub, now = Date.now) {
-  const { accounts, admin, blog, feedback, notifications } = connection;
-  const deliver = createDelivery(notifications, hub);
+  const { accounts, admin, blog, feedback, notifications, push, vocab } =
+    connection;
+  const deliver = createDelivery(notifications, hub, push);
 
   async function assignments() {
     const today = dayOf(now());
@@ -85,11 +86,27 @@ export function createAlerts(connection, hub, now = Date.now) {
     });
   }
 
+  async function vocabDue() {
+    if (!vocab?.dueCountsByUser) return;
+    const today = dayOf(now());
+    const dueMap = await vocab.dueCountsByUser(now());
+    for (const [userId, count] of dueMap.entries()) {
+      if (!count) continue;
+      await deliver([userId], {
+        kind: "vocab_due",
+        key: `vocab_due:${userId}`,
+        once: `vocab_due:${userId}:${today}`,
+        data: { count },
+      });
+    }
+  }
+
   return {
     /** Each check stands alone: one that fails does not hold up the others. */
     async run() {
       const checks = [
         assignments,
+        vocabDue,
         () =>
           waiting("posts_waiting", "BLOG_MODERATE", (before) =>
             blog.countDocuments({

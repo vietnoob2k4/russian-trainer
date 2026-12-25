@@ -20,6 +20,7 @@ import {
   textOf,
 } from "./chat-input.mjs";
 import { assertVote, pollOf, pollOptionOf } from "../http/poll.mjs";
+import { fetchLinkPreview } from "./link-preview.mjs";
 import { publicMessage } from "./chat-store.mjs";
 
 const MAX_FORWARDS = 20;
@@ -482,5 +483,18 @@ export const messageActions = {
       kinds[kind],
       before,
     );
+  },
+
+  async "link-preview"(ctx, body) {
+    if (ctx.limited("search"))
+      throw fail("Bạn thao tác quá nhanh. Hãy chờ một phút.", 429);
+    const url =
+      typeof body.url === "string" ? body.url.trim().slice(0, 500) : "";
+    if (!/^https?:\/\//i.test(url)) return { preview: null };
+    try {
+      return { preview: await fetchLinkPreview(url) };
+    } catch {
+      return { preview: null };
+    }
   },
 };

@@ -146,6 +146,24 @@ export function createChatStore(db, now = Date.now, { encryptionKey } = {}) {
       );
       return { userId, publicKey, keyId, updatedAt };
     },
+    async saveKeyBackup(userId, backup) {
+      const updatedAt = new Date(now());
+      await e2eeKeys.updateOne(
+        { _id: userId },
+        {
+          $set: {
+            backup: { ...backup, updatedAt },
+            backupUpdatedAt: updatedAt,
+          },
+        },
+        { upsert: true },
+      );
+      return { saved: true, updatedAt };
+    },
+    async getKeyBackup(userId) {
+      const doc = await e2eeKeys.findOne({ _id: userId });
+      return doc?.backup || null;
+    },
     async getPublicKey(userId) {
       const doc = await e2eeKeys.findOne({ _id: userId });
       return doc
@@ -153,6 +171,7 @@ export function createChatStore(db, now = Date.now, { encryptionKey } = {}) {
             userId: doc._id,
             publicKey: doc.publicKey,
             keyId: doc.keyId,
+            hasBackup: !!doc.backup,
             updatedAt: doc.updatedAt,
           }
         : null;
@@ -172,6 +191,10 @@ export function createChatStore(db, now = Date.now, { encryptionKey } = {}) {
 
     conversation: async (key) =>
       decryptSummary(await conversations.findOne({ _id: key })),
+    groupByInvite: async (inviteCode) =>
+      decryptSummary(
+        await conversations.findOne({ kind: "group", inviteCode }),
+      ),
     conversationsOf: async (userId) =>
       (
         await conversations

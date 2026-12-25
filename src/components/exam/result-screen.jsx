@@ -4,6 +4,7 @@ import { useState } from "react";
 import { isOpen } from "@/lib/shared/exercise-types";
 import { exerciseTypeLabel, pick, skillLabel } from "@/lib/shared/i18n";
 import { QuestionMedia } from "./question-media";
+import { SaveVocabButton } from "@/components/vocab/save-vocab-button";
 import { useTrainer } from "@/providers/trainer-provider";
 import { useChat } from "@/providers/chat-provider";
 import { formatDate } from "@/lib/client/constants";
@@ -245,20 +246,32 @@ export function ResultScreen({ record }) {
             )}
             {q.rubric && <p className="rubric">{q.rubric}</p>}
             <p className="explanation">{item.feedback}</p>
-            {chat.enabled && attemptId && (
-              <button
-                className="secondary"
-                onClick={() =>
-                  chat.askAbout({ attemptId, index: i, prompt: q.prompt })
-                }
-              >
-                {pick(
-                  lang,
-                  "Hỏi giáo viên về câu này",
-                  "Спросить преподавателя",
-                )}
-              </button>
-            )}
+            <div className="review-actions">
+              {item.correction && item.correction.length <= 120 && (
+                <SaveVocabButton
+                  word={item.correction}
+                  meaning=""
+                  example={q.prompt?.slice(0, 200) || ""}
+                  level={exam.level || "A1"}
+                  source="exam-review"
+                  compact
+                />
+              )}
+              {chat.enabled && attemptId && (
+                <button
+                  className="secondary"
+                  onClick={() =>
+                    chat.askAbout({ attemptId, index: i, prompt: q.prompt })
+                  }
+                >
+                  {pick(
+                    lang,
+                    "Hỏi giáo viên về câu này",
+                    "Спросить преподавателя",
+                  )}
+                </button>
+              )}
+            </div>
           </article>
         );
       })}

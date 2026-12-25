@@ -62,7 +62,7 @@ export function AdminExercisesScreen() {
   const urlTab = searchParams.get("tab");
 
   const [section, setSection] = useState(
-    urlTab === "questions" && canQuestionView
+    (urlTab === "questions" || urlTab === "audio") && canQuestionView
       ? "questions"
       : canExamView
         ? "exams"
@@ -72,14 +72,21 @@ export function AdminExercisesScreen() {
   );
 
   useEffect(() => {
-    if (urlTab === "questions" && canQuestionView) {
+    if ((urlTab === "questions" || urlTab === "audio") && canQuestionView) {
       setSection("questions");
       setPage(0);
-    } else if (urlTab !== "questions" && canExamView) {
+    } else if (urlTab !== "questions" && urlTab !== "audio" && canExamView) {
       setSection("exams");
       setPage(0);
     }
-  }, [canExamView, canQuestionView, urlTab]);
+    if (urlTab === "import" && canExamManage) {
+      setImportOpen(true);
+      setAudioOpen(false);
+    } else if (urlTab === "audio" && canExamManage) {
+      setAudioOpen(true);
+      setImportOpen(false);
+    }
+  }, [canExamManage, canExamView, canQuestionView, urlTab]);
   const [liveSearch, setLiveSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [showSearchCard, setShowSearchCard] = useState(false);
@@ -105,6 +112,13 @@ export function AdminExercisesScreen() {
   const [qDetail, setQDetail] = useState(null);
   const [createExamOpen, setCreateExamOpen] = useState(false);
   const [createQOpen, setCreateQOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [importTitle, setImportTitle] = useState("");
+  const [importLevel, setImportLevel] = useState("A1");
+  const [audioOpen, setAudioOpen] = useState(false);
+  const [audioQuestionId, setAudioQuestionId] = useState("");
+  const [audioResult, setAudioResult] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [busyAction, setBusyAction] = useState(false);
 
@@ -312,6 +326,76 @@ export function AdminExercisesScreen() {
     }
   }
 
+  async function handleBulkImportSubmit(e) {
+    e.preventDefault();
+    if (!importText.trim() || busyAction) return;
+    setBusyAction(true);
+    setLoadError("");
+    setBanner("");
+    try {
+      const res = await api("/api/admin/exams", {
+        action: "import",
+        title: importTitle.trim(),
+        level: importLevel,
+        text: importText,
+      });
+      setBanner(
+        pick(
+          lang,
+          `Đã nhập ${res.imported} câu hỏi${res.examId ? " và tạo bộ đề mới" : ""}${res.skipped ? ` (bỏ qua ${res.skipped})` : ""}.`,
+          `Импортировано вопросов: ${res.imported}${res.skipped ? ` (пропущено: ${res.skipped})` : ""}.`,
+        ),
+      );
+      setImportOpen(false);
+      setImportText("");
+      setImportTitle("");
+      await loadData();
+    } catch (err) {
+      setLoadError(err.message);
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  async function handleAudioFileUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setLoadError(pick(lang, "Tệp âm thanh tối đa 2 MB.", "Максимум 2 МБ."));
+      return;
+    }
+    setBusyAction(true);
+    setLoadError("");
+    setAudioResult(null);
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("read error"));
+        reader.readAsDataURL(file);
+      });
+      const res = await api("/api/admin/questions", {
+        action: "upload-audio",
+        mime: file.type,
+        data: dataUrl,
+        questionId: audioQuestionId.trim() || undefined,
+      });
+      setAudioResult(res);
+      setBanner(
+        pick(
+          lang,
+          `Đã tải lên audio (${res.audioId}).`,
+          `Аудио загружено (${res.audioId}).`,
+        ),
+      );
+      if (res.linkedQuestionId) await loadData();
+    } catch (err) {
+      setLoadError(err.message);
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
   async function confirmDelete() {
     if (!deleteTarget) return;
     setBusyAction(true);
@@ -411,22 +495,180 @@ export function AdminExercisesScreen() {
           </button>
         )}
         {canExamManage && (
-          <button
-            type="button"
-            className="admin-btn-primary"
-            onClick={() =>
-              section === "exams"
-                ? setCreateExamOpen(true)
-                : setCreateQOpen(true)
-            }
-          >
-            +{" "}
-            {section === "exams"
-              ? pick(lang, "Thêm bài tập", "Новый тест")
-              : pick(lang, "Thêm câu hỏi", "Новый вопрос")}
-          </button>
+          <>
+            <button
+              type="button"
+              className="admin-btn-outline"
+              onClick={() => {
+                setImportOpen((v) => !v);
+                setAudioOpen(false);
+              }}
+            >
+              {pick(lang, "↑ Nhập CSV/JSON", "↑ Импорт CSV/JSON")}
+            </button>
+            <button
+              type="button"
+              className="admin-btn-outline"
+              onClick={() => {
+                setAudioOpen((v) => !v);
+                setImportOpen(false);
+              }}
+            >
+              {pick(lang, "♪ Tải Audio", "♪ Загрузить аудио")}
+            </button>
+            <button
+              type="button"
+              className="admin-btn-primary"
+              onClick={() =>
+                section === "exams"
+                  ? setCreateExamOpen(true)
+                  : setCreateQOpen(true)
+              }
+            >
+              +{" "}
+              {section === "exams"
+                ? pick(lang, "Thêm bài tập", "Новый тест")
+                : pick(lang, "Thêm câu hỏi", "Новый вопрос")}
+            </button>
+          </>
         )}
       </AdminListBar>
+
+      {canExamManage && importOpen && (
+        <form className="panel admin-card" onSubmit={handleBulkImportSubmit}>
+          <h3>
+            {pick(
+              lang,
+              "Nhập hàng loạt câu hỏi / bộ đề (CSV hoặc JSON)",
+              "Массовый импорт вопросов (CSV / JSON)",
+            )}
+          </h3>
+          <p className="tiny">
+            {pick(
+              lang,
+              "CSV cột: type, prompt, options (ngăn cách bằng |), answer, hint, explanation, context, audioText. Hoặc dán mảng JSON.",
+              "Столбцы CSV: type, prompt, options (через |), answer, hint, explanation, context, audioText. Либо JSON-массив.",
+            )}
+          </p>
+          <div className="fb-two-cols">
+            <label className="admin-field">
+              <span>
+                {pick(
+                  lang,
+                  "Tên bộ đề mới (tùy chọn)",
+                  "Название теста (необязательно)",
+                )}
+              </span>
+              <input
+                maxLength={120}
+                value={importTitle}
+                onChange={(e) => setImportTitle(e.target.value)}
+                placeholder={pick(lang, "Để trống nếu chỉ nạp câu hỏi", "")}
+              />
+            </label>
+            <label className="admin-field">
+              <span>{pick(lang, "Trình độ", "Уровень")}</span>
+              <select
+                value={importLevel}
+                onChange={(e) => setImportLevel(e.target.value)}
+              >
+                {LEVELS.map((lvl) => (
+                  <option key={lvl} value={lvl}>
+                    {lvl}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <input
+            type="file"
+            accept=".csv,.tsv,.json,.txt"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              const r = new FileReader();
+              r.onload = () => setImportText(String(r.result || ""));
+              r.readAsText(file, "utf-8");
+            }}
+          />
+          <textarea
+            rows={5}
+            value={importText}
+            onChange={(e) => setImportText(e.target.value)}
+            placeholder={
+              'choice,"Привет — nghĩa là gì?",xin chào|tạm biệt|cảm ơn,xin chào,,Từ chào thân mật'
+            }
+          />
+          <div className="admin-modal-actions">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setImportOpen(false)}
+            >
+              {pick(lang, "Đóng", "Закрыть")}
+            </button>
+            <button
+              type="submit"
+              className="primary"
+              disabled={busyAction || !importText.trim()}
+            >
+              {busyAction
+                ? pick(lang, "Đang nhập…", "Импорт…")
+                : pick(lang, "Nhập dữ liệu", "Импортировать")}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {canExamManage && audioOpen && (
+        <section className="panel admin-card">
+          <h3>
+            {pick(
+              lang,
+              "Tải file nghe gốc (MP3 / WAV / OGG, tối đa 2 MB)",
+              "Загрузить аудио (MP3 / WAV / OGG, до 2 МБ)",
+            )}
+          </h3>
+          <label className="admin-field">
+            <span>
+              {pick(
+                lang,
+                "ID câu hỏi cần gắn (tùy chọn — để trống để lấy audioId)",
+                "ID вопроса (необязательно)",
+              )}
+            </span>
+            <input
+              value={audioQuestionId}
+              onChange={(e) => setAudioQuestionId(e.target.value)}
+              placeholder="vd: q_..."
+            />
+          </label>
+          <input
+            type="file"
+            accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,.mp3,.wav,.ogg"
+            disabled={busyAction}
+            onChange={handleAudioFileUpload}
+          />
+          {audioResult && (
+            <div className="tiny">
+              <p>
+                <strong>audioId:</strong> <code>{audioResult.audioId}</code> (
+                {Math.round(audioResult.size / 1024)} KB)
+              </p>
+              <audio controls preload="none" src={audioResult.url} />
+            </div>
+          )}
+          <div className="admin-modal-actions">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setAudioOpen(false)}
+            >
+              {pick(lang, "Đóng", "Закрыть")}
+            </button>
+          </div>
+        </section>
+      )}
 
       <AdminSearchCard
         open={showSearchCard}

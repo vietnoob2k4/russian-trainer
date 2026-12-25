@@ -45,6 +45,7 @@ export const API_ROUTES = [
   { match: "/api/profile/avatar", methods: ["POST"], auth: true },
   { match: "/api/profile", methods: ["GET", "POST"], auth: true },
   { match: "/api/notifications", methods: ["POST"], auth: true },
+  { match: "/api/push/", prefix: true, methods: ["GET", "POST"], auth: true },
   {
     match: "/api/chat/",
     prefix: true,

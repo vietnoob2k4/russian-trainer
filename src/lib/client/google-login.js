@@ -44,3 +44,24 @@ export function googleResultInUrl() {
 }
 
 export const googleResultText = (code, lang) => pick(lang, ...RESULTS[code]);
+
+export function isNativeCapacitor() {
+  if (typeof window === "undefined") return false;
+  return Boolean(window.Capacitor?.isNativePlatform?.());
+}
+
+/**
+ * Opens Google OAuth outside the Android WebView (Chrome Custom Tab via
+ * `@capacitor/browser`) when running inside the Capacitor APK, preventing
+ * Google's `disallowed_useragent` block.
+ */
+export async function openGoogleLogin(href) {
+  const absoluteUrl = new URL(href, window.location.origin).href;
+  const browser = window.Capacitor?.Plugins?.Browser;
+  if (browser?.open) {
+    await browser.open({ url: absoluteUrl, windowName: "_self" });
+    return true;
+  }
+  window.open(absoluteUrl, "_system");
+  return true;
+}

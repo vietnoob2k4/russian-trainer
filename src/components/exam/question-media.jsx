@@ -1,8 +1,68 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRecorder } from "@/lib/client/use-recorder";
 import { useTrainer } from "@/providers/trainer-provider";
 import { pick } from "@/lib/shared/i18n";
+
+function ShadowingBox({ lang }) {
+  const { recording, start, stop, cancel } = useRecorder();
+  const [ownUrl, setOwnUrl] = useState("");
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    return () => {
+      if (ownUrl) URL.revokeObjectURL(ownUrl);
+    };
+  }, [ownUrl]);
+
+  async function toggle() {
+    setErr("");
+    try {
+      if (recording) {
+        const res = await stop();
+        if (res?.blob) {
+          if (ownUrl) URL.revokeObjectURL(ownUrl);
+          setOwnUrl(URL.createObjectURL(res.blob));
+        }
+      } else {
+        await start();
+      }
+    } catch {
+      cancel();
+      setErr(
+        pick(
+          lang,
+          "Không mở được micro để luyện shadowing.",
+          "Не удалось получить доступ к микрофону.",
+        ),
+      );
+    }
+  }
+
+  return (
+    <div className="shadowing-box">
+      <button type="button" className="secondary" onClick={toggle}>
+        {recording
+          ? pick(
+              lang,
+              `⏹ Dừng ghi (${Math.floor(recording.seconds)}s)`,
+              `⏹ Стоп (${Math.floor(recording.seconds)} с)`,
+            )
+          : pick(lang, "🎙 Nhại lại (Shadowing)", "🎙 Повторить (Shadowing)")}
+      </button>
+      {ownUrl && !recording && (
+        <audio
+          controls
+          preload="none"
+          src={ownUrl}
+          className="shadowing-audio"
+        />
+      )}
+      {err && <span className="tiny negative">{err}</span>}
+    </div>
+  );
+}
 
 export function QuestionMedia({ question }) {
   const { lang } = useTrainer();
@@ -70,10 +130,11 @@ export function QuestionMedia({ question }) {
           <p className="tiny">
             {pick(
               lang,
-              "Giọng đọc tổng hợp. Nghe lại không gọi AI. Bản chép lời chỉ xuất hiện trong giải thích sau khi chấm.",
-              "Синтезированный голос. Повторное прослушивание не обращается к ИИ. Расшифровка откроется после проверки.",
+              "Giọng đọc tổng hợp hoặc audio gốc giáo viên tải lên. Nghe lại không gọi AI.",
+              "Синтезированный голос или аудио преподавателя. Повторное прослушивание не обращается к ИИ.",
             )}
           </p>
+          <ShadowingBox lang={lang} />
           {error && (
             <p className="error" role="alert">
               {pick(

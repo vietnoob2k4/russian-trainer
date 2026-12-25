@@ -141,6 +141,9 @@ export async function listPeople(
       members,
       names: group.names,
       admins: group.admins,
+      inviteCode: group.admins?.includes(user.id)
+        ? group.inviteCode || null
+        : null,
       canSend: canMessageGroup(rows),
       blocked: false,
       online: others.some((member) => member.online),

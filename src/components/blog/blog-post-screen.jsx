@@ -12,6 +12,7 @@ import { socialPath } from "@/lib/shared/social";
 import { BlogHeader } from "./blog-header";
 import { speakRussian } from "@/lib/client/speech";
 import { BlogCtaArtwork } from "./blog-cta-artwork";
+import { BlogMiniQuiz } from "./blog-mini-quiz";
 
 export function BlogPostScreen({ post, related: initialRelated = [] }) {
   const { user, lang } = useTrainer();
@@ -275,6 +276,8 @@ export function BlogPostScreen({ post, related: initialRelated = [] }) {
               </section>
             ))}
           </article>
+
+          <BlogMiniQuiz post={post} />
 
           <section className="coach-card blog-cta-banner">
             <BlogCtaArtwork isXhcn={isXhcn} />

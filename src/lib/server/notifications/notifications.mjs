@@ -7,19 +7,60 @@ const MAX_TITLE = 120;
 const MAX_TEXT = 1000;
 const short = (value, length = 160) => String(value ?? "").slice(0, length);
 
-/** Saves a notification and tells the open tabs of those who got it. */
+const PUSH_LABELS = {
+  announcement: "Thông báo chung",
+  assignment_new: "Bài tập mới",
+  assignment_due: "Sắp đến hạn nộp bài",
+  assignment_overdue: "Bài tập đã quá hạn",
+  assignment_graded: "Bài làm đã được chấm",
+  vocab_due: "Nhắc ôn tập từ vựng",
+};
+
+function pushPayloadOf(notification) {
+  const kind = notification?.kind || "";
+  const data = notification?.data || {};
+  const title = data.title
+    ? String(data.title)
+    : kind === "vocab_due"
+      ? `Có ${data.count || 0} từ vựng đến hạn ôn tập`
+      : PUSH_LABELS[kind] || "Thông báo mới từ Russo";
+  const body = data.text
+    ? String(data.text)
+    : [data.className, data.dueAt ? `Hạn: ${data.dueAt}` : ""]
+        .filter(Boolean)
+        .join(" · ");
+  const url =
+    kind === "vocab_due"
+      ? "/vocab"
+      : kind.startsWith("assignment_") && kind !== "assignment_graded"
+        ? "/assignments"
+        : kind === "assignment_graded" && data.attemptId
+          ? `/history/${encodeURIComponent(data.attemptId)}`
+          : "/notifications";
+  return { title, body, url };
+}
+
+/** Saves a notification, updates open tabs, and sends Web Push when configured. */
 export const createDelivery =
-  (notifications, hub) => async (userIds, notification) => {
-    for (const id of await notifications.add(userIds, notification))
-      hub.send(id, "notification", {});
+  (notifications, hub, push) => async (userIds, notification) => {
+    const added = await notifications.add(userIds, notification);
+    for (const id of added) hub.send(id, "notification", {});
+    if (push?.enabled && added.length) {
+      try {
+        await push.sendToUsers(added, pushPayloadOf(notification));
+      } catch {
+        /* Never block notification persistence on push errors. */
+      }
+    }
+    return added;
   };
 
 /**
  * Tells people about what happened elsewhere in the app. The action itself is
  * already saved by then, so a notification that fails never fails the action.
  */
-export function createNotifier({ accounts, notifications } = {}, hub) {
-  const deliver = createDelivery(notifications, hub);
+export function createNotifier({ accounts, notifications, push } = {}, hub) {
+  const deliver = createDelivery(notifications, hub, push);
   async function quietly(work) {
     if (!notifications) return;
     try {

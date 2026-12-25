@@ -5,6 +5,10 @@ import { useTrainer } from "@/providers/trainer-provider";
 import { useChat } from "@/providers/chat-provider";
 import { useCall } from "@/providers/call-provider";
 import { chatWhen } from "@/lib/client/chat-dates";
+import {
+  decryptIdentityBackup,
+  encryptIdentityBackup,
+} from "@/lib/client/e2ee";
 import { prepareFile, uploadFile } from "@/lib/client/chat-media";
 import {
   activeText,
@@ -690,6 +694,61 @@ export function ChatInfo({ person, view, onView, onJump, e2ee }) {
                       </small>
                     </div>
                   )}
+                  <div className="chat-e2ee-backup-actions">
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={async () => {
+                        const pin = window.prompt(
+                          pick(
+                            lang,
+                            "Đặt mã PIN (6–12 số) để sao lưu khóa E2EE mã hóa:",
+                            "Придумайте ПИН (6–12 цифр) для резервной копии ключа:",
+                          ),
+                        );
+                        if (!pin) return;
+                        try {
+                          await e2ee.syncKeys();
+                          const backup = await encryptIdentityBackup(
+                            user.id,
+                            pin,
+                          );
+                          await change("e2ee-backup-save", { backup });
+                        } catch (err) {
+                          window.alert(err.message);
+                        }
+                      }}
+                    >
+                      {pick(lang, "Sao lưu PIN", "Бэкап ПИН")}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={async () => {
+                        const pin = window.prompt(
+                          pick(
+                            lang,
+                            "Nhập mã PIN để khôi phục khóa E2EE:",
+                            "Введите ПИН для восстановления ключа:",
+                          ),
+                        );
+                        if (!pin) return;
+                        try {
+                          const res = await change("e2ee-backup-load", {});
+                          await decryptIdentityBackup(
+                            user.id,
+                            res?.backup,
+                            pin,
+                          );
+                          await e2ee.syncKeys();
+                        } catch (err) {
+                          window.alert(err.message);
+                        }
+                      }}
+                    >
+                      {pick(lang, "Khôi phục PIN", "Восстановить")}
+                    </button>
+                  </div>
                 </div>
               )}
             </>
@@ -759,6 +818,69 @@ export function ChatInfo({ person, view, onView, onJump, e2ee }) {
                 change("block", { with: id, blocked: !person.blocked })
               }
             />
+          )}
+          {isGroup && isAdmin && (
+            <div className="chat-e2ee-card">
+              <div className="chat-invite-head">
+                <strong>
+                  {pick(lang, "Liên kết mời vào nhóm", "Ссылка-приглашение")}
+                </strong>
+              </div>
+              {person.inviteCode && (
+                <code className="chat-invite-code">
+                  {typeof window !== "undefined"
+                    ? `${window.location.origin}/messages?invite=${person.inviteCode}`
+                    : `?invite=${person.inviteCode}`}
+                </code>
+              )}
+              <div className="chat-e2ee-backup-actions">
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={async () => {
+                    const res = await change("group-invite", {
+                      with: id,
+                      mode: person.inviteCode ? "rotate" : "create",
+                    });
+                    if (res?.inviteCode && navigator.clipboard) {
+                      await navigator.clipboard
+                        .writeText(
+                          `${window.location.origin}/messages?invite=${res.inviteCode}`,
+                        )
+                        .catch(() => {});
+                    }
+                  }}
+                >
+                  {person.inviteCode
+                    ? pick(lang, "Đổi link mới", "Обновить")
+                    : pick(lang, "Tạo link mời", "Создать ссылку")}
+                </button>
+                {person.inviteCode && (
+                  <>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() =>
+                        navigator.clipboard?.writeText(
+                          `${window.location.origin}/messages?invite=${person.inviteCode}`,
+                        )
+                      }
+                    >
+                      {pick(lang, "Chép link", "Копировать")}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() =>
+                        change("group-invite", { with: id, mode: "disable" })
+                      }
+                    >
+                      {pick(lang, "Tắt link", "Отключить")}
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
           )}
           {isGroup && (
             <Row

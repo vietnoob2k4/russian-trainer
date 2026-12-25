@@ -7,6 +7,7 @@ import { createFeedbackStore } from "../blog/feedback-store.mjs";
 import { DEFAULT_STORAGE_MB, createChatFiles } from "../chat/chat-files.mjs";
 import { createChatStore } from "../chat/chat-store.mjs";
 import { createNotificationStore } from "../notifications/notification-store.mjs";
+import { createPushStore } from "../notifications/push-store.mjs";
 import {
   DEFAULT_STORAGE_MB as SOCIAL_STORAGE_MB,
   createSocialFiles,
@@ -63,6 +64,7 @@ export function createStores(
     }),
   });
   const notifications = createNotificationStore(db, now);
+  const push = createPushStore(db, { now, env });
   const admin = createAdminStore(db, now, {
     blogStore: blog,
     feedbackStore: feedback,
@@ -80,6 +82,7 @@ export function createStores(
     chatFiles,
     social,
     notifications,
+    push,
     admin,
     activity,
     vocab,
@@ -106,6 +109,7 @@ export function createStores(
         chatFiles.initialize(),
         social.initialize(),
         notifications.initialize(),
+        push.initialize(),
         admin.initialize(),
         activity.initialize(),
         vocab.initialize(),

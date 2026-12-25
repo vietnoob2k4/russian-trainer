@@ -260,6 +260,54 @@ export function createMenuStore(db, now = Date.now) {
               );
             }
           }
+          // One-time upgrade adding Phase 4 menu items and normalizing LEARNING order
+          const exMod = await modulesCol.findOne({ code: "EXERCISES" });
+          const pubMod = await modulesCol.findOne({ code: "PUBLIC" });
+          const markerMod = exMod || learnMod || commMod || pubMod;
+          if (markerMod && !markerMod._phase4OpsAdded) {
+            const ts = new Date(now());
+            const additions = [
+              ["op-exercises-import", exMod],
+              ["op-exercises-audio", exMod],
+              ["op-learning-drills", learnMod],
+              ["op-notifications-list", commMod],
+              ["op-blog-community", pubMod],
+            ];
+            for (const [opId, mod] of additions) {
+              if (!mod) continue;
+              const op = DEFAULT_OPERATIONS.find((o) => o._id === opId);
+              if (!op) continue;
+              await opsCol.updateOne(
+                { _id: op._id },
+                {
+                  $setOnInsert: {
+                    ...op,
+                    moduleId: String(mod._id),
+                    createdAt: ts,
+                    updatedAt: ts,
+                  },
+                },
+                { upsert: true },
+              );
+            }
+            const orderFixes = [
+              ["op-teaching-practice", 6],
+              ["op-teaching-library", 7],
+              ["op-teaching-history", 8],
+              ["op-teaching-guide", 9],
+              ["op-user-feedback", 3],
+            ];
+            for (const [opId, nextOrder] of orderFixes) {
+              await opsCol.updateOne(
+                { _id: opId },
+                { $set: { order: nextOrder, updatedAt: ts } },
+              );
+            }
+            await modulesCol.updateOne(
+              { _id: markerMod._id },
+              { $set: { _phase4OpsAdded: true } },
+            );
+          }
         }
       })().catch((err) => {
         seedPromise = null;

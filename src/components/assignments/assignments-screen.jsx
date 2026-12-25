@@ -286,6 +286,42 @@ export function AssignmentsScreen() {
           </div>
         )}
       </section>
+
+      {data?.leaderboards?.some((lb) => lb.rows.length > 0) && (
+        <section className="admin-card admin-panel-card">
+          <h3>
+            {pick(
+              lang,
+              "🏆 Bảng xếp hạng tuần của lớp",
+              "🏆 Недельный рейтинг класса",
+            )}
+          </h3>
+          {data.leaderboards
+            .filter((lb) => lb.rows.length > 0)
+            .map((lb) => (
+              <div className="cls-report-card" key={lb.classId}>
+                <strong>{lb.className}</strong>
+                <ol className="cls-leaderboard-list">
+                  {lb.rows.map((row, idx) => (
+                    <li
+                      key={row.studentId}
+                      className={row.isMe ? "is-me" : undefined}
+                    >
+                      <span>
+                        <strong>#{idx + 1}</strong> {row.name}
+                        {row.isMe ? pick(lang, " (Bạn)", " (Вы)") : ""}
+                      </span>
+                      <span className="tiny">
+                        {row.attempts} {pick(lang, "bài/7 ngày", "за 7 дн.")} ·{" "}
+                        {row.avgScore ?? "—"}/100
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+        </section>
+      )}
     </div>
   );
 }

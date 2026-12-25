@@ -37,16 +37,21 @@ const FALLBACK_MODULES = buildFallbackModules();
 function isOperationActive(opUrl, pathname, queryString) {
   if (!opUrl) return false;
   const [targetPath, targetQuery] = opUrl.split("?");
-  if (targetPath === "/") return pathname === "/";
-  if (targetPath === "/admin") return pathname === "/admin" && !targetQuery;
+  const actual = new URLSearchParams(queryString);
   if (targetQuery) {
     if (pathname !== targetPath) return false;
     const expected = new URLSearchParams(targetQuery);
-    const actual = new URLSearchParams(queryString);
     for (const [k, v] of expected.entries()) {
       if (actual.get(k) !== v) return false;
     }
     return true;
+  }
+  if (targetPath === "/") {
+    return pathname === "/" && actual.get("tab") !== "community";
+  }
+  if (targetPath === "/admin") return pathname === "/admin" && !targetQuery;
+  if (targetPath === "/vocab") {
+    return pathname === "/vocab" && actual.get("tab") !== "drills";
   }
   if (targetPath === "/practice") {
     return (
@@ -54,11 +59,13 @@ function isOperationActive(opUrl, pathname, queryString) {
     );
   }
   if (targetPath === "/admin/exercises" || targetPath === "/admin/classes") {
-    const actual = new URLSearchParams(queryString);
+    const tab = actual.get("tab");
     return (
       pathname === targetPath &&
-      actual.get("tab") !== "questions" &&
-      actual.get("tab") !== "assignments"
+      tab !== "questions" &&
+      tab !== "import" &&
+      tab !== "audio" &&
+      tab !== "assignments"
     );
   }
   return pathname === targetPath || pathname.startsWith(`${targetPath}/`);

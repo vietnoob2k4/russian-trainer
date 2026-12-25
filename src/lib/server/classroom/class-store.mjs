@@ -422,6 +422,7 @@ export function createClassStore(db, now = Date.now) {
           teacherId: actor.id,
           teacherName: nameMap.get(actor.id) || actor.username || "",
           studentIds,
+          leaderboardVisible: body.leaderboardVisible !== false,
           archived: false,
           createdAt: ts,
           updatedAt: ts,
@@ -461,6 +462,9 @@ export function createClassStore(db, now = Date.now) {
         }
         if (body.archived !== undefined) {
           update.archived = Boolean(body.archived);
+        }
+        if (body.leaderboardVisible !== undefined) {
+          update.leaderboardVisible = Boolean(body.leaderboardVisible);
         }
 
         await classroomsCol.updateOne({ id }, { $set: update });
@@ -829,6 +833,107 @@ export function createClassStore(db, now = Date.now) {
         };
       }
 
+      if (action === "report") {
+        const id = typeof body.id === "string" ? body.id.trim() : "";
+        const cls = await classroomsCol.findOne(
+          { id },
+          { projection: { _id: 0 } },
+        );
+        assertOwnsClass(cls, actor);
+        const students = (cls.studentIds || [])
+          .map((sid) => {
+            const u = userById.get(sid);
+            return u
+              ? {
+                  id: u.id,
+                  username: u.username,
+                  fullName: nameMap.get(u.id) || "",
+                }
+              : null;
+          })
+          .filter(Boolean);
+        const owners = students.map((s) => ownerOf(s.id));
+        const nowMs = now();
+        const weekAgo = nowMs - 7 * 86400000;
+        const monthAgo = nowMs - 30 * 86400000;
+        const attemptDocs = owners.length
+          ? await attemptsCol
+              .find(
+                { owner: { $in: owners } },
+                {
+                  projection: {
+                    owner: 1,
+                    "result.score": 1,
+                    completedAt: 1,
+                  },
+                },
+              )
+              .toArray()
+          : [];
+        const byStudent = new Map();
+        let attempts7d = 0;
+        let attempts30d = 0;
+        const scores7d = [];
+        for (const st of students) {
+          byStudent.set(ownerOf(st.id), {
+            studentId: st.id,
+            name: st.fullName || st.username,
+            username: st.username,
+            attempts7d: 0,
+            attempts30d: 0,
+            scores7d: [],
+          });
+        }
+        for (const att of attemptDocs) {
+          const entry = byStudent.get(att.owner);
+          if (!entry) continue;
+          const ts = new Date(att.completedAt || 0).getTime();
+          if (ts >= monthAgo) {
+            attempts30d += 1;
+            entry.attempts30d += 1;
+          }
+          if (ts >= weekAgo) {
+            attempts7d += 1;
+            entry.attempts7d += 1;
+            if (Number.isFinite(att.result?.score)) {
+              scores7d.push(att.result.score);
+              entry.scores7d.push(att.result.score);
+            }
+          }
+        }
+        const leaderboard = [...byStudent.values()]
+          .map((e) => ({
+            studentId: e.studentId,
+            name: e.name,
+            username: e.username,
+            attempts7d: e.attempts7d,
+            attempts30d: e.attempts30d,
+            avgScore7d: e.scores7d.length
+              ? Math.round(
+                  e.scores7d.reduce((a, b) => a + b, 0) / e.scores7d.length,
+                )
+              : null,
+          }))
+          .sort(
+            (a, b) =>
+              b.attempts7d - a.attempts7d ||
+              (b.avgScore7d ?? -1) - (a.avgScore7d ?? -1),
+          );
+        return {
+          classId: cls.id,
+          leaderboardVisible: cls.leaderboardVisible !== false,
+          active7d: leaderboard.filter((r) => r.attempts7d > 0).length,
+          active30d: leaderboard.filter((r) => r.attempts30d > 0).length,
+          totalStudents: students.length,
+          attempts7d,
+          attempts30d,
+          avgScore7d: scores7d.length
+            ? Math.round(scores7d.reduce((a, b) => a + b, 0) / scores7d.length)
+            : null,
+          leaderboard,
+        };
+      }
+
       if (action === "remove-assignment") {
         const id = typeof body.id === "string" ? body.id.trim() : "";
         const existing = await assignmentsCol.findOne(
@@ -982,6 +1087,71 @@ export function createClassStore(db, now = Date.now) {
             new Date(a.createdAt || 0).getTime(),
         );
 
+      const weekAgo = now() - 7 * 86400000;
+      const peerIds = [
+        ...new Set(
+          classes
+            .filter((c) => c.leaderboardVisible !== false)
+            .flatMap((c) => c.studentIds || []),
+        ),
+      ];
+      const peerOwners = peerIds.map((id) => ownerOf(id));
+      const peerAttempts = peerOwners.length
+        ? await attemptsCol
+            .find(
+              { owner: { $in: peerOwners } },
+              {
+                projection: {
+                  owner: 1,
+                  "result.score": 1,
+                  completedAt: 1,
+                },
+              },
+            )
+            .toArray()
+        : [];
+      const peerStats = new Map();
+      for (const att of peerAttempts) {
+        const ts = new Date(att.completedAt || 0).getTime();
+        if (ts < weekAgo) continue;
+        const entry = peerStats.get(att.owner) || { attempts: 0, scores: [] };
+        entry.attempts += 1;
+        if (Number.isFinite(att.result?.score)) {
+          entry.scores.push(att.result.score);
+        }
+        peerStats.set(att.owner, entry);
+      }
+      const leaderboards = classes
+        .filter((c) => c.leaderboardVisible !== false)
+        .map((c) => {
+          const rows = (c.studentIds || [])
+            .map((sid) => {
+              const st = peerStats.get(ownerOf(sid)) || {
+                attempts: 0,
+                scores: [],
+              };
+              return {
+                studentId: sid,
+                name: nameMap.get(sid) || sid.slice(0, 8),
+                isMe: sid === user.id,
+                attempts: st.attempts,
+                avgScore: st.scores.length
+                  ? Math.round(
+                      st.scores.reduce((a, b) => a + b, 0) / st.scores.length,
+                    )
+                  : null,
+              };
+            })
+            .filter((r) => r.attempts > 0 || r.isMe)
+            .sort(
+              (a, b) =>
+                b.attempts - a.attempts ||
+                (b.avgScore ?? -1) - (a.avgScore ?? -1),
+            )
+            .slice(0, 10);
+          return { classId: c.id, className: c.name, rows };
+        });
+
       return {
         classes: classes.map((c) => ({
           id: c.id,
@@ -989,8 +1159,10 @@ export function createClassStore(db, now = Date.now) {
           level: c.level,
           teacherName: nameMap.get(c.teacherId) || c.teacherName || "",
           studentCount: (c.studentIds || []).length,
+          leaderboardVisible: c.leaderboardVisible !== false,
         })),
         assignments: rows,
+        leaderboards,
         summary: {
           total: rows.length,
           pending: rows.filter((r) => !r.completed).length,

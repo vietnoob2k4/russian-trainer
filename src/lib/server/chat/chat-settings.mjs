@@ -228,4 +228,36 @@ export const settingActions = {
     await post(ctx, chat, { event: { type: "secret", value: enabled } });
     return { secretChat: enabled };
   },
+
+  /** Saves an encrypted client-side PIN backup of the user's E2EE identity key. */
+  async "e2ee-backup-save"(ctx, body) {
+    const b = body.backup;
+    if (
+      !b ||
+      typeof b !== "object" ||
+      b.v !== 1 ||
+      typeof b.salt !== "string" ||
+      b.salt.length < 12 ||
+      b.salt.length > 64 ||
+      typeof b.iv !== "string" ||
+      b.iv.length < 12 ||
+      b.iv.length > 64 ||
+      typeof b.ct !== "string" ||
+      b.ct.length < 32 ||
+      b.ct.length > 4096
+    ) {
+      throw fail("Bản sao lưu khóa E2EE không hợp lệ.");
+    }
+    return ctx.connection.chat.saveKeyBackup(ctx.user.id, {
+      v: 1,
+      salt: b.salt,
+      iv: b.iv,
+      ct: b.ct,
+    });
+  },
+
+  /** Returns the encrypted PIN backup blob so the client can decrypt locally. */
+  async "e2ee-backup-load"(ctx) {
+    return { backup: await ctx.connection.chat.getKeyBackup(ctx.user.id) };
+  },
 };

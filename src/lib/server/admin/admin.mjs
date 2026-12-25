@@ -1,4 +1,5 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { parseTabularText } from "../../shared/csv-parse.js";
 import {
   LEVELS as ALLOWED_LEVELS,
   exerciseTypes,
@@ -85,6 +86,10 @@ function normalizeAdminQuestion(raw) {
       : "";
   const rubric =
     typeof raw.rubric === "string" ? raw.rubric.trim().slice(0, 2000) : "";
+  const audioId =
+    typeof raw.audioId === "string" && /^audio-[a-f0-9]{64}$/.test(raw.audioId)
+      ? raw.audioId
+      : "";
 
   let options = [];
   if (isChoice({ type })) {
@@ -114,8 +119,86 @@ function normalizeAdminQuestion(raw) {
     hint,
     explanation,
     ...(audioText ? { audioText } : {}),
+    ...(audioId ? { audioId } : {}),
     ...(rubric ? { rubric } : {}),
   });
+}
+
+const MAX_UPLOAD_AUDIO_BYTES = 2 * 1024 * 1024;
+const AUDIO_MIME_MAP = {
+  "audio/mpeg": "audio/mpeg",
+  "audio/mp3": "audio/mpeg",
+  "audio/wav": "audio/wav",
+  "audio/x-wav": "audio/wav",
+  "audio/wave": "audio/wav",
+  "audio/ogg": "audio/ogg",
+};
+
+function detectAudioMime(buf, declared) {
+  if (buf.length < 12) return null;
+  if (
+    buf.subarray(0, 3).toString("ascii") === "ID3" ||
+    (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0)
+  ) {
+    return "audio/mpeg";
+  }
+  if (
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WAVE"
+  ) {
+    return "audio/wav";
+  }
+  if (buf.subarray(0, 4).toString("ascii") === "OggS") {
+    return "audio/ogg";
+  }
+  return AUDIO_MIME_MAP[String(declared || "").toLowerCase()] ? null : null;
+}
+
+function parseBulkQuestions(body) {
+  const MAX_BULK = 200;
+  if (Array.isArray(body.questions)) {
+    return body.questions.slice(0, MAX_BULK);
+  }
+  const text = typeof body.text === "string" ? body.text.trim() : "";
+  if (!text) throw fail("Chưa có dữ liệu CSV hoặc JSON để nhập.");
+  if (text.startsWith("[") || text.startsWith("{")) {
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw fail("JSON danh sách câu hỏi không hợp lệ.");
+    }
+    const list = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed?.questions)
+        ? parsed.questions
+        : null;
+    if (!list)
+      throw fail(
+        "JSON phải là mảng câu hỏi hoặc đối tượng có trường questions.",
+      );
+    return list.slice(0, MAX_BULK);
+  }
+  const rows = parseTabularText(text);
+  if (!rows.length) return [];
+  const head = rows[0].map((v) => foldText(v));
+  const hasHeader = head.includes("prompt") || head.includes("cau hoi");
+  const start = hasHeader ? 1 : 0;
+  return rows.slice(start, start + MAX_BULK).map((cols) => ({
+    type: cols[0] || "choice",
+    prompt: cols[1] || "",
+    options: cols[2]
+      ? cols[2]
+          .split("|")
+          .map((o) => o.trim())
+          .filter(Boolean)
+      : [],
+    answer: cols[3] || "",
+    hint: cols[4] || "",
+    explanation: cols[5] || "",
+    context: cols[6] || "",
+    audioText: cols[7] || "",
+  }));
 }
 
 function sampleSeedEntries() {
@@ -1121,6 +1204,76 @@ export function createAdminStore(db, now = Date.now, shared = {}) {
     },
     async exams(body, { store } = {}) {
       const action = body.action || "list";
+      if (action === "import") {
+        const rawList = parseBulkQuestions(body);
+        if (!rawList.length) throw fail("Không có câu hỏi hợp lệ nào để nhập.");
+        const level = ALLOWED_LEVELS.includes(body.level) ? body.level : "A1";
+        const timestamp = new Date(now());
+        const importedIds = [];
+        const importedTypes = new Set();
+        const errors = [];
+        for (let i = 0; i < rawList.length; i += 1) {
+          try {
+            const content = normalizeAdminQuestion(rawList[i]);
+            const _id = questionRevisionId(content);
+            await questions.updateOne(
+              { _id },
+              {
+                $setOnInsert: {
+                  content,
+                  type: content.type,
+                  searchText: questionSearchOf(content),
+                  schemaVersion: 1,
+                  createdAt: timestamp,
+                },
+                $addToSet: { levels: level },
+              },
+              { upsert: true },
+            );
+            if (!importedIds.includes(_id)) importedIds.push(_id);
+            importedTypes.add(content.type);
+          } catch (err) {
+            errors.push(`Dòng ${i + 1}: ${err.message}`);
+          }
+        }
+        if (!importedIds.length) {
+          throw fail(
+            errors[0] || "Không có câu hỏi nào đạt định dạng chuẩn.",
+            400,
+          );
+        }
+        let examId = null;
+        const title =
+          typeof body.title === "string" ? body.title.trim().slice(0, 120) : "";
+        if (title) {
+          examId = `imp-${randomUUID().slice(0, 12)}`;
+          await exams.insertOne({
+            _id: examId,
+            version: 1,
+            title,
+            level,
+            topic:
+              typeof body.topic === "string" && body.topic.trim()
+                ? body.topic.trim().slice(0, 80)
+                : "Nhập hàng loạt",
+            count: importedIds.length,
+            types: [...importedTypes],
+            questionIds: importedIds,
+            origin: "admin",
+            archived: false,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          });
+        }
+        clearOverviewCache();
+        return {
+          imported: importedIds.length,
+          skipped: errors.length,
+          errors: errors.slice(0, 10),
+          examId,
+          questionIds: importedIds,
+        };
+      }
       if (action === "seed") {
         if (!store) throw fail("Chức năng nạp đề mẫu chưa khả dụng.", 503);
         const entries = [...sampleSeedEntries()];
@@ -1538,6 +1691,78 @@ export function createAdminStore(db, now = Date.now, shared = {}) {
     },
     async questions(body) {
       const action = body.action || "list";
+      if (action === "upload-audio") {
+        const raw = typeof body.data === "string" ? body.data.trim() : "";
+        if (!raw) throw fail("Chưa chọn tệp âm thanh.");
+        const match = raw.match(/^data:([^;]+);base64,(.+)$/s);
+        const declaredMime = match ? match[1] : body.mime || "";
+        const b64 = (match ? match[2] : raw).replace(/\s+/g, "");
+        const buf = Buffer.from(b64, "base64");
+        if (!buf.length) throw fail("Tệp âm thanh rỗng hoặc không hợp lệ.");
+        if (buf.length > MAX_UPLOAD_AUDIO_BYTES) {
+          throw fail("Tệp âm thanh tối đa 2 MB.");
+        }
+        const mime = detectAudioMime(buf, declaredMime);
+        if (!mime) {
+          throw fail("Chỉ hỗ trợ tệp âm thanh MP3, WAV hoặc OGG hợp lệ.");
+        }
+        const hash = createHash("sha256").update(buf).digest("hex");
+        const audioId = `audio-${hash}`;
+        const assetsCol = db.collection("assets");
+        await assetsCol.updateOne(
+          { _id: audioId },
+          {
+            $setOnInsert: {
+              _id: audioId,
+              mime,
+              data: buf.toString("base64"),
+              size: buf.length,
+              createdAt: new Date(now()),
+            },
+          },
+          { upsert: true },
+        );
+        let linkedQuestionId = null;
+        if (body.questionId) {
+          const oldId = idOf({ id: body.questionId });
+          const oldDoc = await questions.findOne({ _id: oldId });
+          if (!oldDoc) throw fail("Không tìm thấy câu hỏi cần gắn audio.", 404);
+          const nextContent = questionContentOf({
+            ...oldDoc.content,
+            audioId,
+          });
+          const nextId = questionRevisionId(nextContent);
+          await questions.updateOne(
+            { _id: nextId },
+            {
+              $setOnInsert: {
+                content: nextContent,
+                type: nextContent.type,
+                searchText: questionSearchOf(nextContent),
+                schemaVersion: 1,
+                levels: oldDoc.levels || [],
+                createdAt: new Date(now()),
+              },
+            },
+            { upsert: true },
+          );
+          if (oldId !== nextId) {
+            await exams.updateMany(
+              { version: 1, questionIds: oldId },
+              { $set: { "questionIds.$[elem]": nextId } },
+              { arrayFilters: [{ elem: oldId }] },
+            );
+          }
+          linkedQuestionId = nextId;
+        }
+        return {
+          audioId,
+          mime,
+          size: buf.length,
+          url: `/api/assets/${audioId}`,
+          linkedQuestionId,
+        };
+      }
       if (action === "create") {
         const content = normalizeAdminQuestion(body);
         const _id = questionRevisionId(content);
@@ -2039,11 +2264,13 @@ const ROUTES = {
     update: ["EXAM_MANAGE"],
     delete: ["EXAM_MANAGE"],
     seed: ["EXAM_MANAGE"],
+    import: ["EXAM_MANAGE"],
   },
   questions: {
     list: ["QUESTION_VIEW"],
     export: ["QUESTION_VIEW"],
     create: ["EXAM_MANAGE"],
+    "upload-audio": ["EXAM_MANAGE"],
     delete: ["EXAM_MANAGE"],
   },
   classes: {
@@ -2054,6 +2281,7 @@ const ROUTES = {
     submission: ["CLASS_VIEW"],
     recording: ["CLASS_VIEW"],
     export: ["CLASS_VIEW"],
+    report: ["CLASS_VIEW"],
     create: ["CLASS_MANAGE"],
     update: ["CLASS_MANAGE"],
     delete: ["CLASS_MANAGE"],

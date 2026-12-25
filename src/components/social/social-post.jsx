@@ -18,6 +18,7 @@ import { LikeButton, ReactionCount } from "./social-reactions";
 import { ReportDialog } from "./social-report-dialog";
 import { SendDialog } from "./social-send";
 import { SocialText, TextTools } from "./social-text";
+import { SaveVocabButton } from "@/components/vocab/save-vocab-button";
 
 const SHORT = 90;
 
@@ -190,6 +191,16 @@ function PostBody({ post, isOpen }) {
           />
         ))}
       {text && <TextTools text={text} />}
+      {text && /[\u0400-\u04FF]/.test(text) && (
+        <div className="social-save-vocab">
+          <SaveVocabButton
+            word={text.replace(/\s+/g, " ").trim().slice(0, 120)}
+            meaning=""
+            source="social"
+            compact
+          />
+        </div>
+      )}
       {files && <SocialMedia files={files} by={personOf(post.by).username} />}
       {post.poll && <PostPoll post={post} />}
       {post.article && <ArticleCard article={post.article} />}
