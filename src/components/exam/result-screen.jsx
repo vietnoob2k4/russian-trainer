@@ -98,6 +98,18 @@ export function ResultScreen({ record }) {
           </p>
         </div>
       </div>
+      {result.teacherNote && (
+        <div className="teacher-note-box">
+          <strong>
+            {pick(
+              lang,
+              `Nhận xét từ giáo viên${result.teacherName ? ` (${result.teacherName})` : ""}:`,
+              `Отзыв преподавателя${result.teacherName ? ` (${result.teacherName})` : ""}:`,
+            )}
+          </strong>{" "}
+          {result.teacherNote}
+        </div>
+      )}
       {result.pendingReview > 0 && (
         <p className="status-note">
           {pick(

@@ -96,6 +96,20 @@ export function createNotifier({ accounts, notifications } = {}, hub) {
           data: { title, className, dueAt, by: actor.username },
         }),
       ),
+    assignmentGraded: ({ studentId, attemptId, title, className, score }, actor) =>
+      quietly(() =>
+        deliver([studentId], {
+          kind: "assignment_graded",
+          key: `graded:${attemptId}`,
+          data: {
+            attemptId,
+            title: short(title),
+            className: short(className),
+            score: Number.isFinite(score) ? Math.round(score) : null,
+            by: actor.username,
+          },
+        }),
+      ),
     /** Something in the community; the page has the words for each `kind`. */
     social: (userIds, kind, { data, key }) =>
       quietly(async () => {

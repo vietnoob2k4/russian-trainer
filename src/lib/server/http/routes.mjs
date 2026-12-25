@@ -73,6 +73,20 @@ export const API_ROUTES = [
     needsDb: true,
   },
   {
+    match: "/api/mistakes",
+    methods: ["POST"],
+    auth: true,
+    study: true,
+    needsDb: true,
+  },
+  {
+    match: "/api/vocab",
+    methods: ["POST"],
+    auth: true,
+    study: true,
+    needsDb: true,
+  },
+  {
     match: "/api/exams/seed",
     prefix: true,
     methods: ["POST"],

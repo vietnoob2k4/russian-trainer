@@ -243,9 +243,11 @@ export function HomeScreen() {
                       updateSettings({ count: Number(e.target.value) })
                     }
                   >
-                    {[30, 40, 50].map((count) => (
+                    {[10, 30, 40, 50].map((count) => (
                       <option key={count} value={count}>
-                        {pick(lang, `${count} câu`, `${count} вопросов`)}
+                        {count === 10
+                          ? pick(lang, "10 câu · Ôn nhanh", "10 вопросов · Быстро")
+                          : pick(lang, `${count} câu`, `${count} вопросов`)}
                       </option>
                     ))}
                   </select>

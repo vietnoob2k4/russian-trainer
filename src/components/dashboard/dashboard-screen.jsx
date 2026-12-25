@@ -6,7 +6,7 @@ import { useTrainer } from "@/providers/trainer-provider";
 import { apiGet } from "@/lib/client/api-client";
 import { usePaginatedResource } from "@/lib/client/use-paginated-resource";
 import { formatDate, levels, levelNames } from "@/lib/client/constants";
-import { levelNamesRu, pick, profileLabel } from "@/lib/shared/i18n";
+import { levelNamesRu, pick, profileLabel, skillLabel } from "@/lib/shared/i18n";
 import { BlogMiniCalendar } from "@/components/blog/blog-calendar";
 import { useRussoTheme } from "@/lib/client/theme";
 
@@ -99,6 +99,15 @@ export function DashboardScreen() {
   const activeDays = dbStats
     ? dbStats.activeDays
     : new Set(records.map(extractDay).filter(Boolean)).size;
+  const streak = dbStats?.streak || 0;
+  const longestStreak = dbStats?.longestStreak || 0;
+  const todayCount = dbStats?.todayCount || 0;
+  const todayQuestions = dbStats?.todayQuestions || 0;
+  const mistakeCount = dbStats?.mistakeCount || 0;
+  const skillStats = (dbStats?.skillStats || []).filter((item) => item.graded > 0);
+  const weakestSkill = skillStats.length
+    ? [...skillStats].sort((a, b) => a.score - b.score)[0]
+    : null;
   const savedExams = (examsResource.data?.exams || []).slice(0, 3);
   const hasActiveExam = !!exam && !result;
   const [selectedDate, setSelectedDate] = useState(() => new Date());
@@ -174,6 +183,14 @@ export function DashboardScreen() {
                     `Luyện nhanh · ${settings.level} (${settings.count} câu) →`,
                     `Быстрый старт · ${settings.level} (${settings.count} вопр.) →`,
                   )}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => start({ random: true, count: 10 })}
+            >
+              {pick(lang, "Ôn nhanh 10 câu", "Мини-тест · 10 вопр.")}
             </button>
             <button
               type="button"
@@ -296,6 +313,52 @@ export function DashboardScreen() {
         </section>
       )}
 
+      {mistakeCount > 0 && (
+        <section className="panel dash-resume-banner dash-mistake-banner">
+          <div>
+            <span className="badge">
+              {pick(
+                lang,
+                `NGÂN HÀNG CÂU SAI (${mistakeCount})`,
+                `РАБОТА НАД ОШИБКАМИ (${mistakeCount})`,
+              )}
+            </span>
+            <h3>
+              {pick(
+                lang,
+                `Bạn có ${mistakeCount} câu trả lời chưa đạt 100 điểm`,
+                `Накопилось вопросов для повторения: ${mistakeCount}`,
+              )}
+            </h3>
+            <p className="tiny">
+              {pick(
+                lang,
+                "Ôn lại ngay để ghi nhớ sâu — không tốn lượt gọi AI. Câu làm đúng lại sẽ tự rút khỏi danh sách.",
+                "Повторите без затрат на ИИ — при верном ответе вопрос автоматически исчезнет из списка.",
+              )}
+            </p>
+          </div>
+          <div className="cls-row-actions">
+            <Link className="secondary" href="/mistakes">
+              {pick(lang, "Mở sổ câu sai", "Открыть список")}
+            </Link>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() =>
+                start({
+                  mistakes: true,
+                  count: Math.min(20, mistakeCount),
+                })
+              }
+            >
+              {pick(lang, "Ôn lại ngay →", "Повторить →")}
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* 4 KPI Cards */}
       <section className="dash-kpis" aria-label="Thống kê tổng quan">
         <article className="stat">
@@ -304,7 +367,15 @@ export function DashboardScreen() {
           </span>
           <div>
             <strong>{totalCount}</strong>
-            <small>{pick(lang, "Bài đã hoàn thành", "Пройдено тестов")}</small>
+            <small>
+              {todayCount > 0
+                ? pick(
+                    lang,
+                    `Hôm nay: ${todayCount} bài (${todayQuestions} câu)`,
+                    `Сегодня: ${todayCount} (${todayQuestions} вопр.)`,
+                  )
+                : pick(lang, "Bài đã hoàn thành", "Пройдено тестов")}
+            </small>
           </div>
         </article>
         <article className="stat">
@@ -316,13 +387,23 @@ export function DashboardScreen() {
             <small>{pick(lang, "Điểm trung bình", "Средний балл")}</small>
           </div>
         </article>
-        <article className="stat">
+        <article className="stat dash-stat-streak">
           <span className="stat-icon" aria-hidden="true">
-            ✧
+            ✦
           </span>
           <div>
-            <strong>{activeDays}</strong>
-            <small>{pick(lang, "Ngày đã luyện tập", "Дней с практикой")}</small>
+            <strong>
+              {pick(lang, `${streak} ngày`, `${streak} дн.`)}
+            </strong>
+            <small>
+              {longestStreak > 0
+                ? pick(
+                    lang,
+                    `Chuỗi liên tiếp · Kỷ lục ${longestStreak} (${activeDays} ngày)`,
+                    `Серия · Рекорд ${longestStreak} (всего ${activeDays})`,
+                  )
+                : pick(lang, "Chuỗi ngày học liên tiếp", "Дней подряд")}
+            </small>
           </div>
         </article>
         <article className="stat dash-stat-level">
@@ -405,6 +486,71 @@ export function DashboardScreen() {
               })}
             </div>
           </section>
+
+          {/* Skill Breakdown */}
+          {skillStats.length > 0 && (
+            <section className="panel dash-card">
+              <div className="dash-card-head">
+                <div>
+                  <div className="eyebrow">
+                    {pick(lang, "PHÂN TÍCH KỸ NĂNG", "АНАЛИЗ НАВЫКОВ")}
+                  </div>
+                  <h2>
+                    {pick(
+                      lang,
+                      "Độ chính xác theo 6 kỹ năng",
+                      "Точность по 6 навыкам",
+                    )}
+                  </h2>
+                </div>
+                {weakestSkill && weakestSkill.score < 85 && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => navigate("/mistakes")}
+                  >
+                    {pick(
+                      lang,
+                      `Ưu tiên ôn: ${skillLabel(weakestSkill.skill, lang)}`,
+                      `Подтянуть: ${skillLabel(weakestSkill.skill, lang)}`,
+                    )}
+                  </button>
+                )}
+              </div>
+              <div className="dash-skills-breakdown">
+                {skillStats.map((item) => {
+                  const tone =
+                    item.score >= 80
+                      ? "good"
+                      : item.score >= 55
+                        ? "mid"
+                        : "low";
+                  return (
+                    <div className="dash-skill-meter" key={item.skill}>
+                      <div className="dash-skill-meter-top">
+                        <strong>{skillLabel(item.skill, lang)}</strong>
+                        <span className="tiny">
+                          {item.score}/100 ·{" "}
+                          {pick(
+                            lang,
+                            `${item.graded} câu`,
+                            `${item.graded} вопр.`,
+                          )}
+                        </span>
+                      </div>
+                      <div className="dash-cefr-bar" aria-hidden="true">
+                        <span
+                          className={`is-${tone}`}
+                          style={{ width: `${Math.max(4, item.score)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {/* Recent Attempts */}
           <section className="panel dash-card">

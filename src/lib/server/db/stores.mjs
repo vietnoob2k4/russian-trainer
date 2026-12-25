@@ -12,6 +12,7 @@ import {
   createSocialFiles,
 } from "../social/social-files.mjs";
 import { createSocialStore } from "../social/social-store.mjs";
+import { createVocabStore } from "../vocab/vocab-store.mjs";
 import { createExamStore } from "./exam-store.mjs";
 
 /**
@@ -65,6 +66,7 @@ export function createStores(
     feedbackStore: feedback,
   });
   const activity = createActivityStore(db, now);
+  const vocab = createVocabStore(db, now);
 
   return {
     store,
@@ -78,6 +80,7 @@ export function createStores(
     notifications,
     admin,
     activity,
+    vocab,
     forUser: (id) => createExamStore(db, `app-user:${id}`),
     async initialize() {
       await Promise.all([
@@ -103,6 +106,7 @@ export function createStores(
         notifications.initialize(),
         admin.initialize(),
         activity.initialize(),
+        vocab.initialize(),
       ]);
     },
   };

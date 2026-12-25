@@ -2051,11 +2051,15 @@ const ROUTES = {
     detail: ["CLASS_VIEW"],
     students: ["CLASS_VIEW"],
     exams: ["CLASS_VIEW"],
+    submission: ["CLASS_VIEW"],
+    recording: ["CLASS_VIEW"],
+    export: ["CLASS_VIEW"],
     create: ["CLASS_MANAGE"],
     update: ["CLASS_MANAGE"],
     delete: ["CLASS_MANAGE"],
     assign: ["ASSIGNMENT_MANAGE"],
     "remove-assignment": ["ASSIGNMENT_MANAGE"],
+    "grade-submission": ["ASSIGNMENT_MANAGE"],
   },
   attempts: { list: ["ATTEMPT_VIEW"], detail: ["ATTEMPT_VIEW"] },
   blog: {
@@ -2256,6 +2260,8 @@ export async function handleAdmin(request, connection, user, env, notifier) {
             result.studentIds,
             user,
           );
+        if (action === "grade-submission")
+          await notifier.assignmentGraded(result, user);
         return json(result);
       }
       case "attempts":

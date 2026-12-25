@@ -407,7 +407,19 @@ export function AdminShell({ children }) {
                                           "Bài tập được giao",
                                           "Назначенные задания",
                                         )
-                                      : pathname === "/practice"
+                                      : pathname === "/mistakes"
+                                        ? pick(
+                                            lang,
+                                            "Ngân hàng câu sai",
+                                            "Работа над ошибками",
+                                          )
+                                        : pathname === "/vocab"
+                                          ? pick(
+                                              lang,
+                                              "Sổ từ vựng & Drill",
+                                              "Словарь и тренажёры",
+                                            )
+                                        : pathname === "/practice"
                                         ? pick(lang, "Luyện tập", "Тренировка")
                                         : pathname === "/library"
                                           ? pick(

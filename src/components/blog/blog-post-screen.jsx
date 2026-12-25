@@ -299,17 +299,24 @@ export function BlogPostScreen({ post, related: initialRelated = [] }) {
                 )}
               </p>
             </div>
-            <Link className="primary blog-cta-btn" href={portalHref}>
-              {hasWorkspace
-                ? pick(lang, "Mở khu quản lý →", "Открыть управление →")
-                : user
-                  ? pick(lang, "Vào luyện tập →", "К упражнениям →")
-                  : pick(
-                      lang,
-                      "Đăng nhập Cổng người học →",
-                      "Войти на портал →",
-                    )}
-            </Link>
+            <div className="blog-cta-actions">
+              <Link className="primary blog-cta-btn" href={portalHref}>
+                {hasWorkspace
+                  ? pick(lang, "Mở khu quản lý →", "Открыть управление →")
+                  : user
+                    ? pick(lang, "Ôn nhanh 10 câu →", "Мини-тест · 10 вопр. →")
+                    : pick(
+                        lang,
+                        "Đăng nhập Cổng người học →",
+                        "Войти на портал →",
+                      )}
+              </Link>
+              {user && !hasWorkspace && (
+                <Link className="secondary blog-cta-btn" href="/vocab">
+                  {pick(lang, "Flashcard & Drill →", "Карточки и тренажёры →")}
+                </Link>
+              )}
+            </div>
           </section>
 
           <section className="blog-related">

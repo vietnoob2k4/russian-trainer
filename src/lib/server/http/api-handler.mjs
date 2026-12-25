@@ -711,6 +711,23 @@ function createApi({
           return failure(error, "Không tải được danh sách bài tập được giao.");
         }
       }
+      if (url.pathname === "/api/vocab") {
+        if (!user) return authRequired();
+        if (request.method !== "POST") return methodNotAllowed();
+        if (!connection?.vocab?.manage) {
+          return json(
+            { error: "Hãy kết nối MongoDB để dùng sổ từ vựng.", code: "DB_REQUIRED" },
+            401,
+          );
+        }
+        const { body, response } = await readForm(request);
+        if (response) return response;
+        try {
+          return json(await connection.vocab.manage(user, body));
+        } catch (error) {
+          return failure(error, "Không xử lý được sổ từ vựng.");
+        }
+      }
       // The one thing the log cannot see by itself: pages open in the browser.
       if (url.pathname === "/api/activity") {
         if (!user) return authRequired();
@@ -889,7 +906,8 @@ function createApi({
       if (
         (url.pathname === "/api/exam/draft" ||
           url.pathname === "/api/preferences" ||
-          url.pathname === "/api/stats") &&
+          url.pathname === "/api/stats" ||
+          url.pathname === "/api/mistakes") &&
         !connection
       )
         return json(

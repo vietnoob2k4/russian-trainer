@@ -212,6 +212,54 @@ export function createMenuStore(db, now = Date.now) {
               );
             }
           }
+          if (learnMod && !learnMod._mistakesOpAdded) {
+            const mistakesOp = DEFAULT_OPERATIONS.find(
+              (o) => o._id === "op-learning-mistakes",
+            );
+            if (mistakesOp) {
+              const ts = new Date(now());
+              await opsCol.updateOne(
+                { _id: mistakesOp._id },
+                {
+                  $setOnInsert: {
+                    ...mistakesOp,
+                    moduleId: String(learnMod._id),
+                    createdAt: ts,
+                    updatedAt: ts,
+                  },
+                },
+                { upsert: true },
+              );
+              await modulesCol.updateOne(
+                { _id: learnMod._id },
+                { $set: { _mistakesOpAdded: true } },
+              );
+            }
+          }
+          if (learnMod && !learnMod._vocabOpAdded) {
+            const vocabOp = DEFAULT_OPERATIONS.find(
+              (o) => o._id === "op-learning-vocab",
+            );
+            if (vocabOp) {
+              const ts = new Date(now());
+              await opsCol.updateOne(
+                { _id: vocabOp._id },
+                {
+                  $setOnInsert: {
+                    ...vocabOp,
+                    moduleId: String(learnMod._id),
+                    createdAt: ts,
+                    updatedAt: ts,
+                  },
+                },
+                { upsert: true },
+              );
+              await modulesCol.updateOne(
+                { _id: learnMod._id },
+                { $set: { _vocabOpAdded: true } },
+              );
+            }
+          }
         }
       })().catch((err) => {
         seedPromise = null;

@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTrainer } from "@/providers/trainer-provider";
 import { formatDate, levels } from "@/lib/client/constants";
+import { downloadCsv } from "@/lib/client/download-csv";
 import { pick } from "@/lib/shared/i18n";
 import { fold as foldText } from "@/lib/shared/text-match";
 import {
@@ -12,6 +13,7 @@ import {
   AdminSearchToggleButton,
 } from "./admin-list-chrome";
 import { AdminTableFrame } from "./admin-table-frame";
+import { SubmissionGradeModal } from "./submission-grade-modal";
 
 function ClassesWorkspaceInner() {
   const searchParams = useSearchParams();
@@ -37,6 +39,7 @@ function ClassesWorkspaceInner() {
   const [assignDialog, setAssignDialog] = useState(null); // null | { classId }
   const [detailData, setDetailData] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [gradingTarget, setGradingTarget] = useState(null);
 
   const [studentsDir, setStudentsDir] = useState([]);
   const [examsDir, setExamsDir] = useState([]);
@@ -204,6 +207,29 @@ function ClassesWorkspaceInner() {
       if (detailData?.classroom?.id === classId) {
         await openClassDetail(classId);
       }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  async function handleExportCsv(classId) {
+    setBusyAction(true);
+    setError("");
+    try {
+      const res = await api("/api/admin/classes", {
+        action: "export",
+        id: classId,
+      });
+      downloadCsv(res.csv, res.filename);
+      setBanner(
+        pick(
+          lang,
+          "Đã xuất bảng điểm lớp học ra CSV.",
+          "Таблица оценок экспортирована в CSV.",
+        ),
+      );
     } catch (err) {
       setError(err.message);
     } finally {
@@ -622,6 +648,32 @@ function ClassesWorkspaceInner() {
           onClose={() => setDetailData(null)}
           onAssign={(classId) => setAssignDialog({ classId })}
           onRemoveAssignment={handleRemoveAssignment}
+          onExportCsv={handleExportCsv}
+          onOpenSubmission={(target) => setGradingTarget(target)}
+        />
+      )}
+
+      {gradingTarget && (
+        <SubmissionGradeModal
+          api={api}
+          classId={gradingTarget.classId}
+          studentId={gradingTarget.studentId}
+          attemptId={gradingTarget.attemptId}
+          canGrade={canAssign}
+          lang={lang}
+          onClose={() => setGradingTarget(null)}
+          onSaved={async () => {
+            setBanner(
+              pick(
+                lang,
+                "Đã lưu điểm và gửi thông báo cho học viên.",
+                "Оценка сохранена, ученику отправлено уведомление.",
+              ),
+            );
+            const clsId = gradingTarget.classId;
+            setGradingTarget(null);
+            await openClassDetail(clsId);
+          }}
         />
       )}
     </div>
@@ -845,6 +897,8 @@ function AssignExamDialog({
   const [examId, setExamId] = useState(examsDir[0]?.id || "");
   const [title, setTitle] = useState("");
   const [dueAt, setDueAt] = useState("");
+  const [timeLimitMinutes, setTimeLimitMinutes] = useState(0);
+  const [maxAttempts, setMaxAttempts] = useState(0);
   const [instructions, setInstructions] = useState("");
   const [error, setError] = useState("");
 
@@ -870,6 +924,8 @@ function AssignExamDialog({
         examId,
         title: title.trim(),
         dueAt,
+        timeLimitMinutes,
+        maxAttempts,
         instructions: instructions.trim(),
       });
     } catch (err) {
@@ -934,6 +990,57 @@ function AssignExamDialog({
                 value={dueAt}
                 onChange={(e) => setDueAt(e.target.value)}
               />
+            </label>
+          </div>
+
+          <div className="fb-two-cols">
+            <label className="admin-field">
+              <span>
+                {pick(
+                  lang,
+                  "Thời gian làm bài (chế độ Thi)",
+                  "Лимит времени (экзамен)",
+                )}
+              </span>
+              <select
+                value={timeLimitMinutes}
+                onChange={(e) => setTimeLimitMinutes(Number(e.target.value))}
+              >
+                {[
+                  [0, pick(lang, "Không giới hạn", "Без ограничения")],
+                  [10, pick(lang, "10 phút", "10 минут")],
+                  [20, pick(lang, "20 phút", "20 минут")],
+                  [30, pick(lang, "30 phút", "30 минут")],
+                  [45, pick(lang, "45 phút", "45 минут")],
+                  [60, pick(lang, "60 phút", "60 минут")],
+                ].map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="admin-field">
+              <span>
+                {pick(lang, "Số lượt làm tối đa", "Максимум попыток")}
+              </span>
+              <select
+                value={maxAttempts}
+                onChange={(e) => setMaxAttempts(Number(e.target.value))}
+              >
+                {[
+                  [0, pick(lang, "Không giới hạn", "Без ограничения")],
+                  [1, pick(lang, "1 lượt", "1 попытка")],
+                  [2, pick(lang, "2 lượt", "2 попытки")],
+                  [3, pick(lang, "3 lượt", "3 попытки")],
+                  [5, pick(lang, "5 lượt", "5 попыток")],
+                ].map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
             </label>
           </div>
 
@@ -1053,6 +1160,8 @@ function ClassDetailModal({
   onClose,
   onAssign,
   onRemoveAssignment,
+  onExportCsv,
+  onOpenSubmission,
 }) {
   const cls = detail?.classroom;
   const students = detail?.students || [];
@@ -1076,6 +1185,16 @@ function ClassDetailModal({
             </h3>
           </div>
           <div className="cls-row-actions">
+            {cls && (
+              <button
+                type="button"
+                className="admin-btn-outline is-sm"
+                disabled={busy}
+                onClick={() => onExportCsv(cls.id)}
+              >
+                {pick(lang, "↓ Xuất bảng điểm CSV", "↓ Экспорт CSV")}
+              </button>
+            )}
             {canAssign && cls && (
               <button
                 type="button"
@@ -1139,9 +1258,24 @@ function ClassDetailModal({
                         {a.dueAt
                           ? ` · ${pick(lang, "Hạn:", "Срок:")} ${a.dueAt}`
                           : ""}
+                        {a.timeLimitMinutes > 0
+                          ? ` · ◷ ${a.timeLimitMinutes} ${pick(lang, "phút", "мин")}`
+                          : ""}
+                        {a.maxAttempts > 0
+                          ? ` · ${pick(lang, `Tối đa ${a.maxAttempts} lượt`, `До ${a.maxAttempts} поп.`)}`
+                          : ""}
                       </div>
                     </div>
                     <div className="cls-row-actions">
+                      {a.pendingReviewCount > 0 && (
+                        <span className="admin-status-pill is-warning">
+                          {pick(
+                            lang,
+                            `${a.pendingReviewCount} bài chờ chấm`,
+                            `${a.pendingReviewCount} на проверке`,
+                          )}
+                        </span>
+                      )}
                       <span className="admin-status-pill is-success">
                         {a.completedCount}/{a.totalStudents}{" "}
                         {pick(lang, "đã nộp", "сдали")}
@@ -1160,18 +1294,46 @@ function ClassDetailModal({
                   </div>
                   {a.submissions?.length > 0 && (
                     <div className="cls-submissions-grid">
-                      {a.submissions.map((sub) => (
-                        <div key={sub.studentId} className="cls-sub-pill">
-                          <span>{sub.fullName || `@${sub.username}`}</span>
-                          <strong
-                            className={sub.completed ? "is-done" : "is-pending"}
+                      {a.submissions.map((sub) =>
+                        sub.completed && sub.latestAttemptId ? (
+                          <button
+                            key={sub.studentId}
+                            type="button"
+                            className="cls-sub-pill is-clickable"
+                            onClick={() =>
+                              onOpenSubmission({
+                                classId: cls.id,
+                                studentId: sub.studentId,
+                                attemptId: sub.latestAttemptId,
+                              })
+                            }
                           >
-                            {sub.completed
-                              ? `${sub.score ?? 0}%`
-                              : pick(lang, "Chưa nộp", "Не сдано")}
-                          </strong>
-                        </div>
-                      ))}
+                            <span>{sub.fullName || `@${sub.username}`}</span>
+                            <strong
+                              className={
+                                sub.pendingReview > 0
+                                  ? "is-review"
+                                  : "is-done"
+                              }
+                            >
+                              {sub.pendingReview > 0
+                                ? pick(
+                                    lang,
+                                    `Chờ chấm (${sub.pendingReview})`,
+                                    `Проверить (${sub.pendingReview})`,
+                                  )
+                                : `${sub.score ?? 0}%${sub.gradedByTeacher ? " ✓" : ""}`}
+                            </strong>
+                          </button>
+                        ) : (
+                          <div key={sub.studentId} className="cls-sub-pill">
+                            <span>{sub.fullName || `@${sub.username}`}</span>
+                            <strong className="is-pending">
+                              {pick(lang, "Chưa nộp", "Не сдано")}
+                            </strong>
+                          </div>
+                        ),
+                      )}
                     </div>
                   )}
                 </article>

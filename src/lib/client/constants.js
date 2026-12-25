@@ -29,6 +29,7 @@ export const topics = [
 ];
 export const defaultSettings = {
   sessionMode: "practice",
+  timeLimitMinutes: 0,
   profile: "mixed",
   level: "A1",
   count: 30,

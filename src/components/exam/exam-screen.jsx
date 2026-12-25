@@ -29,6 +29,10 @@ export function ExamScreen() {
   const [now, setNow] = useState(Date.now);
   const mapRef = useRef(null);
   const cardRef = useRef(null);
+  const autoSubmittedRef = useRef(null);
+  const hasDeadline = Number.isFinite(exam?.deadlineAt);
+  const remainingMs = hasDeadline ? Math.max(0, exam.deadlineAt - now) : null;
+  const remainingSec = remainingMs !== null ? Math.ceil(remainingMs / 1000) : null;
   // On small screens the question map is a one-line strip: keep the current
   // number visible, and bring a new question's start back into view.
   useEffect(() => {
@@ -43,12 +47,27 @@ export function ExamScreen() {
       cardRef.current.scrollIntoView({ block: "start" });
   }, [index]);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 15000);
+    const timer = setInterval(() => setNow(Date.now()), hasDeadline ? 1000 : 15000);
     return () => clearInterval(timer);
-  }, []);
+  }, [hasDeadline]);
+  useEffect(() => {
+    if (
+      !exam ||
+      result ||
+      !hasDeadline ||
+      remainingMs > 0 ||
+      busy ||
+      recordingActive ||
+      autoSubmittedRef.current === exam.attemptId
+    )
+      return;
+    autoSubmittedRef.current = exam.attemptId;
+    void submit(false, { force: true });
+  }, [exam, result, hasDeadline, remainingMs, busy, recordingActive, submit]);
   useEffect(() => {
     setIndex(0);
     setRevealed({});
+    autoSubmittedRef.current = null;
   }, [exam?.attemptId]);
   if (!exam || result)
     return (
@@ -106,21 +125,34 @@ export function ExamScreen() {
                 : pick(lang, "Thi", "Экзамен")}
             </span>
             <span className="badge">
-              {exam.source === "random"
-                ? pick(lang, "Đề ngẫu nhiên", "Случайный тест")
-                : exam.mode === "sample"
-                  ? pick(lang, "Bài mẫu", "Базовый тест")
-                  : exam.source === "database"
-                    ? pick(lang, "Đề đã lưu", "Из базы")
-                    : pick(lang, "Đề AI mới", "Новый тест ИИ")}
+              {exam.source === "mistakes"
+                ? pick(lang, "Ôn câu sai", "Работа над ошибками")
+                : exam.source === "random"
+                  ? pick(lang, "Đề ngẫu nhiên", "Случайный тест")
+                  : exam.mode === "sample"
+                    ? pick(lang, "Bài mẫu", "Базовый тест")
+                    : exam.source === "database"
+                      ? pick(lang, "Đề đã lưu", "Из базы")
+                      : pick(lang, "Đề AI mới", "Новый тест ИИ")}
             </span>
-            <span className="timer">
-              {pick(
-                lang,
-                `${Math.max(0, Math.floor((now - exam.startedAt) / 60000))} phút`,
-                `${Math.max(0, Math.floor((now - exam.startedAt) / 60000))} мин`,
-              )}
-            </span>
+            {hasDeadline ? (
+              <span
+                className={`timer exam-countdown${remainingSec <= 60 ? " is-urgent" : remainingSec <= 300 ? " is-warning" : ""}`}
+                role="timer"
+                aria-live="off"
+              >
+                ◷{" "}
+                {`${String(Math.floor(remainingSec / 60)).padStart(2, "0")}:${String(remainingSec % 60).padStart(2, "0")}`}
+              </span>
+            ) : (
+              <span className="timer">
+                {pick(
+                  lang,
+                  `${Math.max(0, Math.floor((now - exam.startedAt) / 60000))} phút`,
+                  `${Math.max(0, Math.floor((now - exam.startedAt) / 60000))} мин`,
+                )}
+              </span>
+            )}
           </div>
         </div>
         <button

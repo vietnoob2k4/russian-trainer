@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { profiles } from "../../shared/exercise-types.js";
+import { exerciseTypes, profiles } from "../../shared/exercise-types.js";
 import { escapeRegex, fold, foundIn } from "../../shared/text-match.js";
 import { questionContentOf, questionRevisionId } from "./question-hash.mjs";
 
@@ -7,6 +7,160 @@ export { questionContentOf, questionRevisionId };
 
 export const DATABASE = process.env.MONGODB_DB || "russian_trainer";
 const VERSION = 1;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const VN_DAY_FMT = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+const SKILL_KEYS = [
+  "language",
+  "reading",
+  "writing",
+  "listening",
+  "speaking",
+  "visual",
+];
+const dayNumberOf = (dayStr) =>
+  Math.floor(Date.parse(`${dayStr}T00:00:00Z`) / DAY_MS);
+
+export function computeStreak(days, nowMs = Date.now()) {
+  const unique = [...new Set((days || []).filter(Boolean))].sort();
+  if (!unique.length) return { streak: 0, longestStreak: 0 };
+  const nums = unique.map(dayNumberOf).filter(Number.isFinite);
+  if (!nums.length) return { streak: 0, longestStreak: 0 };
+  let longestStreak = 1;
+  let run = 1;
+  for (let i = 1; i < nums.length; i++) {
+    if (nums[i] === nums[i - 1] + 1) {
+      run++;
+      if (run > longestStreak) longestStreak = run;
+    } else {
+      run = 1;
+    }
+  }
+  const todayNum = dayNumberOf(VN_DAY_FMT.format(new Date(nowMs)));
+  const lastNum = nums[nums.length - 1];
+  let streak = 0;
+  if (lastNum === todayNum || lastNum === todayNum - 1) {
+    streak = 1;
+    for (let i = nums.length - 2; i >= 0; i--) {
+      if (nums[i] === nums[i + 1] - 1) streak++;
+      else break;
+    }
+  }
+  return { streak, longestStreak };
+}
+
+function mistakeKeyOf(q) {
+  return digest([
+    q.type || "choice",
+    (q.prompt || "").normalize("NFC").trim(),
+    (q.context || "").normalize("NFC").trim(),
+    q.audioId || "",
+    q.imageId || "",
+  ]);
+}
+
+function collectMistakesAndSkills(records) {
+  const skillTotals = new Map(
+    SKILL_KEYS.map((skill) => [
+      skill,
+      { skill, scoreSum: 0, graded: 0, total: 0 },
+    ]),
+  );
+  const latestByKey = new Map();
+  const wrongCounts = new Map();
+
+  // Records are expected newest-first.
+  for (const record of records) {
+    const questions = Array.isArray(record.exam?.questions)
+      ? record.exam.questions
+      : [];
+    const items = Array.isArray(record.result?.items)
+      ? record.result.items
+      : [];
+    const answers = Array.isArray(record.answers) ? record.answers : [];
+    const itemById = new Map(items.map((it) => [it.id, it]));
+
+    for (let i = 0; i < questions.length; i++) {
+      const q = questions[i];
+      if (!q) continue;
+      const item = itemById.get(q.id ?? i) || items[i];
+      const skill = exerciseTypes[q.type]?.skill || "language";
+      const bucket = skillTotals.get(skill);
+      if (bucket) {
+        bucket.total++;
+        if (item && Number.isFinite(item.score)) {
+          bucket.graded++;
+          bucket.scoreSum += item.score;
+        }
+      }
+
+      if (!item || !Number.isFinite(item.score)) continue;
+      const key = mistakeKeyOf(q);
+      if (item.score < 100) {
+        wrongCounts.set(key, (wrongCounts.get(key) || 0) + 1);
+      }
+      if (!latestByKey.has(key)) {
+        latestByKey.set(key, {
+          key,
+          score: item.score,
+          attemptId: String(record._id),
+          questionIndex: i,
+          examTitle: record.exam?.title || record.exam?.level || "",
+          level: record.exam?.level || "A1",
+          completedAt: record.completedAt || null,
+          studentAnswer: typeof answers[i] === "string" ? answers[i] : "",
+          correction: typeof item.correction === "string" ? item.correction : "",
+          feedback: typeof item.feedback === "string" ? item.feedback : "",
+          skill,
+          question: q,
+        });
+      }
+    }
+  }
+
+  const activeMistakes = [];
+  for (const entry of latestByKey.values()) {
+    if (entry.score < 100 && entry.correction.trim()) {
+      activeMistakes.push({
+        id: entry.key,
+        attemptId: entry.attemptId,
+        questionIndex: entry.questionIndex,
+        examTitle: entry.examTitle,
+        level: entry.level,
+        skill: entry.skill,
+        type: entry.question.type || "choice",
+        prompt: entry.question.prompt || "",
+        context: entry.question.context || "",
+        options: Array.isArray(entry.question.options)
+          ? entry.question.options
+          : [],
+        tokens: Array.isArray(entry.question.tokens)
+          ? entry.question.tokens
+          : undefined,
+        imageId: entry.question.imageId || undefined,
+        audioId: entry.question.audioId || undefined,
+        hint: entry.question.hint || null,
+        rubric: entry.question.rubric || "",
+        studentAnswer: entry.studentAnswer,
+        correction: entry.correction,
+        feedback: entry.feedback,
+        lastScore: entry.score,
+        wrongCount: wrongCounts.get(entry.key) || 1,
+        completedAt: entry.completedAt,
+      });
+    }
+  }
+
+  const skillStats = [...skillTotals.values()].map((bucket) => ({
+    skill: bucket.skill,
+    graded: bucket.graded,
+    total: bucket.total,
+    score: bucket.graded ? Math.round(bucket.scoreSum / bucket.graded) : null,
+  }));
+
+  return { activeMistakes, skillStats };
+}
 const inFlight = new Map();
 const unsaved = new Map();
 const digest = (value) =>
@@ -809,9 +963,45 @@ export function createExamStore(
         const scoredCount = overall.scoredCount || 0;
         const scoreSum = overall.scoreSum || 0;
         const totalSeconds = overall.totalSeconds || 0;
-        const activeDays = Array.isArray(overall.days)
-          ? overall.days.filter(Boolean).length
-          : 0;
+        const dayList = Array.isArray(overall.days)
+          ? overall.days.filter(Boolean)
+          : [];
+        const activeDays = dayList.length;
+        const nowMs = Date.now();
+        const { streak, longestStreak } = computeStreak(dayList, nowMs);
+        const todayStr = VN_DAY_FMT.format(new Date(nowMs));
+        const recent = await attempts
+          .find(
+            { owner },
+            {
+              projection: {
+                "exam.title": 1,
+                "exam.level": 1,
+                "exam.questions": 1,
+                answers: 1,
+                "result.items": 1,
+                count: 1,
+                completedAt: 1,
+              },
+            },
+          )
+          .sort({ completedAt: -1, _id: 1 })
+          .limit(100)
+          .toArray();
+        let todayCount = 0;
+        let todayQuestions = 0;
+        for (const rec of recent) {
+          if (
+            rec.completedAt &&
+            VN_DAY_FMT.format(new Date(rec.completedAt)) === todayStr
+          ) {
+            todayCount++;
+            todayQuestions += Number.isFinite(rec.count)
+              ? rec.count
+              : rec.exam?.questions?.length || 0;
+          }
+        }
+        const { activeMistakes, skillStats } = collectMistakesAndSkills(recent);
         const levelMap = new Map(
           ["A1", "A2", "B1", "B2", "C1", "C2"].map((lvl) => [
             lvl,
@@ -829,10 +1019,140 @@ export function createExamStore(
           totalCount,
           averageScore: scoredCount ? Math.round(scoreSum / scoredCount) : 0,
           activeDays,
+          streak,
+          longestStreak,
+          todayCount,
+          todayQuestions,
           totalSeconds,
+          mistakeCount: activeMistakes.length,
+          skillStats,
           levelStats: [...levelMap.values()],
         };
       } catch {
+        throw failure();
+      }
+    },
+    async listMistakes(
+      offset = 0,
+      { search = "", level = "", skill = "", limit = 20 } = {},
+    ) {
+      try {
+        const recent = await attempts
+          .find(
+            { owner },
+            {
+              projection: {
+                "exam.title": 1,
+                "exam.level": 1,
+                "exam.questions": 1,
+                answers: 1,
+                "result.items": 1,
+                completedAt: 1,
+              },
+            },
+          )
+          .sort({ completedAt: -1, _id: 1 })
+          .limit(100)
+          .toArray();
+        const { activeMistakes } = collectMistakesAndSkills(recent);
+        const byLevel = {};
+        const bySkill = {};
+        for (const item of activeMistakes) {
+          byLevel[item.level] = (byLevel[item.level] || 0) + 1;
+          bySkill[item.skill] = (bySkill[item.skill] || 0) + 1;
+        }
+        const filtered = activeMistakes.filter(
+          (item) =>
+            (!level || item.level === level) &&
+            (!skill || item.skill === skill) &&
+            foundIn(
+              [
+                item.prompt,
+                item.context,
+                item.correction,
+                item.feedback,
+                item.examTitle,
+                item.studentAnswer,
+              ],
+              search,
+            ),
+        );
+        const page = filtered.slice(offset, offset + limit);
+        return {
+          mistakes: page,
+          total: filtered.length,
+          hasMore: filtered.length > offset + limit,
+          summary: {
+            total: activeMistakes.length,
+            byLevel,
+            bySkill,
+          },
+        };
+      } catch {
+        throw failure();
+      }
+    },
+    async getMistakeQuestions({ level = "", skill = "", count = 10 } = {}) {
+      try {
+        const recent = await attempts
+          .find(
+            { owner },
+            {
+              projection: {
+                "exam.title": 1,
+                "exam.level": 1,
+                "exam.questions": 1,
+                answers: 1,
+                "result.items": 1,
+                completedAt: 1,
+              },
+            },
+          )
+          .sort({ completedAt: -1, _id: 1 })
+          .limit(100)
+          .toArray();
+        const { activeMistakes } = collectMistakesAndSkills(recent);
+        const matching = activeMistakes.filter(
+          (item) =>
+            (!level || item.level === level) &&
+            (!skill || item.skill === skill),
+        );
+        if (!matching.length) {
+          const error = new Error(
+            "Chưa có câu sai nào phù hợp để ôn lại. Bạn đang làm rất tốt!",
+          );
+          error.status = 422;
+          throw error;
+        }
+        // Prefer questions missed multiple times, then most recent.
+        const sorted = [...matching].sort(
+          (a, b) =>
+            b.wrongCount - a.wrongCount ||
+            new Date(b.completedAt || 0).getTime() -
+              new Date(a.completedAt || 0).getTime(),
+        );
+        const picked = sorted.slice(0, Math.max(1, Math.min(50, count)));
+        return {
+          questions: picked.map((item, id) => ({
+            id,
+            prompt: item.prompt,
+            context: item.context || "",
+            type: item.type || "choice",
+            options: Array.isArray(item.options) ? item.options : [],
+            ...(item.tokens ? { tokens: item.tokens } : {}),
+            ...(item.imageId ? { imageId: item.imageId } : {}),
+            ...(item.audioId ? { audioId: item.audioId } : {}),
+            ...(item.rubric ? { rubric: item.rubric } : {}),
+            answer: item.correction,
+            alternatives: [],
+            hint: item.hint || "",
+            explanation: item.feedback || "",
+          })),
+          source: "mistakes",
+          level: level || picked[0].level || "A1",
+        };
+      } catch (error) {
+        if (error.status === 422) throw error;
         throw failure();
       }
     },

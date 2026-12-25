@@ -280,6 +280,8 @@ export const adminSections = (user) =>
 const STUDY_PATHS = [
   "/portal",
   "/assignments",
+  "/mistakes",
+  "/vocab",
   "/practice",
   "/library",
   "/history",

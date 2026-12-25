@@ -1,9 +1,53 @@
 import { randomUUID } from "node:crypto";
-import { LEVELS } from "../../shared/exercise-types.js";
+import { exerciseTypes, LEVELS } from "../../shared/exercise-types.js";
 import { isTeacherRoleCode } from "../../shared/permissions.js";
 import { fold as foldText } from "../../shared/text-match.js";
+import { csvCell } from "../admin/csv.mjs";
 import { ownerOf } from "../db/owner.mjs";
 import { fail } from "../http/errors.mjs";
+
+const TIME_LIMITS = [0, 10, 20, 30, 45, 60];
+
+function recomputeResultSummary(questions, items) {
+  const scored = items.filter((item) => Number.isFinite(item.score));
+  const pendingReview = items.filter((item) => item.needsReview).length;
+  const skillMap = {};
+  for (let i = 0; i < questions.length; i++) {
+    const q = questions[i];
+    const item = items.find((x) => x.id === (q.id ?? i)) || items[i];
+    const skill = exerciseTypes[q?.type]?.skill || "language";
+    const bucket = (skillMap[skill] ??= {
+      scoreSum: 0,
+      graded: 0,
+      total: 0,
+    });
+    bucket.total++;
+    if (item && Number.isFinite(item.score)) {
+      bucket.graded++;
+      bucket.scoreSum += item.score;
+    }
+  }
+  const skillScores = Object.fromEntries(
+    Object.entries(skillMap).map(([skill, b]) => [
+      skill,
+      {
+        score: b.graded ? Math.round(b.scoreSum / b.graded) : null,
+        graded: b.graded,
+        total: b.total,
+      },
+    ]),
+  );
+  return {
+    score: scored.length
+      ? Math.round(
+          scored.reduce((sum, item) => sum + item.score, 0) / scored.length,
+        )
+      : null,
+    gradedCount: scored.length,
+    pendingReview,
+    skillScores,
+  };
+}
 
 function validLevel(raw, fallback = "A1") {
   const lvl = typeof raw === "string" ? raw.trim().toUpperCase() : "";
@@ -32,6 +76,7 @@ export function createClassStore(db, now = Date.now) {
   const assignmentsCol = db.collection("class_assignments");
   const examsCol = db.collection("exams");
   const attemptsCol = db.collection("attempts");
+  const recordingsCol = db.collection("recordings");
   const profilesCol = db.collection("user_profiles");
   let nameMapCache = null; // { map, at }
 
@@ -285,6 +330,8 @@ export function createClassStore(db, now = Date.now) {
                       owner: 1,
                       "exam.examId": 1,
                       "result.score": 1,
+                      "result.pendingReview": 1,
+                      "result.gradedBy": 1,
                       completedAt: 1,
                     },
                   },
@@ -319,6 +366,7 @@ export function createClassStore(db, now = Date.now) {
                   : best,
               null,
             );
+            const latest = matches[0] || null;
             return {
               studentId: st.id,
               username: st.username,
@@ -326,12 +374,17 @@ export function createClassStore(db, now = Date.now) {
               completed: matches.length > 0,
               attemptCount: matches.length,
               score: bestScore,
-              submittedAt: matches[0]?.completedAt || null,
+              latestAttemptId: latest ? String(latest._id) : null,
+              pendingReview: latest?.result?.pendingReview || 0,
+              gradedByTeacher: latest?.result?.gradedBy === "teacher",
+              submittedAt: latest?.completedAt || null,
             };
           });
           return {
             ...a,
             completedCount: submissions.filter((s) => s.completed).length,
+            pendingReviewCount: submissions.filter((s) => s.pendingReview > 0)
+              .length,
             totalStudents: students.length,
             submissions,
           };
@@ -462,6 +515,18 @@ export function createClassStore(db, now = Date.now) {
             ? body.instructions.trim().slice(0, 500)
             : "";
         const dueAt = validDateString(body.dueAt);
+        const rawTimeLimit = Number(body.timeLimitMinutes ?? 0);
+        if (!TIME_LIMITS.includes(rawTimeLimit)) {
+          throw fail("Giới hạn thời gian làm bài không hợp lệ.", 400);
+        }
+        const rawMaxAttempts = Number(body.maxAttempts ?? 0);
+        if (
+          !Number.isInteger(rawMaxAttempts) ||
+          rawMaxAttempts < 0 ||
+          rawMaxAttempts > 20
+        ) {
+          throw fail("Số lượt làm tối đa cần từ 0 đến 20.", 400);
+        }
 
         const id = randomUUID();
         const ts = new Date(now());
@@ -477,6 +542,8 @@ export function createClassStore(db, now = Date.now) {
           title,
           instructions,
           ...(dueAt ? { dueAt } : {}),
+          ...(rawTimeLimit > 0 ? { timeLimitMinutes: rawTimeLimit } : {}),
+          ...(rawMaxAttempts > 0 ? { maxAttempts: rawMaxAttempts } : {}),
           teacherId: actor.id,
           teacherName: nameMap.get(actor.id) || actor.username || "",
           createdAt: ts,
@@ -488,6 +555,272 @@ export function createClassStore(db, now = Date.now) {
           saved: true,
           assignment,
           studentIds: cls.studentIds || [],
+        };
+      }
+
+      if (action === "submission") {
+        const classId =
+          typeof body.classId === "string" ? body.classId.trim() : "";
+        const studentId =
+          typeof body.studentId === "string" ? body.studentId.trim() : "";
+        const attemptId =
+          typeof body.attemptId === "string" ? body.attemptId.trim() : "";
+        const cls = await classroomsCol.findOne(
+          { id: classId },
+          { projection: { _id: 0 } },
+        );
+        assertOwnsClass(cls, actor);
+        if (!(cls.studentIds || []).includes(studentId)) {
+          throw fail("Học viên không thuộc lớp học này.", 403);
+        }
+        const owner = ownerOf(studentId);
+        const attempt = await attemptsCol.findOne({ _id: attemptId, owner });
+        if (!attempt) throw fail("Không tìm thấy bài nộp của học viên.", 404);
+        const studentUser = userById.get(studentId);
+        const recRows = await recordingsCol
+          .find({ owner, attemptId }, { projection: { questionId: 1 } })
+          .toArray();
+        return {
+          classroom: { id: cls.id, name: cls.name, level: cls.level },
+          student: {
+            id: studentId,
+            username: studentUser?.username || "",
+            fullName: nameMap.get(studentId) || "",
+          },
+          attempt: {
+            id: String(attempt._id),
+            exam: attempt.exam,
+            answers: attempt.answers || [],
+            result: attempt.result || {},
+            seconds: attempt.seconds || 0,
+            completedAt: attempt.completedAt || null,
+          },
+          recordings: recRows.map((row) => row.questionId),
+        };
+      }
+
+      if (action === "recording") {
+        const classId =
+          typeof body.classId === "string" ? body.classId.trim() : "";
+        const studentId =
+          typeof body.studentId === "string" ? body.studentId.trim() : "";
+        const attemptId =
+          typeof body.attemptId === "string" ? body.attemptId.trim() : "";
+        const questionId = Number(body.questionId);
+        if (!Number.isInteger(questionId) || questionId < 0 || questionId > 49) {
+          throw fail("Mã câu hỏi ghi âm không hợp lệ.", 400);
+        }
+        const cls = await classroomsCol.findOne(
+          { id: classId },
+          { projection: { _id: 0 } },
+        );
+        assertOwnsClass(cls, actor);
+        if (!(cls.studentIds || []).includes(studentId)) {
+          throw fail("Học viên không thuộc lớp học này.", 403);
+        }
+        const owner = ownerOf(studentId);
+        const recording = await recordingsCol.findOne({
+          _id: `${owner}:${attemptId}:${questionId}`,
+          owner,
+        });
+        if (!recording) throw fail("Không tìm thấy bản ghi bài nói.", 404);
+        return {
+          mime: recording.mime,
+          audio: recording.audio,
+          transcript: recording.transcript || "",
+        };
+      }
+
+      if (action === "grade-submission") {
+        const classId =
+          typeof body.classId === "string" ? body.classId.trim() : "";
+        const studentId =
+          typeof body.studentId === "string" ? body.studentId.trim() : "";
+        const attemptId =
+          typeof body.attemptId === "string" ? body.attemptId.trim() : "";
+        const rawGrades = Array.isArray(body.grades) ? body.grades : [];
+        const teacherNote =
+          typeof body.teacherNote === "string"
+            ? body.teacherNote.trim().slice(0, 1000)
+            : "";
+        if (!rawGrades.length && !teacherNote) {
+          throw fail("Chưa có điểm hoặc nhận xét nào để lưu.", 400);
+        }
+        const cls = await classroomsCol.findOne(
+          { id: classId },
+          { projection: { _id: 0 } },
+        );
+        assertOwnsClass(cls, actor);
+        if (!(cls.studentIds || []).includes(studentId)) {
+          throw fail("Học viên không thuộc lớp học này.", 403);
+        }
+        const owner = ownerOf(studentId);
+        const attempt = await attemptsCol.findOne({ _id: attemptId, owner });
+        if (!attempt) throw fail("Không tìm thấy bài nộp của học viên.", 404);
+
+        const questions = Array.isArray(attempt.exam?.questions)
+          ? attempt.exam.questions
+          : [];
+        const nextItems = (attempt.result?.items || []).map((item) => ({
+          ...item,
+        }));
+        const ts = new Date(now());
+        for (const patch of rawGrades) {
+          if (!patch || !Number.isInteger(patch.id)) {
+            throw fail("Mục chấm điểm không hợp lệ.", 400);
+          }
+          const idx = nextItems.findIndex((item) => item.id === patch.id);
+          if (idx === -1) throw fail("Không tìm thấy câu hỏi cần chấm.", 400);
+          const score = Number(patch.score);
+          if (!Number.isFinite(score) || score < 0 || score > 100) {
+            throw fail("Điểm cần nằm trong khoảng từ 0 đến 100.", 400);
+          }
+          const feedback =
+            typeof patch.feedback === "string"
+              ? patch.feedback.trim().slice(0, 1000)
+              : nextItems[idx].feedback;
+          nextItems[idx] = {
+            ...nextItems[idx],
+            score: Math.round(score),
+            feedback: feedback || nextItems[idx].feedback,
+            needsReview: false,
+            gradedBy: "teacher",
+            gradedAt: ts,
+          };
+        }
+
+        const summary = recomputeResultSummary(questions, nextItems);
+        const teacherName = nameMap.get(actor.id) || actor.username || "Giáo viên";
+        const nextResult = {
+          ...attempt.result,
+          ...summary,
+          items: nextItems,
+          gradedBy: "teacher",
+          teacherName,
+          teacherGradedAt: ts,
+          ...(teacherNote ? { teacherNote } : {}),
+        };
+        await attemptsCol.updateOne(
+          { _id: attemptId, owner },
+          { $set: { result: nextResult } },
+        );
+        return {
+          saved: true,
+          studentId,
+          attemptId,
+          className: cls.name,
+          title: attempt.exam?.title || cls.name,
+          score: nextResult.score,
+          pendingReview: nextResult.pendingReview,
+          result: nextResult,
+        };
+      }
+
+      if (action === "export") {
+        const id = typeof body.id === "string" ? body.id.trim() : "";
+        const cls = await classroomsCol.findOne(
+          { id },
+          { projection: { _id: 0 } },
+        );
+        assertOwnsClass(cls, actor);
+        const students = (cls.studentIds || [])
+          .map((sid) => {
+            const u = userById.get(sid);
+            return u
+              ? {
+                  id: u.id,
+                  username: u.username,
+                  fullName: nameMap.get(u.id) || "",
+                }
+              : null;
+          })
+          .filter(Boolean);
+        const assignments = (
+          await assignmentsCol
+            .find({ classId: cls.id }, { projection: { _id: 0 } })
+            .toArray()
+        ).sort(
+          (a, b) =>
+            new Date(a.createdAt || 0).getTime() -
+            new Date(b.createdAt || 0).getTime(),
+        );
+        const owners = students.map((s) => ownerOf(s.id));
+        const examIds = [
+          ...new Set(assignments.map((a) => a.examId).filter(Boolean)),
+        ];
+        const attemptDocs =
+          owners.length && examIds.length
+            ? await attemptsCol
+                .find(
+                  { owner: { $in: owners }, "exam.examId": { $in: examIds } },
+                  {
+                    projection: {
+                      owner: 1,
+                      "exam.examId": 1,
+                      "result.score": 1,
+                    },
+                  },
+                )
+                .toArray()
+            : [];
+        const bestByKey = new Map();
+        for (const att of attemptDocs) {
+          if (!Number.isFinite(att.result?.score)) continue;
+          const k = `${att.owner}:${att.exam?.examId || ""}`;
+          const prev = bestByKey.get(k);
+          if (prev === undefined || att.result.score > prev) {
+            bestByKey.set(k, att.result.score);
+          }
+        }
+        const doneKeys = new Set(
+          attemptDocs.map((att) => `${att.owner}:${att.exam?.examId || ""}`),
+        );
+        const header = [
+          "STT",
+          "Tài khoản",
+          "Họ và tên",
+          ...assignments.map((a) => `${a.title} (${a.level})`),
+          "Số bài đã nộp",
+          "Điểm trung bình",
+        ];
+        const lines = [header.map(csvCell).join(",")];
+        students.forEach((st, idx) => {
+          const ownerKey = ownerOf(st.id);
+          let doneCount = 0;
+          const scores = [];
+          const cells = assignments.map((a) => {
+            const k = `${ownerKey}:${a.examId || ""}`;
+            if (!doneKeys.has(k)) return "Chưa nộp";
+            doneCount++;
+            const score = bestByKey.get(k);
+            if (score !== undefined) {
+              scores.push(score);
+              return `${score}`;
+            }
+            return "Chờ chấm";
+          });
+          const avg = scores.length
+            ? Math.round(scores.reduce((s, v) => s + v, 0) / scores.length)
+            : "";
+          lines.push(
+            [
+              idx + 1,
+              st.username,
+              st.fullName,
+              ...cells,
+              `${doneCount}/${assignments.length}`,
+              avg,
+            ]
+              .map(csvCell)
+              .join(","),
+          );
+        });
+        const slug = foldText(cls.name || "lop-hoc")
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "");
+        return {
+          csv: "\uFEFF" + lines.join("\r\n"),
+          filename: `bang-diem-${slug || "lop-hoc"}.csv`,
         };
       }
 
@@ -588,6 +921,9 @@ export function createClassStore(db, now = Date.now) {
                 _id: 1,
                 "exam.examId": 1,
                 "result.score": 1,
+                "result.pendingReview": 1,
+                "result.gradedBy": 1,
+                "result.teacherNote": 1,
                 completedAt: 1,
               },
             },
@@ -614,6 +950,7 @@ export function createClassStore(db, now = Date.now) {
                 : best,
             null,
           );
+          const latest = matches[0] || null;
           return {
             ...a,
             className: cls?.name || a.className || "",
@@ -625,9 +962,14 @@ export function createClassStore(db, now = Date.now) {
               "",
             completed: matches.length > 0,
             attemptCount: matches.length,
+            limitReached:
+              a.maxAttempts > 0 && matches.length >= a.maxAttempts,
             bestScore,
-            lastSubmittedAt: matches[0]?.completedAt || null,
-            attemptId: matches[0]?._id || null,
+            pendingReview: latest?.result?.pendingReview || 0,
+            gradedByTeacher: latest?.result?.gradedBy === "teacher",
+            teacherNote: latest?.result?.teacherNote || "",
+            lastSubmittedAt: latest?.completedAt || null,
+            attemptId: latest?._id || null,
           };
         })
         .sort(

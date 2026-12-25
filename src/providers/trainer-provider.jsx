@@ -618,23 +618,49 @@ export function TrainerProvider({ children }) {
       router.push("/login");
     });
   }
-  async function start({ fresh = false, examId, random = false } = {}) {
-    if (!fresh && !examId && !random && settings.mode === "ai") {
+  async function start({
+    fresh = false,
+    examId,
+    random = false,
+    mistakes = false,
+    count,
+    level,
+    skill = "",
+    sessionMode,
+  } = {}) {
+    if (
+      !fresh &&
+      !examId &&
+      !random &&
+      !mistakes &&
+      settings.mode === "ai"
+    ) {
       navigate("/library");
       return;
     }
-    if ((settings.mode === "ai" || random || examId) && !connected) {
+    if ((settings.mode === "ai" || random || examId || mistakes) && !connected) {
       setSetupSkipped(false);
       return;
     }
     return run(async () => {
+      const nextMode = mistakes
+        ? "mistakes"
+        : random || examId
+          ? "ai"
+          : settings.mode;
+      const nextSessionMode =
+        sessionMode || (mistakes ? "practice" : settings.sessionMode);
       const next = await api("/api/exam", {
         ...settings,
         lang,
-        mode: random || examId ? "ai" : settings.mode,
+        mode: nextMode,
+        sessionMode: nextSessionMode,
+        ...(count !== undefined ? { count } : {}),
+        ...(level !== undefined ? { level } : {}),
+        ...(mistakes ? { skill } : {}),
         fresh,
         random,
-        hints: settings.sessionMode === "practice" && settings.hints,
+        hints: nextSessionMode === "practice" && settings.hints,
         ...(examId ? { examId } : {}),
       });
       clearSpeechDrafts();
@@ -688,9 +714,10 @@ export function TrainerProvider({ children }) {
       saveDraftToDb(exam, answersRef.current, nextChecks);
     });
   }
-  async function submit(useAI = false) {
-    const missing = answers.filter((a) => !a.trim()).length;
-    if (missing && exam.sessionMode === "exam") {
+  async function submit(useAI = false, { force = false } = {}) {
+    const currentAnswers = answersRef.current;
+    const missing = currentAnswers.filter((a) => !a.trim()).length;
+    if (missing && exam.sessionMode === "exam" && !force) {
       setToast(
         pick(
           lang,
@@ -702,6 +729,7 @@ export function TrainerProvider({ children }) {
     }
     if (
       missing &&
+      !force &&
       !window.confirm(
         pick(
           lang,
@@ -715,7 +743,7 @@ export function TrainerProvider({ children }) {
       if (draftTimer.current) clearTimeout(draftTimer.current);
       const graded = await api("/api/grade", {
         token: exam.token,
-        answers,
+        answers: currentAnswers,
         useAI,
         lang,
       });

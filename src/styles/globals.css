@@ -5815,4 +5815,487 @@
   .permission-matrix label:has(:disabled) {
     opacity: 0.65;
   }
+
+  /* Phase 1: Exam countdown, Mistake Notebook, Streak & Skill breakdown */
+  .exam-limit-row {
+    margin-top: 12px;
+  }
+  .exam-countdown {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+  }
+  .exam-countdown.is-warning {
+    color: #a9690b;
+    background: #fff4da;
+    border-color: #f0d08a;
+  }
+  .exam-countdown.is-urgent {
+    color: #b42318;
+    background: #fee4e2;
+    border-color: #fda29b;
+  }
+  .dash-mistake-banner {
+    border-color: rgba(180, 35, 24, 0.25);
+    background: linear-gradient(135deg, var(--soft), var(--card));
+  }
+  .dash-stat-streak .stat-icon {
+    background: #fff0e5;
+    color: #c2410c;
+  }
+  .dash-skills-breakdown {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 18px;
+  }
+  .dash-skill-meter {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .dash-skill-meter-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .dash-skill-meter-top strong {
+    font-size: 13.5px;
+    color: var(--ink);
+  }
+  .dash-cefr-bar > span.is-good {
+    background: var(--green);
+  }
+  .dash-cefr-bar > span.is-mid {
+    background: #d97706;
+  }
+  .dash-cefr-bar > span.is-low {
+    background: var(--red);
+  }
+  .mistakes-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 16px;
+  }
+  .mistakes-skill-chips {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .mistakes-chip {
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease;
+  }
+  .mistakes-chip:hover {
+    border-color: var(--red);
+  }
+  .mistakes-chip.active {
+    background: var(--red);
+    border-color: var(--red);
+    color: white;
+  }
+  .mistakes-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .mistakes-reveal summary {
+    cursor: pointer;
+    margin: 8px 0;
+    font-weight: 600;
+    color: var(--red-dark);
+  }
+  .mistakes-card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  @media (max-width: 720px) {
+    .dash-skills-breakdown {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Phase 2: Teacher grading modal & assignment notes */
+  .cls-sub-pill.is-clickable {
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+    transition:
+      border-color 140ms ease,
+      background-color 140ms ease;
+  }
+  .cls-sub-pill.is-clickable:hover {
+    border-color: var(--red);
+    background: var(--soft);
+  }
+  .cls-sub-pill .is-review {
+    color: #b45309;
+  }
+  .teacher-note-box {
+    margin: 12px 0;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid #d5e6d7;
+    background: #f3faf4;
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .grade-questions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 52vh;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .grade-item-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .grade-prompt {
+    margin: 0;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .grade-recording-box audio {
+    width: 100%;
+    max-width: 420px;
+  }
+  .grade-controls {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 6px;
+  }
+  @media (max-width: 640px) {
+    .grade-controls {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Phase 3: Vocab SRS, Russian drills, and blog save button */
+  .blog-save-vocab-btn {
+    margin-left: auto;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      border-color 140ms ease,
+      color 140ms ease,
+      background-color 140ms ease;
+  }
+  .blog-save-vocab-btn:hover:not(:disabled) {
+    border-color: var(--red);
+    color: var(--red-dark);
+  }
+  .blog-save-vocab-btn.is-saved {
+    background: var(--soft);
+    border-color: var(--red);
+    color: var(--red-dark);
+    cursor: default;
+  }
+  .blog-cta-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .vocab-head-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .vocab-title {
+    margin: 4px 0 0;
+  }
+  .vocab-kpis {
+    margin-top: 4px;
+  }
+  .srs-stage {
+    max-width: 620px;
+    width: 100%;
+    margin: 12px auto 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .srs-card {
+    padding: 28px 26px;
+    min-height: 290px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 12px;
+    cursor: pointer;
+    transition:
+      border-color 160ms ease,
+      transform 160ms ease;
+  }
+  .srs-card:hover {
+    border-color: var(--red);
+    transform: translateY(-2px);
+  }
+  .srs-card .review-head {
+    width: 100%;
+    margin-bottom: auto;
+  }
+  .srs-word {
+    font-size: clamp(32px, 5vw, 48px);
+    font-weight: 780;
+    color: var(--ink);
+    line-height: 1.15;
+  }
+  .srs-phonetic {
+    color: var(--muted);
+    font-size: 15px;
+  }
+  .srs-speak {
+    margin-top: 2px;
+  }
+  .srs-back {
+    width: 100%;
+    margin-top: 10px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .srs-meaning {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--red-dark);
+  }
+  .srs-example {
+    margin: 0;
+    font-size: 15px;
+    color: var(--ink);
+  }
+  .srs-note {
+    margin: 0;
+  }
+  .srs-hint {
+    margin-top: auto;
+    padding-top: 14px;
+  }
+  .srs-ratings {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .srs-rate-btn {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    padding: 12px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    font: inherit;
+    transition:
+      transform 120ms ease,
+      border-color 140ms ease;
+  }
+  .srs-rate-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+  .srs-rate-btn small {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .srs-rate-btn.is-again {
+    border-color: #fda29b;
+    color: #b42318;
+    background: #fef3f2;
+  }
+  .srs-rate-btn.is-hard {
+    border-color: #f0d08a;
+    color: #9a5b08;
+    background: #fffbeb;
+  }
+  .srs-rate-btn.is-good {
+    border-color: #a6d7b1;
+    color: #166534;
+    background: #f0fdf4;
+  }
+  .srs-rate-btn.is-easy {
+    border-color: #a5c9f0;
+    color: #1d4ed8;
+    background: #eff6ff;
+  }
+  .vocab-add-form {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .vocab-list-filter {
+    padding: 14px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .vocab-list-filter input {
+    flex: 1 1 240px;
+  }
+  .vocab-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+  }
+  .vocab-item-card {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .vocab-item-foot {
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .vocab-drill-card {
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .vocab-drill-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .vocab-drill-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .stress-syllables {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    padding: 22px 12px;
+    background: var(--bg);
+    border-radius: 14px;
+    border: 1px solid var(--line);
+  }
+  .stress-syl-btn {
+    border: 2px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 12px;
+    padding: 14px 24px;
+    font-size: 28px;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+      border-color 140ms ease,
+      transform 120ms ease,
+      background-color 140ms ease;
+  }
+  .stress-syl-btn:hover {
+    border-color: var(--red);
+    transform: translateY(-2px);
+  }
+  .stress-syl-btn.is-correct,
+  .vocab-drill-opt.is-correct {
+    border-color: var(--green);
+    background: #f0fdf4;
+    color: #166534;
+  }
+  .stress-syl-btn.is-wrong,
+  .vocab-drill-opt.is-wrong {
+    border-color: #fda29b;
+    background: #fef3f2;
+    color: #b42318;
+  }
+  .stress-answer-word {
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .vocab-drill-meaning {
+    margin: 0;
+    text-align: center;
+    color: var(--muted);
+  }
+  .vocab-drill-prompt {
+    margin: 0;
+    font-size: 22px;
+    padding: 18px 16px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .vocab-drill-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .vocab-drill-opt {
+    border: 1.5px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 13px 16px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition:
+      border-color 140ms ease,
+      background-color 140ms ease;
+  }
+  .vocab-drill-opt:hover {
+    border-color: var(--red);
+  }
+  .vocab-drill-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: flex-end;
+  }
+  @media (max-width: 600px) {
+    .srs-ratings,
+    .vocab-drill-options {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
 }

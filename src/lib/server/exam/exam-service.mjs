@@ -18,7 +18,16 @@ import { generateQuestions } from "./exam-generator.mjs";
 import { seal, unseal } from "./exam-tokens.mjs";
 import { gradeQuestions } from "./grading.mjs";
 
-const counts = [30, 40, 50];
+const counts = [10, 30, 40, 50];
+const timeLimits = [0, 10, 20, 30, 45, 60];
+const skillKeys = [
+  "language",
+  "reading",
+  "writing",
+  "listening",
+  "speaking",
+  "visual",
+];
 const sessionModes = ["practice", "exam"];
 const topics = [
   "Tổng hợp",
@@ -178,6 +187,12 @@ function publicExam(exam, hints) {
     sessionMode: exam.sessionMode || "practice",
     attemptId: exam.attemptId,
     startedAt: exam.startedAt,
+    ...(exam.timeLimitMinutes > 0
+      ? {
+          timeLimitMinutes: exam.timeLimitMinutes,
+          deadlineAt: exam.deadlineAt,
+        }
+      : {}),
     hints: !!exam.hints,
     questions: exam.questions.map(
       ({
@@ -455,6 +470,11 @@ const preferenceRules = [
     (v) => sessionModes.includes(v),
     "Chế độ làm bài không hợp lệ.",
   ],
+  [
+    "timeLimitMinutes",
+    (v) => timeLimits.includes(v),
+    "Giới hạn thời gian không hợp lệ.",
+  ],
   ["mode", (v) => ["sample", "ai"].includes(v), "Nguồn đề không hợp lệ."],
   ["lang", (v) => ["vi-ru", "ru"].includes(v), "Ngôn ngữ không hợp lệ."],
   [
@@ -617,6 +637,17 @@ async function listExams(body, env) {
   return json(await env.EXAM_STORE.listExams(offset, filter));
 }
 
+async function listMistakes(body, env) {
+  if (!env.EXAM_STORE)
+    return databaseRequired("Hãy kết nối MongoDB để xem ngân hàng câu sai.");
+  const offset = body.offset ?? 0;
+  if (!validOffset(offset))
+    return json({ error: "Trang câu sai không hợp lệ." }, 400);
+  const filter = listFilter(body, "skill", skillKeys);
+  if (!filter) return json({ error: "Bộ lọc không hợp lệ." }, 400);
+  return json(await env.EXAM_STORE.listMistakes(offset, filter));
+}
+
 async function createExam(body, env) {
   const {
     level,
@@ -627,10 +658,59 @@ async function createExam(body, env) {
     fresh = false,
     examId,
     sessionMode = "practice",
+    timeLimitMinutes = 0,
     random = false,
     profile,
+    skill = "",
     lang = "vi-ru",
   } = body;
+  if (mode === "mistakes") {
+    if (!env.EXAM_STORE)
+      return databaseRequired(
+        "Hãy kết nối MongoDB để ôn lại các câu từng sai.",
+      );
+    if (
+      (level !== undefined && level !== "" && !levels.includes(level)) ||
+      (skill !== "" && !skillKeys.includes(skill)) ||
+      !Number.isInteger(count) ||
+      count < 1 ||
+      count > 50 ||
+      typeof hints !== "boolean" ||
+      !sessionModes.includes(sessionMode) ||
+      !timeLimits.includes(timeLimitMinutes)
+    )
+      return json({ error: "Lựa chọn bài ôn câu sai không hợp lệ." }, 400);
+    if (!env.EXAM_SECRET)
+      throw new Error("Backend cần khóa phiên để giữ kín đáp án bài ôn.");
+    const picked = await env.EXAM_STORE.getMistakeQuestions({
+      level: level || "",
+      skill,
+      count,
+    });
+    const showHints = hints && sessionMode === "practice";
+    const startedAt = Date.now();
+    const limit = sessionMode === "exam" ? timeLimitMinutes : 0;
+    const exam = {
+      level: picked.level,
+      profile: "mixed",
+      mode: "sample",
+      source: "mistakes",
+      sessionMode,
+      hints: showHints,
+      attemptId: crypto.randomUUID(),
+      startedAt,
+      ...(limit > 0
+        ? { timeLimitMinutes: limit, deadlineAt: startedAt + limit * 60000 }
+        : {}),
+      title: `Ôn câu từng sai${level ? ` · ${level}` : ""}`,
+      expires: startedAt + EXAM_TTL_MS,
+      questions: shuffleQuestions(picked.questions),
+    };
+    return json({
+      ...publicExam(exam, showHints),
+      token: await seal(exam, env),
+    });
+  }
   if (
     (profile !== undefined && !Object.hasOwn(profiles, profile)) ||
     !levels.includes(level) ||
@@ -640,6 +720,7 @@ async function createExam(body, env) {
     !["sample", "ai"].includes(mode) ||
     typeof fresh !== "boolean" ||
     !sessionModes.includes(sessionMode) ||
+    !timeLimits.includes(timeLimitMinutes) ||
     typeof random !== "boolean" ||
     (random && (fresh || examId !== undefined || mode !== "ai"))
   )
@@ -661,6 +742,8 @@ async function createExam(body, env) {
       400,
     );
   const showHints = hints && sessionMode === "practice";
+  const startedAt = Date.now();
+  const limit = sessionMode === "exam" ? timeLimitMinutes : 0;
   const exam = {
     level,
     profile,
@@ -668,9 +751,12 @@ async function createExam(body, env) {
     sessionMode,
     hints: showHints,
     attemptId: crypto.randomUUID(),
-    startedAt: Date.now(),
+    startedAt,
+    ...(limit > 0
+      ? { timeLimitMinutes: limit, deadlineAt: startedAt + limit * 60000 }
+      : {}),
     title: topic + " · " + level,
-    expires: Date.now() + EXAM_TTL_MS,
+    expires: startedAt + EXAM_TTL_MS,
   };
   const respond = async (token) =>
     json({
@@ -781,8 +867,11 @@ async function gradeExam(body, env) {
   const exam = await readExamToken(body.token, env);
   if (!validAnswers(body.answers, exam))
     return json({ error: "Câu trả lời không hợp lệ hoặc quá dài." }, 400);
+  const timedOut =
+    Number.isFinite(exam.deadlineAt) && Date.now() >= exam.deadlineAt;
   if (
     exam.sessionMode === "exam" &&
+    !timedOut &&
     body.answers.some((answer) => !answer.trim())
   )
     return json(
@@ -833,6 +922,7 @@ const postRoutes = {
   "/api/speech/transcribe": saveSpeech,
   "/api/history": listHistory,
   "/api/history/detail": readHistoryDetail,
+  "/api/mistakes": listMistakes,
   "/api/exams/seed-skills": seedSkillExams,
   "/api/exams/seed": seedSampleExams,
   "/api/exams": listExams,

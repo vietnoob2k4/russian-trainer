@@ -55,6 +55,22 @@ const KINDS = {
       `${className} · ${pick(lang, `Đã nộp ${done}/${total} học viên`, `Сдали: ${done} из ${total}`)}`,
     url: () => "/admin/classes",
   },
+  assignment_graded: {
+    symbol: "✅",
+    heading: ["Bài làm đã được giáo viên chấm", "Преподаватель проверил работу"],
+    tone: "info",
+    text: ({ className, score }, lang) =>
+      [
+        className,
+        Number.isFinite(score)
+          ? pick(lang, `Điểm tổng: ${score}/100`, `Итоговый балл: ${score}/100`)
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    url: ({ attemptId }) =>
+      attemptId ? `/history/${encodeURIComponent(attemptId)}` : "/history",
+  },
   posts_waiting: {
     symbol: "⏳",
     heading: ["Bài viết chờ duyệt quá lâu", "Статьи долго ждут проверки"],

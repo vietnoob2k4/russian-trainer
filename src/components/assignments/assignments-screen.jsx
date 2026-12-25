@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
 import { apiGet } from "@/lib/client/api-client";
 import { pick } from "@/lib/shared/i18n";
@@ -199,13 +200,34 @@ export function AssignmentsScreen() {
                         {pick(lang, "Hạn:", "Срок:")} {item.dueAt}
                       </span>
                     )}
+                    {item.timeLimitMinutes > 0 && (
+                      <span className="admin-muted-note">
+                        ◷ {item.timeLimitMinutes}{" "}
+                        {pick(lang, "phút", "мин")}
+                      </span>
+                    )}
+                    {item.maxAttempts > 0 && (
+                      <span className="admin-muted-note">
+                        {pick(
+                          lang,
+                          `Lượt: ${item.attemptCount || 0}/${item.maxAttempts}`,
+                          `Попытки: ${item.attemptCount || 0}/${item.maxAttempts}`,
+                        )}
+                      </span>
+                    )}
                   </div>
                   <span
-                    className={`admin-status-pill ${item.completed ? "is-success" : "is-warning"}`}
+                    className={`admin-status-pill ${item.pendingReview > 0 ? "is-warning" : item.completed ? "is-success" : "is-warning"}`}
                   >
-                    {item.completed
-                      ? `${pick(lang, "Đã nộp", "Сдано")} · ${item.bestScore ?? 0}%`
-                      : pick(lang, "Chưa làm", "Не выполнено")}
+                    {item.pendingReview > 0
+                      ? pick(
+                          lang,
+                          `Chờ GV chấm (${item.pendingReview})`,
+                          `На проверке (${item.pendingReview})`,
+                        )
+                      : item.completed
+                        ? `${item.gradedByTeacher ? pick(lang, "GV đã chấm", "Проверено") : pick(lang, "Đã nộp", "Сдано")} · ${item.bestScore ?? 0}%`
+                        : pick(lang, "Chưa làm", "Не выполнено")}
                   </span>
                 </div>
 
@@ -213,22 +235,52 @@ export function AssignmentsScreen() {
                 {item.instructions && (
                   <p className="fb-item-msg">{item.instructions}</p>
                 )}
+                {item.teacherNote && (
+                  <p className="teacher-note-box">
+                    <strong>
+                      {pick(lang, "Nhận xét giáo viên:", "Отзыв учителя:")}
+                    </strong>{" "}
+                    {item.teacherNote}
+                  </p>
+                )}
 
                 <div className="cls-assign-footer">
                   <span className="admin-muted-note">
                     {pick(lang, "Giáo viên:", "Преподаватель:")}{" "}
                     {item.teacherName || "Russo"}
                   </span>
-                  <button
-                    type="button"
-                    className="admin-btn-primary is-sm"
-                    disabled={busy}
-                    onClick={() => start({ examId: item.examId })}
-                  >
-                    {item.completed
-                      ? pick(lang, "Làm lại bài →", "Пройти снова →")
-                      : pick(lang, "Làm bài ngay →", "Начать задание →")}
-                  </button>
+                  <div className="cls-row-actions">
+                    {item.attemptId && (
+                      <Link
+                        className="secondary"
+                        href={`/history/${encodeURIComponent(item.attemptId)}`}
+                      >
+                        {pick(lang, "Xem bài nộp", "Открыть попытку")}
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      className="admin-btn-primary is-sm"
+                      disabled={busy || item.limitReached}
+                      onClick={() =>
+                        start({
+                          examId: item.examId,
+                          ...(item.timeLimitMinutes > 0
+                            ? {
+                                sessionMode: "exam",
+                                timeLimitMinutes: item.timeLimitMinutes,
+                              }
+                            : {}),
+                        })
+                      }
+                    >
+                      {item.limitReached
+                        ? pick(lang, "Đã hết lượt làm", "Попытки исчерпаны")
+                        : item.completed
+                          ? pick(lang, "Làm lại bài →", "Пройти снова →")
+                          : pick(lang, "Làm bài ngay →", "Начать задание →")}
+                    </button>
+                  </div>
                 </div>
               </article>
             ))}

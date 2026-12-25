@@ -43,6 +43,36 @@ export function SessionModeControls() {
           </button>
         ))}
       </div>
+      {settings.sessionMode === "exam" && (
+        <div className="exam-limit-row">
+          <label className="field-label" htmlFor="time-limit">
+            {pick(lang, "Giới hạn thời gian", "Ограничение времени")}
+          </label>
+          <div className="select-wrap">
+            <select
+              id="time-limit"
+              disabled={busy}
+              value={settings.timeLimitMinutes || 0}
+              onChange={(e) =>
+                updateSettings({ timeLimitMinutes: Number(e.target.value) })
+              }
+            >
+              {[
+                [0, pick(lang, "Không giới hạn", "Без ограничения")],
+                [10, pick(lang, "10 phút", "10 минут")],
+                [20, pick(lang, "20 phút", "20 минут")],
+                [30, pick(lang, "30 phút", "30 минут")],
+                [45, pick(lang, "45 phút", "45 минут")],
+                [60, pick(lang, "60 phút", "60 минут")],
+              ].map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
     </>
   );
 }

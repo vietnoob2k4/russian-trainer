@@ -21,7 +21,6 @@ export function BlogHeader({
 }) {
   const { user, lang } = useTrainer();
   const theme = useRussoTheme();
-  const isXhcn = theme === "red-gold";
   const [progress, setProgress] = useState(0);
   const blogTabs = [
     { id: "articles", label: pick(lang, "Bài viết", "Статьи") },
@@ -75,7 +74,7 @@ export function BlogHeader({
           >
             <BrandLogo />
           </Link>
-          {showBackToBlog ? (
+          {showBackToBlog && (
             <Link
               className="blog-back-pill"
               href="/"
@@ -87,12 +86,6 @@ export function BlogHeader({
                 {pick(lang, "Tất cả bài viết", "Все статьи")}
               </span>
             </Link>
-          ) : (
-            <span className="blog-tag">
-              {isXhcn
-                ? "★ ЖУРНАЛ СССР · 70-е"
-                : pick(lang, "BLOG TIẾNG NGA", "БЛОГ РКИ")}
-            </span>
           )}
         </div>
 
