@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTrainer } from "@/providers/trainer-provider";
+import { apiGet } from "@/lib/client/api-client";
 import { pick } from "@/lib/shared/i18n";
 import { levels } from "@/lib/client/constants";
 import { useSearchPanel } from "@/lib/client/use-search-panel";
@@ -26,21 +27,17 @@ export function AssignmentsScreen() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/assignments", { cache: "no-store" });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(
-          body.error ||
-            pick(
-              lang,
-              "Không tải được bài tập được giao.",
-              "Не удалось загрузить задания.",
-            ),
-        );
-      }
+      const body = await apiGet("/api/assignments");
       setData(body);
     } catch (err) {
-      setError(err.message);
+      setError(
+        err.message ||
+          pick(
+            lang,
+            "Không tải được bài tập được giao.",
+            "Не удалось загрузить задания.",
+          ),
+      );
     } finally {
       setLoading(false);
     }

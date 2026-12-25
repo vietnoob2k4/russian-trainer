@@ -176,3 +176,50 @@ test("types come from the content, not from the name", () => {
   for (const [hex, [claimed, mime]] of Object.entries(kinds))
     assert.equal(sniffFile(Buffer.from(hex, "hex"), claimed).mime, mime, hex);
 });
+
+test("chat file store enforces per-owner quota and concurrent upload limit", async (t) => {
+  const f = await chatFixture(t, { maxBytes: 10 * MB, maxPerOwner: 1 * MB });
+  const { anna, boris } = f;
+  assert.equal(
+    (await anna.upload(Buffer.alloc(600 * 1024, 1), { name: "a1.bin" })).status,
+    200,
+  );
+  assert.equal(
+    (await anna.upload(Buffer.alloc(600 * 1024, 1), { name: "a2.bin" })).status,
+    507,
+  );
+  // Another user can still upload within their own quota
+  assert.equal(
+    (await boris.upload(Buffer.alloc(600 * 1024, 1), { name: "b1.bin" }))
+      .status,
+    200,
+  );
+
+  // Concurrent uploads per user are capped at 2
+  const slowStream = () =>
+    new ReadableStream({
+      start(controller) {
+        controller.enqueue(png);
+        setTimeout(() => controller.close(), 80);
+      },
+    });
+  const [r1, r2, r3] = await Promise.all([
+    anna.fetch("/api/chat/upload?name=s1.png", {
+      method: "POST",
+      body: slowStream(),
+      duplex: "half",
+    }),
+    anna.fetch("/api/chat/upload?name=s2.png", {
+      method: "POST",
+      body: slowStream(),
+      duplex: "half",
+    }),
+    anna.fetch("/api/chat/upload?name=s3.png", {
+      method: "POST",
+      body: slowStream(),
+      duplex: "half",
+    }),
+  ]);
+  const statuses = [r1.status, r2.status, r3.status].sort((a, b) => a - b);
+  assert.deepEqual(statuses, [200, 200, 429]);
+});

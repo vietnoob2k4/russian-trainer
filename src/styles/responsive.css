@@ -1,4 +1,5 @@
-/*
+@layer responsive {
+  /*
  * Cross-page responsive layer, loaded after globals.css and themes.css.
  *
  *   ≤ 1250px  tighter app header (blog header: 1400 / 1100px)
@@ -7,514 +8,515 @@
  *   ≤  700px  phone: bottom navigation bar and one-line header
  *   ≤  360px  smallest phones
  */
-:root {
-  --bottom-nav-height: 60px;
-}
-
-/* Short labels are swapped in only where the full ones do not fit. */
-.label-short {
-  display: none;
-}
-
-/* The calendar is also used on the dashboard, outside .blog-shell where the
-   blog palette is defined; without these the selected day is white on white. */
-.shell .blog-mini-cal,
-.admin-layout-root .blog-mini-cal {
-  --blog-surface: white;
-  --blog-surface-soft: var(--bg);
-  --blog-ink: var(--ink);
-  --blog-muted: var(--muted);
-  --blog-line: var(--line);
-  --blog-red: var(--red);
-  --blog-red-dark: var(--red-dark);
-  --blog-soft-red: var(--soft);
-}
-.question-card > button.spaced {
-  margin-right: 10px;
-}
-
-@media (max-width: 1250px) {
-  .shell > header .breadcrumb-root,
-  .shell > header .account-label {
-    display: none;
-  }
-  .shell > header .header-tools {
-    gap: 12px;
-  }
-}
-
-/* Below the desktop two-column dashboard the calendar spans the full width, so
-   its bubble has no free side to open into and is shown under the grid. */
-@media (max-width: 1120px) {
-  .blog-cal-comment {
-    position: static;
-    width: auto;
-    margin-top: 10px;
-    transform: none;
-    animation: none;
-  }
-  .blog-cal-comment::before,
-  .blog-cal-comment::after {
-    display: none;
-  }
-}
-
-/* Blog header: drop decoration first, then the theme name. */
-.blog-nav-link {
-  white-space: nowrap;
-}
-@media (max-width: 1560px) {
-  .blog-tag {
-    display: none;
-  }
-}
-@media (max-width: 1400px) {
-  .blog-portal-user {
-    display: none;
-  }
-  .blog-header-inner {
-    gap: 14px;
-  }
-}
-@media (max-width: 1300px) {
-  .blog-header .theme-dropdown-text {
-    display: none;
-  }
-  .blog-nav {
-    gap: 16px;
-  }
-}
-@media (max-width: 1180px) {
-  .blog-portal-btn .label-full {
-    display: none;
-  }
-  .blog-portal-btn .label-short {
-    display: inline;
-  }
-}
-/* The five tabs move below the header. */
-@media (max-width: 1080px) {
-  .blog-nav {
-    display: none;
-  }
-  .blog-mobile-tabs {
-    display: flex;
-  }
-}
-
-@media (max-width: 980px) {
-  .blog-back-pill,
-  .blog-portal-btn {
-    white-space: nowrap;
-  }
-  /* <main> already sits inside the padded reader shell. */
-  main.blog-article-column {
-    padding: 0;
-    min-height: 0;
-    width: 100%;
-  }
-  /* The same call to action closes the article; do not put it before the text. */
-  .blog-toc-sidebar .blog-mini-practice,
-  .blog-toc-sidebar .blog-stamp-card {
-    display: none;
-  }
-}
-
-@media (max-width: 950px) {
-  /* iOS Safari zooms the page when a focused field is smaller than 16px. */
-  input:not([type="checkbox"]):not([type="radio"]),
-  select,
-  textarea {
-    font-size: 16px !important;
-  }
-  .lang-switch button,
-  .theme-dropdown-trigger {
-    min-height: 34px;
-  }
-  .blog-cal-nav {
-    width: 38px;
-    height: 38px;
-  }
-  .blog-cal-day,
-  .blog-cal-empty {
-    min-height: 38px;
-  }
-  .blog-phrase-audio-chip,
-  .blog-cal-comment-speak {
-    min-height: 34px;
-  }
-  .auth-forgot-link,
-  .auth-inline-back,
-  .auth-back-link,
-  .blog-read-link,
-  .dash-focus-link {
-    padding-block: 7px;
+  :root {
+    --bottom-nav-height: 60px;
   }
 
-  /* Exam: question strip, then the question, then the grading note. */
-  .exam-layout > aside {
-    display: contents;
-  }
-  .exam-layout .question-map {
-    order: -1;
-    min-width: 0;
-    padding: 10px 12px;
-  }
-  .exam-layout .question-card {
-    min-width: 0;
-    scroll-margin-top: 12px;
-  }
-  .exam-layout .notice {
-    margin-top: 0;
-  }
-  .question-map .map-grid {
-    flex-wrap: nowrap;
-    gap: 8px;
-    overflow-x: auto;
-    padding: 4px;
-    scrollbar-width: thin;
-  }
-  .question-map .map-btn {
-    flex: 0 0 40px;
-    height: 40px;
-    padding: 0;
-  }
-}
-
-/* Tablet: the phrase and the starter article share a row under the hero text. */
-@media (min-width: 701px) and (max-width: 980px) {
-  .blog-hero-right {
-    display: grid;
-    grid-template-columns: 1.3fr 1fr;
-  }
-}
-
-/* Tablet: icon rail instead of a 220px sidebar. */
-@media (min-width: 701px) and (max-width: 950px) {
-  .sidebar {
-    width: 76px;
-    padding: 20px 12px;
-    align-items: center;
-  }
-  .shell {
-    margin-left: 76px;
-  }
-  .sidebar .brand-logo-wordmark,
-  .sidebar .workspace-label,
-  .sidebar .nav-label,
-  .sidebar .sidebar-card,
-  .sidebar .sidebar-footer-meta,
-  .sidebar .sidebar-footer-logout,
-  .sidebar #database-settings:disabled {
-    display: none;
-  }
-  .sidebar nav {
-    margin-top: 26px;
-  }
-  .sidebar .nav-item {
-    width: 52px;
-    height: 48px;
-    padding: 0;
-    justify-content: center;
-  }
-  .sidebar .nav-item > span {
-    text-align: center;
-  }
-  .sidebar .sidebar-footer {
-    margin-top: auto;
-  }
-  .shell > header {
-    height: auto;
-    min-height: 68px;
-    flex-wrap: nowrap;
-  }
-}
-
-@media (max-width: 700px) {
-  .shell {
-    padding-bottom: calc(
-      var(--bottom-nav-height) + 66px + env(safe-area-inset-bottom, 0px)
-    );
-  }
-  .sidebar {
-    flex-wrap: nowrap;
-    padding: 8px 16px;
-    overflow: visible;
-  }
-  .sidebar > .nav-item {
-    min-height: 40px;
-    padding: 4px 10px;
-    gap: 6px;
-    font-size: 13px;
-    white-space: nowrap;
-  }
-  .sidebar > .nav-item > span:not(.nav-label) {
-    font-size: 19px;
-    width: auto;
-  }
-  .sidebar > .nav-item[href="/"] {
-    margin-left: auto;
-  }
-  .sidebar #database-settings {
-    margin-left: auto;
-  }
-  .sidebar #database-settings:disabled {
-    display: none;
-  }
-
-  /* Bottom navigation */
-  .sidebar nav {
-    position: fixed;
-    inset: auto 0 0;
-    z-index: 50;
-    display: flex;
-    flex-wrap: nowrap;
-    justify-content: space-around;
-    gap: 0;
-    margin: 0;
-    padding: 0 4px env(safe-area-inset-bottom, 0px);
-    background: white;
-    border-top: 1px solid var(--line);
-    box-shadow: 0 -4px 18px #222b3612;
-  }
-  .sidebar nav .nav-item {
-    flex: 1 1 0;
-    min-width: 0;
-    height: var(--bottom-nav-height);
-    flex-direction: column;
-    justify-content: center;
-    gap: 3px;
-    padding: 4px 2px;
-    border-radius: 0;
-  }
-  .sidebar nav .nav-item > span:not(.nav-label) {
-    font-size: 21px;
-    line-height: 1;
-    width: auto;
-  }
-  .sidebar nav .nav-label {
-    width: auto;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: 11px;
-    line-height: 1.2;
-  }
-  [data-theme="red-gold"] .sidebar {
-    border-right: 0;
-  }
-  [data-theme="red-gold"] .sidebar nav {
-    background: #800e19;
-    border-top-color: var(--gold);
-  }
-  .label-full {
-    display: none;
-  }
+  /* Short labels are swapped in only where the full ones do not fit. */
   .label-short {
-    display: inline;
-  }
-
-  /* One-line header: language and theme left, account right. */
-  .shell > header {
-    position: relative;
-    height: auto;
-    min-height: 0;
-    padding: 8px 16px;
-  }
-  .shell > header .breadcrumb {
-    display: none;
-  }
-  .shell > header .header-tools {
-    width: 100%;
-    margin: 0;
-    gap: 8px;
-    justify-content: flex-start;
-  }
-  .shell > header .user-menu {
-    margin-left: auto;
-  }
-  .profile-layout,
-  .profile-form-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .profile-form-footer {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .theme-dropdown-text {
-    display: none;
-  }
-  .theme-dropdown-trigger {
-    padding: 6px 11px;
-  }
-  /* The menu hangs from the header so it cannot leave the screen. */
-  .shell > header .theme-dropdown {
-    position: static;
-  }
-  .shell > header .theme-dropdown-menu {
-    top: calc(100% - 2px);
-    right: auto;
-    left: 16px;
-  }
-
-  main {
-    padding: 22px 16px 12px;
-    min-height: 0;
-  }
-  footer {
-    flex-wrap: wrap;
-  }
-  .toast {
-    bottom: calc(var(--bottom-nav-height) + 16px);
-    width: max-content;
-    z-index: 70;
-  }
-
-  /* Cyrillic keyboard */
-  .keyboard-toggle {
-    width: 50px;
-    height: 50px;
-    right: 14px;
-    bottom: calc(
-      var(--bottom-nav-height) + 12px + env(safe-area-inset-bottom, 0px)
-    );
-  }
-  .keyboard-toggle span {
-    font-size: 22px;
-  }
-  .cyrillic-keyboard {
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: auto;
-    max-height: 70dvh;
-    padding: 10px 8px calc(10px + env(safe-area-inset-bottom, 0px));
-    border-radius: 18px 18px 0 0;
-  }
-  .cyrillic-key {
-    min-height: 44px;
-  }
-  /* The open panel has its own close button. */
-  .cyrillic-keyboard ~ .keyboard-toggle {
     display: none;
   }
 
-  /* The calendar bubble docks above the navigation bar, always in view. */
-  .blog-cal-comment {
-    position: fixed;
-    inset: auto 76px
-      calc(var(--bottom-nav-height) + 12px + env(safe-area-inset-bottom, 0px))
-      12px !important;
-    margin: 0;
+  /* The calendar is also used on the dashboard, outside .blog-shell where the
+   blog palette is defined; without these the selected day is white on white. */
+  .shell .blog-mini-cal,
+  .admin-layout-root .blog-mini-cal {
+    --blog-surface: white;
+    --blog-surface-soft: var(--bg);
+    --blog-ink: var(--ink);
+    --blog-muted: var(--muted);
+    --blog-line: var(--line);
+    --blog-red: var(--red);
+    --blog-red-dark: var(--red-dark);
+    --blog-soft-red: var(--soft);
+  }
+  .question-card > button.spaced {
+    margin-right: 10px;
   }
 
-  /* Dashboard */
-  .dash-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .dash-cefr-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  @media (max-width: 1250px) {
+    .shell > header .breadcrumb-root,
+    .shell > header .account-label {
+      display: none;
+    }
+    .shell > header .header-tools {
+      gap: 12px;
+    }
   }
 
-  /* Long tab rows scroll sideways instead of stacking. */
-  .admin-tabs,
-  .blog-mobile-tabs,
-  .blog-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    margin-inline: -16px;
-    padding: 2px 16px 6px;
-    scrollbar-width: none;
+  /* Below the desktop two-column dashboard the calendar spans the full width, so
+   its bubble has no free side to open into and is shown under the grid. */
+  @media (max-width: 1120px) {
+    .blog-cal-comment {
+      position: static;
+      width: auto;
+      margin-top: 10px;
+      transform: none;
+      animation: none;
+    }
+    .blog-cal-comment::before,
+    .blog-cal-comment::after {
+      display: none;
+    }
   }
-  .admin-tabs::-webkit-scrollbar,
-  .blog-mobile-tabs::-webkit-scrollbar,
-  .blog-tabs::-webkit-scrollbar {
-    display: none;
-  }
-  .admin-tabs button,
-  .blog-mobile-tabs button,
-  .blog-tabs button {
-    flex: 0 0 auto;
-    min-width: 0;
-    min-height: 40px;
+
+  /* Blog header: drop decoration first, then the theme name. */
+  .blog-nav-link {
     white-space: nowrap;
   }
-
-  .question-nav > button {
-    flex: 1 1 auto;
+  @media (max-width: 1560px) {
+    .blog-tag {
+      display: none;
+    }
+  }
+  @media (max-width: 1400px) {
+    .blog-portal-user {
+      display: none;
+    }
+    .blog-header-inner {
+      gap: 14px;
+    }
+  }
+  @media (max-width: 1300px) {
+    .blog-header .theme-dropdown-text {
+      display: none;
+    }
+    .blog-nav {
+      gap: 16px;
+    }
+  }
+  @media (max-width: 1180px) {
+    .blog-portal-btn .label-full {
+      display: none;
+    }
+    .blog-portal-btn .label-short {
+      display: inline;
+    }
+  }
+  /* The five tabs move below the header. */
+  @media (max-width: 1080px) {
+    .blog-nav {
+      display: none;
+    }
+    .blog-mobile-tabs {
+      display: flex;
+    }
   }
 
-  /* Blog */
-  .blog-metric strong {
-    font-size: 14.5px;
+  @media (max-width: 980px) {
+    .blog-back-pill,
+    .blog-portal-btn {
+      white-space: nowrap;
+    }
+    /* <main> already sits inside the padded reader shell. */
+    main.blog-article-column {
+      padding: 0;
+      min-height: 0;
+      width: 100%;
+    }
+    /* The same call to action closes the article; do not put it before the text. */
+    .blog-toc-sidebar .blog-mini-practice,
+    .blog-toc-sidebar .blog-stamp-card {
+      display: none;
+    }
   }
-  .blog-metric span {
-    display: block;
-    font-size: 11.5px;
-    line-height: 1.4;
-  }
-  .blog-metric + .blog-metric {
-    padding-left: 10px;
-  }
-  .blog-metric:not(:last-child) {
-    padding-right: 8px;
-  }
-  .blog-back-pill {
-    min-width: 38px;
-    padding: 7px 12px;
-    text-align: center;
-  }
-  .blog-brand-group.has-back .brand-logo-wordmark {
-    display: none;
-  }
-  .blog-brand-group {
-    gap: 8px;
-  }
-  .blog-article {
-    padding: 22px 18px;
-  }
-}
 
-@media (max-width: 420px) {
-  .auth-brand .brand-logo {
-    --brand-symbol-size: 34px;
-    --brand-wordmark-size: 26px;
-  }
-}
+  @media (max-width: 950px) {
+    /* iOS Safari zooms the page when a focused field is smaller than 16px. */
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+    .lang-switch button,
+    .theme-dropdown-trigger {
+      min-height: 34px;
+    }
+    .blog-cal-nav {
+      width: 38px;
+      height: 38px;
+    }
+    .blog-cal-day,
+    .blog-cal-empty {
+      min-height: 38px;
+    }
+    .blog-phrase-audio-chip,
+    .blog-cal-comment-speak {
+      min-height: 34px;
+    }
+    .auth-forgot-link,
+    .auth-inline-back,
+    .auth-back-link,
+    .blog-read-link,
+    .dash-focus-link {
+      padding-block: 7px;
+    }
 
-@media (max-width: 360px) {
-  .shell > header {
-    padding-inline: 12px;
+    /* Exam: question strip, then the question, then the grading note. */
+    .exam-layout > aside {
+      display: contents;
+    }
+    .exam-layout .question-map {
+      order: -1;
+      min-width: 0;
+      padding: 10px 12px;
+    }
+    .exam-layout .question-card {
+      min-width: 0;
+      scroll-margin-top: 12px;
+    }
+    .exam-layout .notice {
+      margin-top: 0;
+    }
+    .question-map .map-grid {
+      flex-wrap: nowrap;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 4px;
+      scrollbar-width: thin;
+    }
+    .question-map .map-btn {
+      flex: 0 0 40px;
+      height: 40px;
+      padding: 0;
+    }
   }
-  .shell > header .header-tools,
-  .shell > header .account-actions {
-    gap: 6px;
+
+  /* Tablet: the phrase and the starter article share a row under the hero text. */
+  @media (min-width: 701px) and (max-width: 980px) {
+    .blog-hero-right {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+    }
   }
-  .auth-topbar-actions {
-    gap: 6px;
+
+  /* Tablet: icon rail instead of a 220px sidebar. */
+  @media (min-width: 701px) and (max-width: 950px) {
+    .sidebar {
+      width: 76px;
+      padding: 20px 12px;
+      align-items: center;
+    }
+    .shell {
+      margin-left: 76px;
+    }
+    .sidebar .brand-logo-wordmark,
+    .sidebar .workspace-label,
+    .sidebar .nav-label,
+    .sidebar .sidebar-card,
+    .sidebar .sidebar-footer-meta,
+    .sidebar .sidebar-footer-logout,
+    .sidebar #database-settings:disabled {
+      display: none;
+    }
+    .sidebar nav {
+      margin-top: 26px;
+    }
+    .sidebar .nav-item {
+      width: 52px;
+      height: 48px;
+      padding: 0;
+      justify-content: center;
+    }
+    .sidebar .nav-item > span {
+      text-align: center;
+    }
+    .sidebar .sidebar-footer {
+      margin-top: auto;
+    }
+    .shell > header {
+      height: auto;
+      min-height: 68px;
+      flex-wrap: nowrap;
+    }
   }
-  .auth-brand .brand-logo {
-    --brand-symbol-size: 30px;
-    --brand-wordmark-size: 21px;
+
+  @media (max-width: 700px) {
+    .shell {
+      padding-bottom: calc(
+        var(--bottom-nav-height) + 66px + env(safe-area-inset-bottom, 0px)
+      );
+    }
+    .sidebar {
+      flex-wrap: nowrap;
+      padding: 8px 16px;
+      overflow: visible;
+    }
+    .sidebar > .nav-item {
+      min-height: 40px;
+      padding: 4px 10px;
+      gap: 6px;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .sidebar > .nav-item > span:not(.nav-label) {
+      font-size: 19px;
+      width: auto;
+    }
+    .sidebar > .nav-item[href="/"] {
+      margin-left: auto;
+    }
+    .sidebar #database-settings {
+      margin-left: auto;
+    }
+    .sidebar #database-settings:disabled {
+      display: none;
+    }
+
+    /* Bottom navigation */
+    .sidebar nav {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 50;
+      display: flex;
+      flex-wrap: nowrap;
+      justify-content: space-around;
+      gap: 0;
+      margin: 0;
+      padding: 0 4px env(safe-area-inset-bottom, 0px);
+      background: white;
+      border-top: 1px solid var(--line);
+      box-shadow: 0 -4px 18px #222b3612;
+    }
+    .sidebar nav .nav-item {
+      flex: 1 1 0;
+      min-width: 0;
+      height: var(--bottom-nav-height);
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      padding: 4px 2px;
+      border-radius: 0;
+    }
+    .sidebar nav .nav-item > span:not(.nav-label) {
+      font-size: 21px;
+      line-height: 1;
+      width: auto;
+    }
+    .sidebar nav .nav-label {
+      width: auto;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 11px;
+      line-height: 1.2;
+    }
+    [data-theme="red-gold"] .sidebar {
+      border-right: 0;
+    }
+    [data-theme="red-gold"] .sidebar nav {
+      background: #800e19;
+      border-top-color: var(--gold);
+    }
+    .label-full {
+      display: none;
+    }
+    .label-short {
+      display: inline;
+    }
+
+    /* One-line header: language and theme left, account right. */
+    .shell > header {
+      position: relative;
+      height: auto;
+      min-height: 0;
+      padding: 8px 16px;
+    }
+    .shell > header .breadcrumb {
+      display: none;
+    }
+    .shell > header .header-tools {
+      width: 100%;
+      margin: 0;
+      gap: 8px;
+      justify-content: flex-start;
+    }
+    .shell > header .user-menu {
+      margin-left: auto;
+    }
+    .profile-layout,
+    .profile-form-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .profile-form-footer {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .theme-dropdown-text {
+      display: none;
+    }
+    .theme-dropdown-trigger {
+      padding: 6px 11px;
+    }
+    /* The menu hangs from the header so it cannot leave the screen. */
+    .shell > header .theme-dropdown {
+      position: static;
+    }
+    .shell > header .theme-dropdown-menu {
+      top: calc(100% - 2px);
+      right: auto;
+      left: 16px;
+    }
+
+    main {
+      padding: 22px 16px 12px;
+      min-height: 0;
+    }
+    footer {
+      flex-wrap: wrap;
+    }
+    .toast {
+      bottom: calc(var(--bottom-nav-height) + 16px);
+      width: max-content;
+      z-index: 70;
+    }
+
+    /* Cyrillic keyboard */
+    .keyboard-toggle {
+      width: 50px;
+      height: 50px;
+      right: 14px;
+      bottom: calc(
+        var(--bottom-nav-height) + 12px + env(safe-area-inset-bottom, 0px)
+      );
+    }
+    .keyboard-toggle span {
+      font-size: 22px;
+    }
+    .cyrillic-keyboard {
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: auto;
+      max-height: 70dvh;
+      padding: 10px 8px calc(10px + env(safe-area-inset-bottom, 0px));
+      border-radius: 18px 18px 0 0;
+    }
+    .cyrillic-key {
+      min-height: 44px;
+    }
+    /* The open panel has its own close button. */
+    .cyrillic-keyboard ~ .keyboard-toggle {
+      display: none;
+    }
+
+    /* The calendar bubble docks above the navigation bar, always in view. */
+    .blog-cal-comment {
+      position: fixed;
+      inset: auto 76px
+        calc(var(--bottom-nav-height) + 12px + env(safe-area-inset-bottom, 0px))
+        12px !important;
+      margin: 0;
+    }
+
+    /* Dashboard */
+    .dash-kpis {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .dash-cefr-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* Long tab rows scroll sideways instead of stacking. */
+    .admin-tabs,
+    .blog-mobile-tabs,
+    .blog-tabs {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      margin-inline: -16px;
+      padding: 2px 16px 6px;
+      scrollbar-width: none;
+    }
+    .admin-tabs::-webkit-scrollbar,
+    .blog-mobile-tabs::-webkit-scrollbar,
+    .blog-tabs::-webkit-scrollbar {
+      display: none;
+    }
+    .admin-tabs button,
+    .blog-mobile-tabs button,
+    .blog-tabs button {
+      flex: 0 0 auto;
+      min-width: 0;
+      min-height: 40px;
+      white-space: nowrap;
+    }
+
+    .question-nav > button {
+      flex: 1 1 auto;
+    }
+
+    /* Blog */
+    .blog-metric strong {
+      font-size: 14.5px;
+    }
+    .blog-metric span {
+      display: block;
+      font-size: 11.5px;
+      line-height: 1.4;
+    }
+    .blog-metric + .blog-metric {
+      padding-left: 10px;
+    }
+    .blog-metric:not(:last-child) {
+      padding-right: 8px;
+    }
+    .blog-back-pill {
+      min-width: 38px;
+      padding: 7px 12px;
+      text-align: center;
+    }
+    .blog-brand-group.has-back .brand-logo-wordmark {
+      display: none;
+    }
+    .blog-brand-group {
+      gap: 8px;
+    }
+    .blog-article {
+      padding: 22px 18px;
+    }
   }
-  header.blog-header {
-    padding-inline: 12px;
+
+  @media (max-width: 420px) {
+    .auth-brand .brand-logo {
+      --brand-symbol-size: 34px;
+      --brand-wordmark-size: 26px;
+    }
   }
-  .blog-brand .brand-logo-wordmark {
-    display: none;
-  }
-  .blog-brand-group.has-back .blog-brand {
-    display: none;
-  }
-  .account-actions button {
-    padding: 6px 8px;
-    font-size: 12px;
-  }
-  .lang-switch-compact button {
-    padding: 5px 6px;
-  }
-  .sidebar nav .nav-label {
-    font-size: 10px;
+
+  @media (max-width: 360px) {
+    .shell > header {
+      padding-inline: 12px;
+    }
+    .shell > header .header-tools,
+    .shell > header .account-actions {
+      gap: 6px;
+    }
+    .auth-topbar-actions {
+      gap: 6px;
+    }
+    .auth-brand .brand-logo {
+      --brand-symbol-size: 30px;
+      --brand-wordmark-size: 21px;
+    }
+    header.blog-header {
+      padding-inline: 12px;
+    }
+    .blog-brand .brand-logo-wordmark {
+      display: none;
+    }
+    .blog-brand-group.has-back .blog-brand {
+      display: none;
+    }
+    .account-actions button {
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+    .lang-switch-compact button {
+      padding: 5px 6px;
+    }
+    .sidebar nav .nav-label {
+      font-size: 10px;
+    }
   }
 }

@@ -6,11 +6,11 @@ import {
   useContext,
   useEffect,
   useEffectEvent,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import { usePathname } from "next/navigation";
-import { io } from "socket.io-client";
 import { useTrainer } from "@/providers/trainer-provider";
 import { NOTIFICATIONS_EVENT } from "@/lib/client/constants";
 import {
@@ -88,7 +88,21 @@ export function ChatProvider({ children }) {
       while (outdated.current) {
         outdated.current = false;
         const next = await api("/api/chat/people", {});
-        setPeople(next.people);
+        setPeople((old) => {
+          if (!old) return next.people;
+          const prevById = new Map(old.map((p) => [p.id, p]));
+          let changed = old.length !== next.people.length;
+          const merged = next.people.map((item, idx) => {
+            const prev = prevById.get(item.id);
+            if (prev && JSON.stringify(prev) === JSON.stringify(item)) {
+              if (old[idx]?.id !== item.id) changed = true;
+              return prev;
+            }
+            changed = true;
+            return item;
+          });
+          return changed ? merged : old;
+        });
         setInvisible(next.me.invisible);
       }
       setError("");
@@ -98,6 +112,15 @@ export function ChatProvider({ children }) {
       loading.current = false;
     }
   }, [api]);
+
+  const refreshTimer = useRef(null);
+  const scheduleRefresh = useCallback(() => {
+    if (refreshTimer.current) return;
+    refreshTimer.current = setTimeout(() => {
+      refreshTimer.current = null;
+      void refresh();
+    }, 150);
+  }, [refresh]);
 
   const act = useCallback(
     (action, body) => api(`/api/chat/${action}`, body),
@@ -257,7 +280,7 @@ export function ChatProvider({ children }) {
         tell({ type, from: payload.from, data: payload.data });
         break;
       case "people":
-        void refresh();
+        scheduleRefresh();
         break;
       case "notification":
         // The bell of the top bar listens; it is not on every page.
@@ -274,51 +297,72 @@ export function ChatProvider({ children }) {
   useEffect(() => {
     if (!enabled || !userId) return;
     let retry;
+    let socket;
+    let dead = false;
     let hiddenSince = document.hidden ? Date.now() : 0;
-    const socket = io({
-      autoConnect: false,
-      forceNew: true,
-      transports: ["websocket", "polling"],
-      tryAllTransports: true,
-      reconnectionDelayMax: RETRY_MS,
-      auth: (set) => set({ client, hidden: document.hidden }),
-    });
-    live.current = socket;
-    // Lost connections come back by themselves, but not ones that the server
-    // refused or ended. Asking for the list also finds out whether the session
-    // is over, and keeps it usable while there is no live connection.
-    const recover = () => {
-      void refresh();
-      clearTimeout(retry);
-      if (!socket.active) retry = setTimeout(() => socket.connect(), RETRY_MS);
-    };
-    socket.on("connect", () => {
-      setConnections((n) => n + 1);
-      void refresh();
-    });
-    socket.on("connect_error", recover);
-    socket.on("disconnect", (reason) => {
-      if (reason === "io server disconnect") recover();
-    });
-    socket.onAny((type, payload) => receive(type, payload));
-    socket.connect();
-    setVisible(!document.hidden);
-    // Tabs out of view stay connected, so that they can ring and notify, but
-    // nobody is online or reading there.
     const follow = () => {
       setVisible(!document.hidden);
-      if (socket.connected) socket.emit("visible", !document.hidden);
+      if (socket?.connected) socket.emit("visible", !document.hidden);
       if (document.hidden) hiddenSince = Date.now();
       else if (Date.now() - hiddenSince > AWAY_MS) {
         setConnections((n) => n + 1);
         void refresh();
       }
     };
+    setVisible(!document.hidden);
     document.addEventListener("visibilitychange", follow);
+
+    import("socket.io-client").then(({ io }) => {
+      if (dead) return;
+      socket = io({
+        autoConnect: false,
+        forceNew: true,
+        transports: ["websocket", "polling"],
+        tryAllTransports: true,
+        reconnectionDelayMax: RETRY_MS,
+        auth: (set) => set({ client, hidden: document.hidden }),
+      });
+      live.current = socket;
+      // Lost connections come back by themselves, but not ones that the server
+      // refused or ended. Asking for the list also finds out whether the session
+      // is over, and keeps it usable while there is no live connection.
+      const recover = () => {
+        void refresh();
+        clearTimeout(retry);
+        if (!socket.active)
+          retry = setTimeout(() => socket.connect(), RETRY_MS);
+      };
+      socket.on("connect", () => {
+        window.__russoSocketConnected = true;
+        window.dispatchEvent(
+          new CustomEvent("russo:socket-state", { detail: true }),
+        );
+        setConnections((n) => n + 1);
+        void refresh();
+      });
+      socket.on("connect_error", recover);
+      socket.on("disconnect", (reason) => {
+        window.__russoSocketConnected = false;
+        window.dispatchEvent(
+          new CustomEvent("russo:socket-state", { detail: false }),
+        );
+        if (reason === "io server disconnect") recover();
+      });
+      socket.onAny((type, payload) => receive(type, payload));
+      socket.connect();
+    });
+
     return () => {
+      dead = true;
+      window.__russoSocketConnected = false;
+      window.dispatchEvent(
+        new CustomEvent("russo:socket-state", { detail: false }),
+      );
       document.removeEventListener("visibilitychange", follow);
       clearTimeout(retry);
-      socket.disconnect();
+      clearTimeout(refreshTimer.current);
+      refreshTimer.current = null;
+      socket?.disconnect();
       live.current = null;
       setPeople(null);
       setSelected(null);
@@ -376,61 +420,87 @@ export function ChatProvider({ children }) {
     drafts.current.set(id, text);
   }, []);
 
-  return (
-    <ChatContext.Provider
-      value={{
-        enabled,
-        client,
-        people,
-        invisible,
-        error,
-        refresh,
-        connections,
-        visible,
-        unread,
-        /** Ids of the people who are writing in a conversation. */
-        typingIn: (id) =>
-          Object.entries(typing[id] || {}).flatMap(([by, until]) =>
-            until ? by : [],
-          ),
-        alerts,
-        changeAlerts(update) {
-          const next = { ...alerts, ...update };
-          setAlerts(next);
-          saveAlerts(next);
-        },
-        selected,
-        setSelected: openChat,
-        target,
-        setTarget,
-        panel,
-        setPanel,
-        person: people?.find((person) => person.id === selected),
-        attachment,
-        setAttachment,
-        askAbout(question) {
-          setAttachment(question);
-          navigate("/messages");
-        },
-        /** Goes to a page from the chat, which covers that page on phones. */
-        visit(path) {
-          if (window.matchMedia("(max-width: 700px)").matches) setPanel(null);
-          navigate(path);
-        },
-        act,
-        change,
-        emit,
-        subscribe,
-        setActive,
-        markRead,
-        outbox,
-        draftOf,
-        saveDraft,
-      }}
-    >
-      {children}
-    </ChatContext.Provider>
+  const value = useMemo(
+    () => ({
+      enabled,
+      client,
+      people,
+      invisible,
+      error,
+      refresh,
+      connections,
+      visible,
+      unread,
+      /** Ids of the people who are writing in a conversation. */
+      typingIn: (id) =>
+        Object.entries(typing[id] || {}).flatMap(([by, until]) =>
+          until ? by : [],
+        ),
+      alerts,
+      changeAlerts(update) {
+        const next = { ...alerts, ...update };
+        setAlerts(next);
+        saveAlerts(next);
+      },
+      selected,
+      setSelected: openChat,
+      target,
+      setTarget,
+      panel,
+      setPanel,
+      person: people?.find((person) => person.id === selected),
+      attachment,
+      setAttachment,
+      askAbout(question) {
+        setAttachment(question);
+        navigate("/messages");
+      },
+      /** Goes to a page from the chat, which covers that page on phones. */
+      visit(path) {
+        if (window.matchMedia("(max-width: 700px)").matches) setPanel(null);
+        navigate(path);
+      },
+      act,
+      change,
+      emit,
+      subscribe,
+      setActive,
+      markRead,
+      outbox,
+      draftOf,
+      saveDraft,
+    }),
+    [
+      enabled,
+      client,
+      people,
+      invisible,
+      error,
+      refresh,
+      connections,
+      visible,
+      unread,
+      typing,
+      alerts,
+      selected,
+      openChat,
+      target,
+      panel,
+      attachment,
+      navigate,
+      act,
+      change,
+      emit,
+      subscribe,
+      setActive,
+      markRead,
+      outbox,
+      draftOf,
+      saveDraft,
+    ],
   );
+
+  return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }
 
 /** `person` after someone came or went, who may also be in this group. */

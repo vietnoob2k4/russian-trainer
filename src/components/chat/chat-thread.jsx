@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/chat-thread.css";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useTrainer } from "@/providers/trainer-provider";
 import { useChat } from "@/providers/chat-provider";

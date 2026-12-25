@@ -40,23 +40,43 @@ function settingsOf(conversation, userId, now) {
 }
 
 /** Everyone `user` may write to or has written with, and their groups. */
-export async function listPeople({ connection, user, hub, calls, now }) {
+export async function listPeople(
+  { connection, user, hub, calls, now },
+  { offset = 0, limit = 0, search = "" } = {},
+) {
   const { accounts, chat, profile } = connection;
   const [users, conversations, invisible] = await Promise.all([
     accounts.listUsers(),
     chat.conversationsOf(user.id),
     chat.invisibleUsers(),
   ]);
-  const ids = users.map((other) => other.id);
-  const avatarDetails = profile?.avatarDetailsOf
-    ? await profile.avatarDetailsOf(ids)
-    : null;
-  const avatars = avatarDetails
-    ? null
-    : (await profile?.avatarsOf?.(ids)) || new Map();
   const byKey = new Map(conversations.map((row) => [row._id, row]));
   const byId = new Map(users.map((other) => [other.id, other]));
   const time = now();
+
+  // Compute visible candidates first so avatars are fetched only for displayed people.
+  const visiblePeople = users.filter((other) => {
+    if (other.id === user.id) return false;
+    const conversation = byKey.get(chat.keyOf(user.id, other.id)) || {};
+    return !!latestOf(conversation, user.id, time) || canMessage(user, other);
+  });
+  const groupConversations = conversations.filter(
+    (conversation) => conversation.kind === "group",
+  );
+  const avatarIds = [
+    ...new Set([
+      ...visiblePeople.map((other) => other.id),
+      ...groupConversations.flatMap((group) => group.participants || []),
+    ]),
+  ];
+  const avatarDetails =
+    avatarIds.length && profile?.avatarDetailsOf
+      ? await profile.avatarDetailsOf(avatarIds)
+      : null;
+  const avatars =
+    avatarDetails || !avatarIds.length
+      ? null
+      : (await profile?.avatarsOf?.(avatarIds)) || new Map();
 
   /** When someone was last active, for those who share it with each other. */
   function presenceOf(other, mayKnow) {
@@ -82,61 +102,72 @@ export async function listPeople({ connection, user, hub, calls, now }) {
     };
   };
 
-  const people = users
-    .filter((other) => other.id !== user.id)
-    .flatMap((other) => {
-      const conversation = byKey.get(chat.keyOf(user.id, other.id)) || {};
-      const latest = latestOf(conversation, user.id, time);
-      const allowed = canMessage(user, other);
-      if (!latest && !allowed) return [];
-      const blockedBy = conversation.blockedBy || [];
-      const canSend = allowed && !blockedBy.length;
-      return {
-        ...personOf(other),
-        kind: "person",
-        canSend,
-        blocked: blockedBy.includes(user.id),
-        ...presenceOf(other, canSend),
-        ...settingsOf(conversation, user.id, time),
-        conversation: latest,
-        call: calls.of(conversation._id),
-      };
-    });
+  const people = visiblePeople.map((other) => {
+    const conversation = byKey.get(chat.keyOf(user.id, other.id)) || {};
+    const latest = latestOf(conversation, user.id, time);
+    const allowed = canMessage(user, other);
+    const blockedBy = conversation.blockedBy || [];
+    const canSend = allowed && !blockedBy.length;
+    return {
+      ...personOf(other),
+      kind: "person",
+      canSend,
+      blocked: blockedBy.includes(user.id),
+      ...presenceOf(other, canSend),
+      ...settingsOf(conversation, user.id, time),
+      conversation: latest,
+      call: calls.of(conversation._id),
+    };
+  });
 
-  const groups = conversations
-    .filter((conversation) => conversation.kind === "group")
-    .map((group) => {
-      const rows = group.participants.map((id) => byId.get(id)).filter(Boolean);
-      const members = rows.map((other) => ({
-        ...personOf(other),
-        // Being in a group together does not show people to each other.
-        online: presenceOf(other, canMessage(user, other)).online,
-      }));
-      const others = members.filter((member) => member.id !== user.id);
-      const nameOf = (member) =>
-        group.nicknames?.[member.id] || member.username;
-      return {
-        id: group._id,
-        kind: "group",
-        // Unnamed groups go by the people in them.
-        username: group.name || others.map(nameOf).join(", ") || user.username,
-        name: group.name || "",
-        photo: group.photo || null,
-        roles: [],
-        members,
-        names: group.names,
-        admins: group.admins,
-        canSend: canMessageGroup(rows),
-        blocked: false,
-        online: others.some((member) => member.online),
-        activeAt: null,
-        ...settingsOf(group, user.id, time),
-        conversation: latestOf(group, user.id, time),
-        call: calls.of(group._id),
-      };
-    });
+  const groups = groupConversations.map((group) => {
+    const rows = group.participants.map((id) => byId.get(id)).filter(Boolean);
+    const members = rows.map((other) => ({
+      ...personOf(other),
+      // Being in a group together does not show people to each other.
+      online: presenceOf(other, canMessage(user, other)).online,
+    }));
+    const others = members.filter((member) => member.id !== user.id);
+    const nameOf = (member) => group.nicknames?.[member.id] || member.username;
+    return {
+      id: group._id,
+      kind: "group",
+      // Unnamed groups go by the people in them.
+      username: group.name || others.map(nameOf).join(", ") || user.username,
+      name: group.name || "",
+      photo: group.photo || null,
+      roles: [],
+      members,
+      names: group.names,
+      admins: group.admins,
+      canSend: canMessageGroup(rows),
+      blocked: false,
+      online: others.some((member) => member.online),
+      activeAt: null,
+      ...settingsOf(group, user.id, time),
+      conversation: latestOf(group, user.id, time),
+      call: calls.of(group._id),
+    };
+  });
+  let all = [...people, ...groups];
+  const term = typeof search === "string" ? search.trim().toLowerCase() : "";
+  if (term) {
+    all = all.filter((entry) =>
+      `${entry.username || ""} ${entry.name || ""}`
+        .toLowerCase()
+        .includes(term),
+    );
+  }
+  const paged =
+    Number.isInteger(limit) && limit > 0
+      ? all.slice(Math.max(0, offset), Math.max(0, offset) + limit)
+      : all;
   return {
-    people: [...people, ...groups],
+    people: paged,
+    total: all.length,
+    ...(Number.isInteger(limit) && limit > 0
+      ? { hasMore: Math.max(0, offset) + paged.length < all.length }
+      : {}),
     me: { invisible: invisible.has(user.id) },
   };
 }

@@ -15,6 +15,9 @@ async function open(ctx, body) {
 
 /** Saves something only the user themselves sees of a conversation. */
 async function changeOwn(ctx, chat, update) {
+  if (!chat.isStored && !chat.canSend) {
+    throw fail("Bạn không thể thao tác trên cuộc trò chuyện này.", 403);
+  }
   await ctx.connection.chat.change(chat.conversation, update);
   ctx.hub.send(ctx.user.id, "people", { with: chat.id });
 }

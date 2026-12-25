@@ -441,6 +441,7 @@ test("stickers and places are checked", async (t) => {
     { place: null },
     { text: "x", replyTo: { $ne: 1 } },
     { text: "x", files: ["../../etc"] },
+    { text: "x", files: [["0123456789abcdef0123456789abcdef"]] },
     { text: "x", files: "abc" },
   ])
     assert.equal(await status(send(body)), 400, JSON.stringify(body));

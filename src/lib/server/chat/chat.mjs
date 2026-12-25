@@ -1,18 +1,22 @@
+import { createHmac } from "node:crypto";
 import { hasPermissions } from "../../shared/permissions.js";
+import { createActionRouter } from "../http/action-router.mjs";
+import { fail } from "../http/errors.mjs";
+import { json } from "../http/respond.mjs";
 import { assertCanSend, openChat, post, tell } from "./chat-context.mjs";
 import { downloadFile, uploadFile } from "./chat-files.mjs";
 import { groupActions } from "./chat-groups.mjs";
-import { chatIdOf, fail } from "./chat-input.mjs";
+import { chatIdOf } from "./chat-input.mjs";
 import { messageActions } from "./chat-messages.mjs";
 import { listPeople } from "./chat-people.mjs";
 import { settingActions } from "./chat-settings.mjs";
 
 const FILES_PATH = "/api/chat/files/";
-const json = (data, status = 200) =>
-  Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+
+const TURN_TTL_SECONDS = 12 * 60 * 60;
 
 /** Servers that help two browsers find a direct way to each other. */
-function iceServersOf(env) {
+function iceServersOf(env, userId = "user", now = Date.now) {
   const listOf = (value) =>
     value
       .split(",")
@@ -21,12 +25,22 @@ function iceServersOf(env) {
   const servers = [
     { urls: listOf(env.STUN_URLS || "stun:stun.l.google.com:19302") },
   ];
-  if (env.TURN_URLS)
+  if (env.TURN_URLS) {
+    let username = env.TURN_USERNAME || "";
+    let credential = env.TURN_CREDENTIAL || "";
+    if (env.TURN_SECRET) {
+      const expiry = Math.floor(now() / 1000) + TURN_TTL_SECONDS;
+      username = `${expiry}:${userId}`;
+      credential = createHmac("sha1", env.TURN_SECRET)
+        .update(username)
+        .digest("base64");
+    }
     servers.push({
       urls: listOf(env.TURN_URLS),
-      username: env.TURN_USERNAME || "",
-      credential: env.TURN_CREDENTIAL || "",
+      username,
+      credential,
     });
+  }
   return servers;
 }
 
@@ -51,7 +65,7 @@ const callActions = {
     const chat = await openChat(ctx, id);
     assertCanSend(chat);
     const { conversation } = chat;
-    const iceServers = iceServersOf(ctx.env);
+    const iceServers = iceServersOf(ctx.env, user.id, ctx.now);
     if (calls.of(conversation._id))
       return { call: calls.join(user, client, chat), iceServers };
     const details = { id: calls.newId(), video: body.video === true };
@@ -93,7 +107,7 @@ const callActions = {
     assertCanSend(chat);
     return {
       call: ctx.calls.join(ctx.user, client, chat, body.id),
-      iceServers: iceServersOf(ctx.env),
+      iceServers: iceServersOf(ctx.env, ctx.user.id, ctx.now),
     };
   },
 
@@ -124,6 +138,24 @@ const actions = {
  * `env` and `limited(kind)`, which counts one more action of that kind and
  * tells whether that is too many.
  */
+const chatRouter = createActionRouter({
+  prefix: "/api/chat/",
+  actions,
+  fallback: "Không gửi hoặc tải được tin nhắn. Hãy thử lại.",
+  special: {
+    "files/": async (request, ctx, id) => {
+      if (request.method !== "GET")
+        throw fail("Phương thức không hỗ trợ.", 405);
+      return downloadFile(ctx, request, id);
+    },
+    upload: async (request, ctx) => {
+      if (request.method !== "POST")
+        throw fail("Phương thức không hỗ trợ.", 405);
+      return json(await uploadFile(ctx, request));
+    },
+  },
+});
+
 export async function handleChat(request, ctx) {
   if (!hasPermissions(ctx.user, ["CHAT_USE"]))
     return json(
@@ -133,34 +165,5 @@ export async function handleChat(request, ctx) {
       },
       403,
     );
-  const { pathname } = new URL(request.url);
-  try {
-    if (pathname.startsWith(FILES_PATH)) {
-      if (request.method !== "GET")
-        throw fail("Phương thức không hỗ trợ.", 405);
-      return await downloadFile(
-        ctx,
-        request,
-        pathname.slice(FILES_PATH.length),
-      );
-    }
-    if (request.method !== "POST") throw fail("Phương thức không hỗ trợ.", 405);
-    const action = pathname.slice("/api/chat/".length);
-    if (action === "upload") return json(await uploadFile(ctx, request));
-    const body = await request.json().catch(() => null);
-    if (!body || typeof body !== "object" || Array.isArray(body))
-      throw fail("Dữ liệu không hợp lệ.");
-    if (!Object.hasOwn(actions, action))
-      throw fail("Không tìm thấy chức năng.", 404);
-    return json(await actions[action](ctx, body));
-  } catch (error) {
-    return json(
-      {
-        error: error.status
-          ? error.message
-          : "Không gửi hoặc tải được tin nhắn. Hãy thử lại.",
-      },
-      error.status || 503,
-    );
-  }
+  return chatRouter(request, ctx);
 }

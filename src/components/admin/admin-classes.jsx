@@ -5,21 +5,13 @@ import { useSearchParams } from "next/navigation";
 import { useTrainer } from "@/providers/trainer-provider";
 import { formatDate, levels } from "@/lib/client/constants";
 import { pick } from "@/lib/shared/i18n";
+import { fold as foldText } from "@/lib/shared/text-match";
 import {
   AdminListBar,
   AdminSearchCard,
   AdminSearchToggleButton,
 } from "./admin-list-chrome";
 import { AdminTableFrame } from "./admin-table-frame";
-
-function foldText(v) {
-  return String(v || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
-    .toLowerCase()
-    .trim();
-}
 
 function ClassesWorkspaceInner() {
   const searchParams = useSearchParams();

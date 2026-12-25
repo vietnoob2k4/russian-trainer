@@ -1,7 +1,5 @@
 import { createHash } from "node:crypto";
-
-const fail = (message, status = 400) =>
-  Object.assign(new Error(message), { status });
+import { fail } from "../http/errors.mjs";
 
 const MAX_AVATAR_BYTES = 1024 * 1024;
 const DATA_URL_RE =
@@ -119,10 +117,7 @@ export async function uploadAvatarToCloudinary({
   }
 
   const timestamp = Math.floor(now() / 1000);
-  const safeId = String(userId || "user")
-    .replace(/[^a-zA-Z0-9_-]/g, "")
-    .slice(0, 60);
-  const publicId = `avatar_${safeId}`;
+  const publicId = avatarPublicIdFor(userId, { folder: "" });
   const signParams = {
     folder: cfg.folder,
     invalidate: "true",
@@ -147,7 +142,7 @@ export async function uploadAvatarToCloudinary({
   try {
     response = await fetchImpl(
       `https://api.cloudinary.com/v1_1/${encodeURIComponent(cfg.cloudName)}/image/upload`,
-      { method: "POST", body: form },
+      { method: "POST", body: form, signal: AbortSignal.timeout(10000) },
     );
   } catch {
     throw fail("Không kết nối được tới Cloudinary để tải ảnh lên.", 502);
@@ -156,7 +151,7 @@ export async function uploadAvatarToCloudinary({
   const data = await response.json().catch(() => null);
   if (!response.ok || !data?.secure_url) {
     throw fail(
-      data?.error?.message || "Cloudinary từ chối tải ảnh đại diện lên.",
+      "Cloudinary từ chối tải ảnh đại diện lên.",
       response.status >= 500 ? 502 : 400,
     );
   }
@@ -166,27 +161,37 @@ export async function uploadAvatarToCloudinary({
   };
 }
 
+export function avatarPublicIdFor(userId, cfg) {
+  const safeId = String(userId || "user")
+    .replace(/[^a-zA-Z0-9_-]/g, "")
+    .slice(0, 60);
+  const id = `avatar_${safeId}`;
+  return cfg?.folder ? `${cfg.folder}/${id}` : id;
+}
+
 export async function deleteCloudinaryAvatar({
+  userId,
   publicId,
   env = process.env,
   fetchImpl = fetch,
   now = Date.now,
 }) {
   const cfg = parseCloudinaryConfig(env);
-  if (!cfg || !publicId) return;
+  const resolvedId = userId ? avatarPublicIdFor(userId, cfg) : publicId;
+  if (!cfg || !resolvedId) return;
   const timestamp = Math.floor(now() / 1000);
   const signature = signCloudinaryParams(
-    { invalidate: "true", public_id: publicId, timestamp },
+    { invalidate: "true", public_id: resolvedId, timestamp },
     cfg.apiSecret,
   );
   const form = new FormData();
-  form.append("public_id", publicId);
+  form.append("public_id", resolvedId);
   form.append("invalidate", "true");
   form.append("api_key", cfg.apiKey);
   form.append("timestamp", String(timestamp));
   form.append("signature", signature);
   await fetchImpl(
     `https://api.cloudinary.com/v1_1/${encodeURIComponent(cfg.cloudName)}/image/destroy`,
-    { method: "POST", body: form },
+    { method: "POST", body: form, signal: AbortSignal.timeout(10000) },
   ).catch(() => {});
 }

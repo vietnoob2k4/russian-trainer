@@ -1,9 +1,14 @@
 import { randomUUID } from "node:crypto";
 import {
+  LEVELS as ALLOWED_LEVELS,
   exerciseTypes,
   isChoice,
   skillLabels,
 } from "../../shared/exercise-types.js";
+import { escapeRegex, fold as foldText } from "../../shared/text-match.js";
+import { fail } from "../http/errors.mjs";
+import { offsetOf } from "../http/paging.mjs";
+import { json } from "../http/respond.mjs";
 import { activityGroups } from "../../shared/activity.js";
 import {
   adminSections,
@@ -22,11 +27,25 @@ import { createMenuStore } from "./menu-store.mjs";
 import { createClassStore } from "../classroom/class-store.mjs";
 import { ownerOf } from "../db/owner.mjs";
 
-const fail = (message, status = 400) =>
-  Object.assign(new Error(message), { status });
 const ALLOWED_TIMEZONES = ["Asia/Ho_Chi_Minh", "UTC", "Europe/Moscow"];
 const DAY_MS = 24 * 60 * 60 * 1000;
-const ALLOWED_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
+const AI_BLOG_DAILY_LIMIT = 30;
+const aiBlogDailyUsage = new Map();
+
+function checkAiBlogDailyLimit(userId, nowMs = Date.now()) {
+  const entry = aiBlogDailyUsage.get(userId);
+  if (!entry || entry.reset <= nowMs) {
+    aiBlogDailyUsage.set(userId, { count: 1, reset: nowMs + DAY_MS });
+    return;
+  }
+  if (entry.count >= AI_BLOG_DAILY_LIMIT) {
+    throw fail(
+      `Bạn đã đạt hạn mức tạo ${AI_BLOG_DAILY_LIMIT} bài viết AI trong ngày. Hãy thử lại vào ngày mai.`,
+      429,
+    );
+  }
+  entry.count++;
+}
 const LEVEL_RANK = Object.fromEntries(ALLOWED_LEVELS.map((l, i) => [l, i]));
 
 function rawSearchOf(body) {
@@ -189,27 +208,11 @@ function resolveDateRange(body = {}, nowMs = Date.now()) {
   };
 }
 
-function foldText(value) {
-  return String(value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
-    .toLowerCase()
-    .trim();
-}
-const json = (data, status = 200) =>
-  Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
-function offsetOf(body) {
-  const offset = body.offset ?? 0;
-  if (!Number.isInteger(offset) || offset < 0 || offset > 1000000)
-    throw fail("Trang không hợp lệ.");
-  return offset;
-}
 function searchOf(body) {
   const value = body.search ?? "";
   if (typeof value !== "string" || value.length > 120)
     throw fail("Từ khóa tối đa 120 ký tự.");
-  return value.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return escapeRegex(value.trim());
 }
 function idOf(body) {
   if (typeof body.id !== "string" || !/^[a-zA-Z0-9_-]{1,90}$/.test(body.id))
@@ -217,7 +220,7 @@ function idOf(body) {
   return body.id;
 }
 const pageOf = async (collection, query, body, projection) => {
-  const offset = offsetOf(body);
+  const offset = offsetOf(body.offset);
   const [rows, total] = await Promise.all([
     collection
       .find(query, { projection })
@@ -229,15 +232,35 @@ const pageOf = async (collection, query, body, projection) => {
   ]);
   return { rows, total, hasMore: offset + rows.length < total };
 };
-export function createAdminStore(db, now = Date.now) {
+const questionSearchOf = (q) =>
+  foldText(
+    [
+      q.prompt,
+      q.context,
+      q.answer,
+      q.explanation,
+      q.hint,
+      q.audioText,
+      ...(Array.isArray(q.options) ? q.options : []),
+    ]
+      .filter(Boolean)
+      .join(" "),
+  );
+
+const OVERVIEW_CACHE_TTL_MS = 30 * 1000;
+const OVERVIEW_CACHE_MAX = 20;
+
+export function createAdminStore(db, now = Date.now, shared = {}) {
   const exams = db.collection("exams"),
     questions = db.collection("questions"),
     attempts = db.collection("attempts"),
     profiles = db.collection("user_profiles"),
-    blogStore = createBlogStore(db),
-    feedbackStore = createFeedbackStore(db),
-    menuStore = createMenuStore(db, now),
-    classStore = createClassStore(db, now);
+    blogStore = shared.blogStore || createBlogStore(db),
+    feedbackStore = shared.feedbackStore || createFeedbackStore(db),
+    menuStore = shared.menuStore || createMenuStore(db, now),
+    classStore = shared.classStore || createClassStore(db, now);
+  const overviewCache = new Map();
+  const clearOverviewCache = () => overviewCache.clear();
 
   async function loadProfileMap() {
     const docs = await profiles
@@ -319,6 +342,11 @@ export function createAdminStore(db, now = Date.now) {
         body,
         now(),
       );
+      const cacheKey = `${range}:${timezone}:${fromDate}:${toDate}:${users.length}`;
+      if (body.action !== "export" && !body.fresh) {
+        const hit = overviewCache.get(cacheKey);
+        if (hit && hit.expiresAt > now()) return hit.data;
+      }
       const activityLo = new Date(
         Date.parse(`${addDaysKey(fromDate, -1)}T00:00:00Z`),
       );
@@ -359,8 +387,12 @@ export function createAdminStore(db, now = Date.now) {
             },
           )
           .toArray(),
-        db.collection("assets").countDocuments({}),
-        db.collection("grades").countDocuments({}),
+        db.collection("assets").estimatedDocumentCount
+          ? db.collection("assets").estimatedDocumentCount()
+          : db.collection("assets").countDocuments({}),
+        db.collection("grades").estimatedDocumentCount
+          ? db.collection("grades").estimatedDocumentCount()
+          : db.collection("grades").countDocuments({}),
         blogStore.listAdmin({ status: "pending", limit: 5, offset: 0 }),
         db
           .collection("blog_posts")
@@ -771,6 +803,15 @@ export function createAdminStore(db, now = Date.now) {
         recentUsers,
         pendingPreview,
       };
+      if (body.action !== "export") {
+        if (overviewCache.size >= OVERVIEW_CACHE_MAX) {
+          overviewCache.delete(overviewCache.keys().next().value);
+        }
+        overviewCache.set(cacheKey, {
+          expiresAt: now() + OVERVIEW_CACHE_TTL_MS,
+          data: result,
+        });
+      }
 
       if (body.action === "export") {
         const lines = [
@@ -1056,7 +1097,7 @@ export function createAdminStore(db, now = Date.now) {
         };
       }
 
-      const offset = offsetOf(body);
+      const offset = offsetOf(body.offset);
       const limit = Math.min(100, Math.max(1, Number(body.limit) || 20));
       const rows = filtered.slice(offset, offset + limit);
       const assignableRoles = roles.filter((r) => r.active !== false);
@@ -1136,6 +1177,8 @@ export function createAdminStore(db, now = Date.now) {
           typesSet.add(content.type);
           docsToUpsert.set(qid, {
             content,
+            type: content.type,
+            searchText: questionSearchOf(content),
             schemaVersion: 1,
             createdAt: new Date(now()),
           });
@@ -1145,7 +1188,10 @@ export function createAdminStore(db, now = Date.now) {
             [...docsToUpsert].map(([_id, document]) => ({
               updateOne: {
                 filter: { _id },
-                update: { $setOnInsert: document },
+                update: {
+                  $setOnInsert: document,
+                  $addToSet: { levels: level },
+                },
                 upsert: true,
               },
             })),
@@ -1182,6 +1228,7 @@ export function createAdminStore(db, now = Date.now) {
           level,
           topic,
           title,
+          searchText: foldText(`${title} ${topic} ${level}`),
           count: questionIds.length,
           types: [...typesSet],
           questionIds,
@@ -1189,6 +1236,7 @@ export function createAdminStore(db, now = Date.now) {
           createdAt: timestamp,
           updatedAt: timestamp,
         });
+        clearOverviewCache();
         return {
           saved: true,
           exam: {
@@ -1246,9 +1294,12 @@ export function createAdminStore(db, now = Date.now) {
             {
               $setOnInsert: {
                 content,
+                type: content.type,
+                searchText: questionSearchOf(content),
                 schemaVersion: 1,
                 createdAt: new Date(now()),
               },
+              ...(exam.level ? { $addToSet: { levels: exam.level } } : {}),
             },
             { upsert: true },
           );
@@ -1273,11 +1324,24 @@ export function createAdminStore(db, now = Date.now) {
 
         if (!Object.keys(update).length)
           throw fail("Chưa chọn thông tin cần cập nhật.");
+        if (
+          update.title !== undefined ||
+          update.topic !== undefined ||
+          update.level !== undefined
+        ) {
+          const current = await exams.findOne({ _id: id, version: 1 });
+          if (current) {
+            update.searchText = foldText(
+              `${update.title ?? current.title ?? ""} ${update.topic ?? current.topic ?? ""} ${update.level ?? current.level ?? ""}`,
+            );
+          }
+        }
         const result = await exams.updateOne(
           { _id: id, version: 1 },
           { $set: { ...update, updatedAt: new Date(now()) } },
         );
         if (!result.matchedCount) throw fail("Không tìm thấy đề.", 404);
+        clearOverviewCache();
         const { title } = await exams.findOne({ _id: id, version: 1 });
         return { saved: true, title };
       }
@@ -1287,6 +1351,7 @@ export function createAdminStore(db, now = Date.now) {
         const exam = await exams.findOne({ _id: id, version: 1 });
         const result = await exams.deleteOne({ _id: id, version: 1 });
         if (!result.deletedCount) throw fail("Không tìm thấy đề.", 404);
+        clearOverviewCache();
         return { deleted: true, title: exam?.title };
       }
 
@@ -1320,7 +1385,7 @@ export function createAdminStore(db, now = Date.now) {
       if (action !== "list" && action !== "export")
         throw fail("Thao tác đề không hợp lệ.");
 
-      const offset = offsetOf(body);
+      const offset = offsetOf(body.offset);
       if (![undefined, "all", "active", "archived"].includes(body.state))
         throw fail("Bộ lọc đề không hợp lệ.");
       if (body.level && !ALLOWED_LEVELS.includes(body.level))
@@ -1482,9 +1547,12 @@ export function createAdminStore(db, now = Date.now) {
           {
             $setOnInsert: {
               content,
+              type: content.type,
+              searchText: questionSearchOf(content),
               schemaVersion: 1,
               createdAt: timestamp,
             },
+            ...(body.examId ? {} : {}),
           },
           { upsert: true },
         );
@@ -1492,6 +1560,12 @@ export function createAdminStore(db, now = Date.now) {
           const examId = idOf({ id: body.examId });
           const exam = await exams.findOne({ _id: examId, version: 1 });
           if (!exam) throw fail("Không tìm thấy bài tập cần gắn câu hỏi.", 404);
+          if (exam.level) {
+            await questions.updateOne(
+              { _id },
+              { $addToSet: { levels: exam.level } },
+            );
+          }
           const nextIds = [...new Set([...(exam.questionIds || []), _id])];
           const nextTypes = [...new Set([...(exam.types || []), content.type])];
           await exams.updateOne(
@@ -1506,6 +1580,7 @@ export function createAdminStore(db, now = Date.now) {
             },
           );
         }
+        clearOverviewCache();
         return {
           saved: true,
           question: { id: _id, ...content, createdAt: timestamp },
@@ -1541,13 +1616,14 @@ export function createAdminStore(db, now = Date.now) {
         const question = await questions.findOne({ _id: id });
         const res = await questions.deleteOne({ _id: id });
         if (!res.deletedCount) throw fail("Không tìm thấy câu hỏi.", 404);
+        clearOverviewCache();
         return { deleted: true, title: question?.content?.prompt };
       }
 
       if (action !== "list" && action !== "export")
         throw fail("Thao tác câu hỏi không hợp lệ.");
 
-      const offset = offsetOf(body);
+      const offset = offsetOf(body.offset);
       if (body.type && !Object.hasOwn(exerciseTypes, body.type))
         throw fail("Loại câu hỏi không hợp lệ.");
       if (body.level && !ALLOWED_LEVELS.includes(body.level))
@@ -1741,6 +1817,7 @@ export function createAdminStore(db, now = Date.now) {
         return blogStore.upsertSeed();
       }
       if (action === "create" || action === "generate") {
+        if (action === "generate") checkAiBlogDailyLimit(actor.id);
         const profile = await profiles.findOne({ userId: actor.id });
         writer.name = profile?.fullName?.trim() || actor.username;
         return {
@@ -1783,7 +1860,7 @@ export function createAdminStore(db, now = Date.now) {
         state: body.state,
         dateFrom: body.dateFrom,
         dateTo: body.dateTo,
-        offset: offsetOf(body),
+        offset: offsetOf(body.offset),
         limit: body.limit,
       });
     },
@@ -1854,7 +1931,7 @@ export function createAdminStore(db, now = Date.now) {
         category: body.category,
         state: body.state,
         sort: body.sort,
-        offset: offsetOf(body),
+        offset: offsetOf(body.offset),
         limit: body.limit,
       });
     },

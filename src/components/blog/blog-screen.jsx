@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useTrainer } from "@/providers/trainer-provider";
 import { TopbarScene } from "@/components/layout/topbar-scene";
 import { useRussoTheme } from "@/lib/client/theme";
-import { getBlogData, localizeBlogPost } from "@/lib/shared/blog-posts-ru";
+import { getBlogMetadata, localizeBlogDocument } from "@/lib/shared/blog-meta";
 import {
   createBlogSearch,
   highlightParts,
@@ -22,7 +22,6 @@ import {
 } from "@/components/admin/admin-list-chrome";
 import { BlogHeader } from "./blog-header";
 import { BlogRoadmap } from "./blog-roadmap";
-import { BlogThemeVocab } from "./blog-theme-vocab";
 import { BlogVocabCard } from "./blog-vocab-card";
 import {
   BlogCardEmblem,
@@ -38,9 +37,12 @@ import { DAILY_VOCAB } from "@/lib/shared/blog-daily-vocab";
 import { DAILY_PROVERBS } from "@/lib/shared/blog-daily-proverbs";
 import { socialPath } from "@/lib/shared/social";
 
-// Its code is loaded when someone opens the community, and not before.
+// Its code is loaded when someone opens the community or vocab tab, and not before.
 const SocialScreen = dynamic(() =>
   import("@/components/social/social-screen").then((mod) => mod.SocialScreen),
+);
+const BlogThemeVocab = dynamic(() =>
+  import("./blog-theme-vocab").then((mod) => mod.BlogThemeVocab),
 );
 
 const PAGE_SIZE = 12;
@@ -71,6 +73,8 @@ export function BlogScreen({
   const [selectedDate, setSelectedDate] = useState(null);
   const [showSearch, setShowSearch] = useState(false);
   const [query, setQuery] = useState("");
+  const [fullSearchPosts, setFullSearchPosts] = useState(null);
+  const loadingFullSearchRef = useRef(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [proverbIdx, setProverbIdx] = useState(0);
   const [proverbPaused, setProverbPaused] = useState(false);
@@ -201,23 +205,65 @@ export function BlogScreen({
 
   const {
     categories: blogCategories,
-    posts: fallbackPosts,
     milestones: cefrMilestones,
     tips: quickTips,
-  } = getBlogData(lang);
+  } = useMemo(() => getBlogMetadata(lang), [lang]);
 
-  const rawPosts = initialPosts.length ? initialPosts : fallbackPosts;
-  const localizedPosts = rawPosts.map((post) => localizeBlogPost(post, lang));
+  const rawPosts = initialPosts;
+  const localizedPosts = useMemo(
+    () => rawPosts.map((post) => localizeBlogDocument(post, lang)),
+    [rawPosts, lang],
+  );
   const featured = localizedPosts.find((p) => p.featured) || localizedPosts[0];
 
-  const searchPosts = useMemo(() => createBlogSearch(rawPosts), [rawPosts]);
-  const searchResult = useMemo(() => searchPosts(query), [searchPosts, query]);
   const trimmedQuery = query.trim();
   const isSearching = !!trimmedQuery;
+  useEffect(() => {
+    if (
+      (!showSearch && !isSearching) ||
+      fullSearchPosts ||
+      loadingFullSearchRef.current
+    )
+      return;
+    // Only fetch full bodies if initial listing omitted sectionsVi/sectionsRu
+    if (rawPosts[0]?.sectionsVi?.length) {
+      setFullSearchPosts(rawPosts);
+      return;
+    }
+    loadingFullSearchRef.current = true;
+    fetch("/api/blog?limit=200")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.posts) && data.posts.length) {
+          setFullSearchPosts(data.posts);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        loadingFullSearchRef.current = false;
+      });
+  }, [showSearch, isSearching, fullSearchPosts, rawPosts]);
+
+  const searchCorpus = fullSearchPosts || rawPosts;
+  const searchPosts = useMemo(
+    () =>
+      showSearch || isSearching
+        ? createBlogSearch(searchCorpus)
+        : () => ({ posts: [], terms: [] }),
+    [showSearch, isSearching, searchCorpus],
+  );
+  const searchResult = useMemo(
+    () => (isSearching ? searchPosts(query) : { posts: [], terms: [] }),
+    [isSearching, searchPosts, query],
+  );
   const searchTerms = isSearching ? searchResult.terms : [];
-  const foundPosts = isSearching
-    ? searchResult.posts.map((post) => localizeBlogPost(post, lang))
-    : localizedPosts;
+  const foundPosts = useMemo(
+    () =>
+      isSearching
+        ? searchResult.posts.map((post) => localizeBlogDocument(post, lang))
+        : localizedPosts,
+    [isSearching, searchResult.posts, lang, localizedPosts],
+  );
   const countByCategory = (posts) =>
     posts.reduce(
       (acc, item) => {

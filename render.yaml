@@ -18,10 +18,26 @@ services:
         sync: false
       - key: MONGODB_PASSWORD
         sync: false
+      - key: MONGODB_HOST
+        value: cluster0.48ebnyh.mongodb.net
+      - key: MONGODB_DB
+        value: russian_trainer
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
+      - key: CHAT_STORAGE_MB
+        value: "200"
+      - key: SOCIAL_STORAGE_MB
+        value: "100"
       - key: OPENAI_API_KEY
         sync: false
       - key: OPENAI_MODEL
         value: gpt-4.1-mini
+      - key: EXAM_SECRET
+        sync: false
+      - key: RECOVERY_KEY
+        sync: false
+      - key: SETUP_TOKEN
+        sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET

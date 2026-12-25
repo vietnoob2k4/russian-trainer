@@ -81,7 +81,10 @@ test("reject malformed options, tokens, answers, origins and unavailable AI", as
 });
 test("AI generated exam is sealed, free-text grading accepts alternatives and rejects tampering", async () => {
   const originalFetch = globalThis.fetch;
-  const env = { OPENAI_API_KEY: "unit-test-secret-not-real" };
+  const env = {
+    OPENAI_API_KEY: "unit-test-secret-not-real",
+    EXAM_SECRET: "test-session-secret",
+  };
   globalThis.fetch = async (url, opts) => {
     assert.equal(url, "https://api.openai.com/v1/responses");
     const request = JSON.parse(opts.body);
@@ -168,7 +171,7 @@ test("network failure preserves retry and returns readable error", async () => {
     const r = await call(
       "/api/exam",
       { ...config, mode: "ai" },
-      { OPENAI_API_KEY: "unit-test-only" },
+      { OPENAI_API_KEY: "unit-test-only", EXAM_SECRET: "test-session-secret" },
     );
     assert.equal(r.status, 500);
     assert.match((await r.json()).error, /giới hạn tốc độ/);

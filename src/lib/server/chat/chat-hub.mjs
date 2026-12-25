@@ -1,12 +1,13 @@
 import { canMessage, hasPermissions } from "../../shared/permissions.js";
+import { pairKey } from "../http/input.mjs";
 
 const RECHECK_MS = 25000;
 const MAX_SOCKETS_PER_USER = 20;
+const VISIBLE_WINDOW_MS = 10000;
+const MAX_VISIBLE_EVENTS = 6;
 // Setting up a call takes a few dozen signals per person in it.
 const SIGNAL_WINDOW_MS = 10000;
 const MAX_SIGNALS = 600;
-
-const pairOf = (a, b) => [a, b].sort().join(":");
 
 /**
  * Live Socket.IO connections of this process. They carry events from the
@@ -21,6 +22,33 @@ export function createChatHub({ recheckMs = RECHECK_MS, now = Date.now } = {}) {
   const blocked = new Set();
   const goneListeners = new Set();
   let onSignal = () => {};
+  // One shared interval revalidates connected sessions instead of one timer per socket.
+  const recheckTimer = setInterval(async () => {
+    const groups = new Map();
+    for (const own of online.values()) {
+      for (const socket of own) {
+        const key = socket.data.sessionKey || socket.id;
+        const list = groups.get(key) || [];
+        list.push(socket);
+        groups.set(key, list);
+      }
+    }
+    await Promise.all(
+      [...groups.values()].map(async (sockets) => {
+        try {
+          const current = await sockets[0].data.reload();
+          if (hasPermissions(current, ["CHAT_USE"])) {
+            for (const socket of sockets) socket.data.user = current;
+          } else {
+            for (const socket of sockets) socket.disconnect(true);
+          }
+        } catch {
+          /* Database hiccup: keep sockets and ask again next time. */
+        }
+      }),
+    );
+  }, recheckMs);
+  recheckTimer.unref?.();
 
   /** People count as online while one of their tabs is in view. */
   const isWatching = (userId) =>
@@ -29,7 +57,7 @@ export function createChatHub({ recheckMs = RECHECK_MS, now = Date.now } = {}) {
   function announce(user, isOnline, activeAt = null) {
     if (invisible.has(user.id)) return;
     for (const [userId, own] of online) {
-      if (invisible.has(userId) || blocked.has(pairOf(userId, user.id)))
+      if (invisible.has(userId) || blocked.has(pairKey(userId, user.id)))
         continue;
       for (const socket of own)
         if (canMessage(socket.data.user, user))
@@ -82,21 +110,20 @@ export function createChatHub({ recheckMs = RECHECK_MS, now = Date.now } = {}) {
         data.visible = visible;
       });
     show(hidden !== true);
-    socket.on("visible", (visible) => show(visible === true));
-    relaySignals(socket);
-    // A socket outlives the session that was allowed to open it.
-    const timer = setInterval(async () => {
-      try {
-        const current = await reload();
-        if (hasPermissions(current, ["CHAT_USE"])) data.user = current;
-        else socket.disconnect(true);
-      } catch {
-        /* Database hiccup: keep the socket and ask again next time. */
+    let visibleWindowEnd = 0;
+    let visibleEvents = 0;
+    socket.on("visible", (visible) => {
+      const nextVisible = visible === true;
+      if (nextVisible === data.visible) return;
+      if (now() > visibleWindowEnd) {
+        visibleWindowEnd = now() + VISIBLE_WINDOW_MS;
+        visibleEvents = 0;
       }
-    }, recheckMs);
-    timer.unref?.();
+      if (++visibleEvents > MAX_VISIBLE_EVENTS) return;
+      show(nextVisible);
+    });
+    relaySignals(socket);
     socket.on("disconnect", () => {
-      clearInterval(timer);
       track(data.user, () => own.delete(socket));
       if (!own.size) online.delete(user.id);
       for (const listener of goneListeners) listener(user.id, data.client);
@@ -104,7 +131,7 @@ export function createChatHub({ recheckMs = RECHECK_MS, now = Date.now } = {}) {
   }
 
   const setBlocked = (a, b, isBlocked) =>
-    blocked[isBlocked ? "add" : "delete"](pairOf(a, b));
+    blocked[isBlocked ? "add" : "delete"](pairKey(a, b));
 
   return {
     isOnline: (userId) => !invisible.has(userId) && isWatching(userId),
@@ -120,6 +147,7 @@ export function createChatHub({ recheckMs = RECHECK_MS, now = Date.now } = {}) {
         (socket) => socket.data.client === client,
       ),
     setBlocked,
+    isBlocked: (a, b) => blocked.has(pairKey(a, b)),
     setInvisible(user, isInvisible) {
       if (isInvisible) {
         announce(user, false);
@@ -145,8 +173,8 @@ export function createChatHub({ recheckMs = RECHECK_MS, now = Date.now } = {}) {
           const session = await authenticate(socket.request);
           if (!hasPermissions(session?.user, ["CHAT_USE"]))
             return next(new Error("FORBIDDEN"));
-          const { user, reload } = session;
-          Object.assign(socket.data, { user, reload });
+          const { user, reload, sessionKey } = session;
+          Object.assign(socket.data, { user, reload, sessionKey });
           if (session.invisible) invisible.add(user.id);
           for (const other of session.blocked || [])
             setBlocked(user.id, other, true);
@@ -158,6 +186,7 @@ export function createChatHub({ recheckMs = RECHECK_MS, now = Date.now } = {}) {
       io.on("connection", add);
     },
     close() {
+      clearInterval(recheckTimer);
       for (const own of [...online.values()])
         for (const socket of [...own]) socket.disconnect(true);
     },

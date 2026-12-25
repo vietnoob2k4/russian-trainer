@@ -7,10 +7,11 @@ import { useRussoTheme } from "@/lib/client/theme";
 import { SEASONS, SeasonArt } from "@/components/ui/season-art";
 import { speakRussian } from "@/lib/client/speech";
 import { DAILY_VOCAB } from "@/lib/shared/blog-daily-vocab";
-import { themeVocabFor } from "@/lib/shared/blog-theme-vocab";
+import { themeVocabCountFor } from "@/lib/shared/blog-meta";
 import { pick } from "@/lib/shared/i18n";
 import { isAdminWorkspaceUser } from "@/lib/shared/permissions";
 import { BlogMiniCalendar } from "./blog-calendar";
+export { BlogCtaArtwork } from "./blog-cta-artwork";
 
 const CATEGORY_COLORS = {
   pronunciation: "#c44638",
@@ -493,40 +494,6 @@ export function BlogCardEmblem({ category, index, isXhcn }) {
 }
 
 /**
- * Background artwork for the bottom CTA banner in XHCN 70s mode.
- */
-export function BlogCtaArtwork({ isXhcn }) {
-  if (!isXhcn) return null;
-  return (
-    <svg
-      className="blog-cta-art"
-      viewBox="0 0 220 170"
-      fill="none"
-      aria-hidden="true"
-    >
-      <polygon
-        points="110,16 116,32 133,32 119,42 124,58 110,48 96,58 101,42 87,32 104,32"
-        fill="#FFD24C"
-      />
-      <ellipse
-        cx="110"
-        cy="100"
-        rx="78"
-        ry="28"
-        transform="rotate(-18 110 100)"
-        stroke="#FFD24C"
-        strokeWidth="2"
-        strokeDasharray="6 4"
-      />
-      <path d="M110 56L122 158H98L110 56Z" stroke="#FFD24C" strokeWidth="2" />
-      <text x="92" y="114" fill="#FFD24C" fontSize="34">
-        ☭
-      </text>
-    </svg>
-  );
-}
-
-/**
  * Left sticky side banner adapting between Normal Editorial and XHCN 1970s modes.
  */
 export function BlogStickyLeft({
@@ -538,7 +505,7 @@ export function BlogStickyLeft({
   const theme = useRussoTheme();
   const season = SEASONS[theme];
   const [wordIndex, setWordIndex] = useState(0);
-  const vocabCount = DAILY_VOCAB.length + themeVocabFor(theme).words.length;
+  const vocabCount = DAILY_VOCAB.length + themeVocabCountFor(theme);
 
   useEffect(() => {
     if (DAILY_VOCAB.length <= 1) return;

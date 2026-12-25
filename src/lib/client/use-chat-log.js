@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useChat } from "@/providers/chat-provider";
+import { registerFileQueries } from "./chat-media";
 import {
   aroundPage,
   emptyLog,
@@ -32,6 +33,7 @@ export function useChatLog(id) {
       loading.current = true;
       try {
         const page = await act("messages", { with: id, ...range });
+        if (page?.fileQueries) registerFileQueries("chat", page.fileQueries);
         setLog((old) => put(old, page));
         setError("");
         return page;
@@ -53,6 +55,7 @@ export function useChatLog(id) {
     act("messages", { with: id })
       .then((page) => {
         if (cancelled) return;
+        if (page?.fileQueries) registerFileQueries("chat", page.fileQueries);
         setLog((old) => withLatest(old, page));
         setError("");
       })

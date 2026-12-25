@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/chat-thread.css";
 import { useTrainer } from "@/providers/trainer-provider";
 import { useChat } from "@/providers/chat-provider";
 import { pick } from "@/lib/shared/i18n";

@@ -1,13 +1,19 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useTrainer } from "@/providers/trainer-provider";
 import { useChat } from "@/providers/chat-provider";
 import { pick } from "@/lib/shared/i18n";
 import { ChatIcon } from "./chat-icon";
-import { ChatPeople } from "./chat-people";
-import { ChatThread } from "./chat-thread";
+
+const ChatPeople = dynamic(() =>
+  import("./chat-people").then((m) => m.ChatPeople),
+);
+const ChatThread = dynamic(() =>
+  import("./chat-thread").then((m) => m.ChatThread),
+);
 
 /** Floating chat on every page except the full chat page. */
 export function ChatWidget() {

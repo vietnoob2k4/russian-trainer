@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useEffectEvent,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -311,35 +312,51 @@ export function CallProvider({ children }) {
     }
   }
 
-  return (
-    <CallContext.Provider
-      value={{
-        /** The conversation whose call this tab is in. */
-        person,
-        current,
-        call,
-        isAlone,
-        peers,
-        media,
-        picture,
-        incoming,
-        canTurn: canTurn && media.video,
-        isMirrored: !media.screen && media.facing === "user",
-        enter,
-        leave,
-        decline(chat) {
-          setDismissed(chat.call.id);
-          act("call-decline", { with: chat.id }).catch(() => {});
-        },
-        toggleCamera,
-        turnCamera,
-        toggleMicrophone,
-        toggleScreen,
-      }}
-    >
-      {children}
-    </CallContext.Provider>
+  const value = useMemo(
+    () => ({
+      /** The conversation whose call this tab is in. */
+      person,
+      current,
+      call,
+      isAlone,
+      peers,
+      media,
+      picture,
+      incoming,
+      canTurn: canTurn && media.video,
+      isMirrored: !media.screen && media.facing === "user",
+      enter,
+      leave,
+      decline(chat) {
+        setDismissed(chat.call.id);
+        act("call-decline", { with: chat.id }).catch(() => {});
+      },
+      toggleCamera,
+      turnCamera,
+      toggleMicrophone,
+      toggleScreen,
+    }),
+    [
+      person,
+      current,
+      call,
+      isAlone,
+      peers,
+      media,
+      picture,
+      incoming,
+      canTurn,
+      enter,
+      leave,
+      act,
+      toggleCamera,
+      turnCamera,
+      toggleMicrophone,
+      toggleScreen,
+    ],
   );
+
+  return <CallContext.Provider value={value}>{children}</CallContext.Provider>;
 }
 
 const othersIn = (call, client) =>

@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/admin.css";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -24,270 +25,13 @@ import {
   landingPathFor,
   roleName,
 } from "@/lib/shared/permissions";
+import { buildFallbackModules } from "@/lib/shared/admin-menu";
 import { pick } from "@/lib/shared/i18n";
 import { MenuIcon } from "./menu-icons";
 import { MenuSearch, searchMenu } from "./menu-search";
 import { MenuEdge, useMenuSize } from "./menu-size";
 
-const FALLBACK_MODULES = [
-  {
-    id: "mod-overview",
-    code: "OVERVIEW",
-    name: "Tổng quan & Thống kê",
-    nameRu: "Статистика и обзор",
-    icon: "chart",
-    operations: [
-      {
-        id: "op-overview-view",
-        code: "OVERVIEW_DASHBOARD",
-        name: "Thống kê tổng quan",
-        nameRu: "Сводка и графики",
-        permissionCode: "OVERVIEW_VIEW",
-        url: "/admin",
-      },
-    ],
-  },
-  {
-    id: "mod-users-access",
-    code: "USERS_ACCESS",
-    name: "Người dùng & Phân quyền",
-    nameRu: "Пользователи и доступ",
-    icon: "users",
-    operations: [
-      {
-        id: "op-users-list",
-        code: "USER_LIST",
-        name: "Người dùng",
-        nameRu: "Пользователи",
-        permissionCode: "USER_VIEW",
-        url: "/admin/users",
-      },
-      {
-        id: "op-roles-user-role",
-        code: "USER_ROLE_MANAGE",
-        name: "Vai trò & User-Role",
-        nameRu: "Роли и права",
-        permissionCode: "ROLE_VIEW",
-        url: "/admin/roles",
-      },
-      {
-        id: "op-modules-manage",
-        code: "MODULE_MANAGE",
-        name: "Quản lý Module",
-        nameRu: "Модули меню",
-        permissionCode: "ROLE_VIEW",
-        url: "/admin/modules",
-      },
-      {
-        id: "op-operations-manage",
-        code: "OPERATION_MANAGE",
-        name: "Quản lý Chức năng",
-        nameRu: "Операции меню",
-        permissionCode: "ROLE_VIEW",
-        url: "/admin/operations",
-      },
-      {
-        id: "op-users-activity",
-        code: "USER_ACTIVITY_LOG",
-        name: "Nhật ký sử dụng",
-        nameRu: "Журнал использования",
-        permissionCode: "USER_ACTIVITY",
-        url: "/admin/activity",
-      },
-    ],
-  },
-  {
-    id: "mod-exercises",
-    code: "EXERCISES",
-    name: "Quản lý bài tập",
-    nameRu: "Задания и тесты",
-    icon: "exercises",
-    operations: [
-      {
-        id: "op-exercises-list",
-        code: "EXERCISE_EXAMS",
-        name: "Bộ bài tập",
-        nameRu: "Тесты и наборы",
-        permissionCode: "EXAM_VIEW",
-        url: "/admin/exercises",
-      },
-      {
-        id: "op-questions-bank",
-        code: "EXERCISE_QUESTIONS",
-        name: "Ngân hàng câu hỏi",
-        nameRu: "Банк вопросов",
-        permissionCode: "QUESTION_VIEW",
-        url: "/admin/exercises?tab=questions",
-      },
-    ],
-  },
-  {
-    id: "mod-classes",
-    code: "CLASSES",
-    name: "Lớp học & Giao bài",
-    nameRu: "Классы и задания",
-    icon: "users",
-    operations: [
-      {
-        id: "op-classes-list",
-        code: "CLASS_LIST",
-        name: "Quản lý lớp học",
-        nameRu: "Мои классы",
-        permissionCode: "CLASS_VIEW",
-        url: "/admin/classes",
-      },
-      {
-        id: "op-classes-assign",
-        code: "CLASS_ASSIGNMENTS",
-        name: "Giao bài tập",
-        nameRu: "Выдать задание",
-        permissionCode: "ASSIGNMENT_MANAGE",
-        url: "/admin/classes?tab=assignments",
-      },
-    ],
-  },
-  {
-    id: "mod-content",
-    code: "CONTENT",
-    name: "Nội dung & Góp ý",
-    nameRu: "Контент и отзывы",
-    icon: "blog",
-    operations: [
-      {
-        id: "op-posts-moderate",
-        code: "BLOG_POSTS_REVIEW",
-        name: "Duyệt bài viết",
-        nameRu: "Модерация статей",
-        permissionCode: "BLOG_VIEW",
-        url: "/admin/posts",
-      },
-      {
-        id: "op-feedback-list",
-        code: "FEEDBACK_LIST",
-        name: "Góp ý bạn đọc",
-        nameRu: "Отзывы читателей",
-        permissionCode: "FEEDBACK_VIEW",
-        url: "/admin/feedback",
-      },
-    ],
-  },
-  {
-    id: "mod-teaching",
-    code: "LEARNING",
-    name: "Học tập & Luyện thi",
-    nameRu: "Обучение и тесты",
-    icon: "book",
-    operations: [
-      {
-        id: "op-teaching-portal",
-        code: "TEACHING_PORTAL",
-        name: "Trang chính",
-        nameRu: "Главная",
-        permissionCode: "",
-        url: "/portal",
-      },
-      {
-        id: "op-learning-assignments",
-        code: "LEARNING_ASSIGNMENTS",
-        name: "Bài tập được giao",
-        nameRu: "Назначенные задания",
-        permissionCode: "",
-        url: "/assignments",
-      },
-      {
-        id: "op-teaching-practice",
-        code: "TEACHER_PRACTICE",
-        name: "Luyện tập & Tạo đề",
-        nameRu: "Тренировка и тесты",
-        permissionCode: "",
-        url: "/practice",
-      },
-      {
-        id: "op-teaching-library",
-        code: "TEACHER_LIBRARY",
-        name: "Kho đề đã lưu",
-        nameRu: "Банк тестов",
-        permissionCode: "",
-        url: "/library",
-      },
-      {
-        id: "op-teaching-history",
-        code: "LEARNING_HISTORY",
-        name: "Lịch sử làm bài",
-        nameRu: "История попыток",
-        permissionCode: "",
-        url: "/history",
-      },
-      {
-        id: "op-teaching-guide",
-        code: "TEACHER_GUIDE",
-        name: "Cách học hiệu quả",
-        nameRu: "Методика",
-        permissionCode: "",
-        url: "/guide",
-      },
-    ],
-  },
-  {
-    id: "mod-communication",
-    code: "COMMUNICATION",
-    name: "Trao đổi & Tin nhắn",
-    nameRu: "Чат и сообщения",
-    icon: "message",
-    operations: [
-      {
-        id: "op-chat-messages",
-        code: "CHAT_MESSAGES",
-        name: "Tin nhắn trực tuyến",
-        nameRu: "Сообщения",
-        permissionCode: "CHAT_USE",
-        url: "/messages",
-      },
-      {
-        id: "op-user-feedback",
-        code: "USER_FEEDBACK",
-        name: "Góp ý & Phản ánh",
-        nameRu: "Отзывы и обращения",
-        permissionCode: "",
-        url: "/feedback",
-      },
-    ],
-  },
-  {
-    id: "mod-system",
-    code: "SYSTEM_PROFILE",
-    name: "Tài khoản cá nhân",
-    nameRu: "Личный кабинет",
-    icon: "sliders",
-    operations: [
-      {
-        id: "op-profile-view",
-        code: "ADMIN_PROFILE",
-        name: "Thông tin cá nhân",
-        nameRu: "Личный профиль",
-        permissionCode: "",
-        url: "/profile",
-      },
-    ],
-  },
-  {
-    id: "mod-public",
-    code: "PUBLIC",
-    name: "Cổng công khai",
-    nameRu: "Публичный блог",
-    icon: "globe",
-    operations: [
-      {
-        id: "op-blog-public",
-        code: "PUBLIC_BLOG_LINK",
-        name: "Blog tiếng Nga",
-        nameRu: "Блог о русском",
-        permissionCode: "",
-        url: "/",
-      },
-    ],
-  },
-];
+const FALLBACK_MODULES = buildFallbackModules();
 
 function isOperationActive(opUrl, pathname, queryString) {
   if (!opUrl) return false;
@@ -577,7 +321,7 @@ export function AdminShell({ children }) {
   }, [api, user?.permissions]);
 
   const loadMenu = useCallback(() => {
-    if (!user) {
+    if (!user?.id) {
       setMenuModules(null);
       return;
     }
@@ -588,12 +332,15 @@ export function AdminShell({ children }) {
         }
       })
       .catch(() => {});
-  }, [api, user]);
+  }, [api, user?.id]);
 
   useEffect(() => {
     loadPending();
+  }, [loadPending]);
+
+  useEffect(() => {
     loadMenu();
-  }, [loadPending, loadMenu, pathname]);
+  }, [loadMenu]);
 
   useEffect(() => {
     const onPending = () => loadPending();
@@ -915,3 +662,5 @@ export function AdminShell({ children }) {
     </div>
   );
 }
+
+export { AdminShell as AppFrame };

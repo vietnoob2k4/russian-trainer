@@ -6,7 +6,7 @@ import {
   STORY_AUDIENCES,
   STORY_MS,
 } from "../../shared/social.js";
-import { choiceOf, fail, textOf } from "../chat/chat-input.mjs";
+import { choiceOf, fail, textOf } from "../http/input.mjs";
 import {
   canSeeStory,
   limit,

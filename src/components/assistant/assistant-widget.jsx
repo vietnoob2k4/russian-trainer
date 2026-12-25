@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/assistant.css";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";

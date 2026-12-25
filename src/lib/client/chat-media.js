@@ -123,10 +123,31 @@ export function uploadFile(
   });
 }
 
-export const fileUrl = (id) => `/api/chat/files/${id}`;
-export const downloadUrl = (id) => `${fileUrl(id)}?download`;
+const signedQueries = { chat: new Map(), social: new Map() };
+
+export function registerFileQueries(scope, queries) {
+  const store = signedQueries[scope];
+  if (!store || !queries || typeof queries !== "object") return;
+  for (const [id, q] of Object.entries(queries)) {
+    if (typeof q === "string" && q.startsWith("?")) store.set(id, q);
+  }
+  if (store.size > 2000) {
+    const first = store.keys().next().value;
+    if (first !== undefined) store.delete(first);
+  }
+}
+
+export const fileUrl = (id) =>
+  `/api/chat/files/${id}${signedQueries.chat.get(id) || ""}`;
+export const downloadUrl = (id) => {
+  const q = signedQueries.chat.get(id);
+  return q
+    ? `/api/chat/files/${id}${q}&download`
+    : `/api/chat/files/${id}?download`;
+};
 /** A picture or video of the community, which has files of its own. */
-export const postFileUrl = (id) => `/api/social/files/${id}`;
+export const postFileUrl = (id) =>
+  `/api/social/files/${id}${signedQueries.social.get(id) || ""}`;
 
 /** Why the microphone or camera could not be used. */
 export function deviceError(error, lang) {

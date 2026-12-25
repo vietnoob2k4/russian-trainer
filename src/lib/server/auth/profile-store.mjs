@@ -3,10 +3,9 @@ import {
   resolveAvatarFrame,
 } from "../../shared/avatar-frames.js";
 
-const fail = (message, status = 400) =>
-  Object.assign(new Error(message), { status });
-
-export const PROFILE_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
+import { LEVELS as PROFILE_LEVELS } from "../../shared/exercise-types.js";
+import { fail } from "../http/errors.mjs";
+export { PROFILE_LEVELS };
 export const AVATAR_COLORS = ["crimson", "forest", "gold", "slate", "plum"];
 export { AVATAR_FRAME_IDS };
 
@@ -106,10 +105,14 @@ export function createProfileStore(db, now = Date.now) {
       );
     },
 
-    async saveProfile(userId, body) {
+    async saveProfile(userId, body, { trusted = false } = {}) {
       if (!userId) throw fail("Chưa xác định tài khoản.", 401);
       if (!body || typeof body !== "object" || Array.isArray(body)) {
         throw fail("Dữ liệu hồ sơ không hợp lệ.", 400);
+      }
+      if (!trusted) {
+        const { avatarUrl: _u, avatarPublicId: _p, ...rest } = body;
+        body = rest;
       }
 
       const existing = await this.getProfile(userId);

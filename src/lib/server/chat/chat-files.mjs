@@ -1,12 +1,71 @@
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { MAX_FILE_BYTES } from "../../shared/chat.js";
 import { readBytes } from "../http/read-bytes.mjs";
 import { fail } from "./chat-input.mjs";
 
 const CHUNK = 4 * 1024 * 1024;
+const STREAM_CHUNK = 255 * 1024;
+const FILE_SIG_TTL_MS = 60 * 60 * 1000;
 // Uploads that are never sent disappear after a day.
 const PENDING_MS = 24 * 60 * 60 * 1000;
+const MAX_CONCURRENT_UPLOADS = 2;
 export const DEFAULT_STORAGE_MB = 200;
+const activeUploads = new Map();
+
+export function signFileQuery(
+  scope,
+  fileId,
+  viewerId,
+  secret,
+  nowMs = Date.now(),
+) {
+  if (!secret || !/^[0-9a-f]{32}$/.test(fileId)) return "";
+  const exp = Math.floor((nowMs + FILE_SIG_TTL_MS) / 1000);
+  const sig = createHmac("sha256", secret)
+    .update(`${scope}:${fileId}:${viewerId || "guest"}:${exp}`)
+    .digest("base64url");
+  return `?exp=${exp}&sig=${sig}`;
+}
+
+export function hasValidFileSignature(
+  scope,
+  fileId,
+  viewerId,
+  requestUrl,
+  secret,
+  nowMs = Date.now(),
+) {
+  if (!secret || !/^[0-9a-f]{32}$/.test(fileId)) return false;
+  const params = new URL(requestUrl).searchParams;
+  const exp = Number(params.get("exp"));
+  const sig = params.get("sig") || "";
+  if (!Number.isInteger(exp) || exp * 1000 <= nowMs || !sig) return false;
+  const expected = createHmac("sha256", secret)
+    .update(`${scope}:${fileId}:${viewerId || "guest"}:${exp}`)
+    .digest("base64url");
+  return (
+    sig.length === expected.length &&
+    timingSafeEqual(Buffer.from(sig), Buffer.from(expected))
+  );
+}
+
+export async function withUploadSlot(ownerId, task) {
+  const count = activeUploads.get(ownerId) || 0;
+  if (count >= MAX_CONCURRENT_UPLOADS) {
+    throw fail(
+      "Bạn đang tải lên quá nhiều tệp cùng lúc. Hãy chờ hoàn tất.",
+      429,
+    );
+  }
+  activeUploads.set(ownerId, count + 1);
+  try {
+    return await task();
+  } finally {
+    const left = (activeUploads.get(ownerId) || 1) - 1;
+    if (left <= 0) activeUploads.delete(ownerId);
+    else activeUploads.set(ownerId, left);
+  }
+}
 
 const ascii = (bytes, start, end) =>
   bytes.subarray(start, end).toString("latin1");
@@ -48,7 +107,15 @@ export function sniffFile(bytes, claimed = "") {
   return { kind: "file", mime: "application/octet-stream" };
 }
 
-const publicFile = ({ _id, uses, ownerId, expiresAt, createdAt, ...file }) => ({
+const publicFile = ({
+  _id,
+  uses,
+  ownerId,
+  expiresAt,
+  createdAt,
+  chunkSize,
+  ...file
+}) => ({
   id: _id,
   ...file,
 });
@@ -72,21 +139,38 @@ export function createChatFiles(
 ) {
   const files = db.collection(`${name}_files`);
   const chunks = db.collection(`${name}_file_chunks`);
+  let totalBytesCache = null; // { value, at }
 
   async function sizeOf($match) {
+    const isGlobal = Object.keys($match).length === 0;
+    if (isGlobal && totalBytesCache && now() - totalBytesCache.at < 60000) {
+      return totalBytesCache.value;
+    }
     const [stored] = await files
       .aggregate([
         { $match },
         { $group: { _id: null, total: { $sum: "$size" } } },
       ])
       .toArray();
-    return stored?.total || 0;
+    const total = stored?.total || 0;
+    if (isGlobal) totalBytesCache = { value: total, at: now() };
+    return total;
   }
 
-  async function drop(ids) {
+  async function drop(ids, droppedBytes = 0) {
     if (!ids.length) return;
     await chunks.deleteMany({ fileId: { $in: ids } });
     await files.deleteMany({ _id: { $in: ids } });
+    if (totalBytesCache) {
+      if (droppedBytes > 0) {
+        totalBytesCache.value = Math.max(
+          0,
+          totalBytesCache.value - droppedBytes,
+        );
+      } else {
+        totalBytesCache = null;
+      }
+    }
   }
 
   /** `null` keeps the files for as long as a message has them. */
@@ -115,7 +199,7 @@ export function createChatFiles(
         (await sizeOf({ ownerId })) + bytes.length > maxPerOwner
       )
         throw fail(
-          `Ảnh và video của bạn đã đạt mức tối đa ${Math.round(maxPerOwner / 1024 / 1024)} MB. Hãy xóa bớt bài cũ.`,
+          `Tệp của bạn đã đạt mức tối đa ${Math.round(maxPerOwner / 1024 / 1024)} MB. Hãy xóa bớt tệp cũ.`,
           507,
         );
       const _id = randomBytes(16).toString("hex");
@@ -126,6 +210,7 @@ export function createChatFiles(
         ...details,
         ...sniffFile(bytes, type),
         size: bytes.length,
+        chunkSize: CHUNK,
         uses: [],
         expiresAt,
         createdAt: new Date(now()),
@@ -140,7 +225,124 @@ export function createChatFiles(
           expiresAt,
         });
       await files.insertOne(file);
+      if (totalBytesCache) totalBytesCache.value += bytes.length;
       return publicFile(file);
+    },
+
+    /** Streams an upload directly into DB chunks without holding the whole file in RAM. */
+    async saveStream(
+      ownerId,
+      bodyStream,
+      { type, ...details },
+      { maxFileBytes = Infinity, acceptSniff } = {},
+    ) {
+      const usedTotal = await sizeOf({});
+      if (usedTotal >= maxBytes) throw fail(fullText, 507);
+      const usedOwner = maxPerOwner < Infinity ? await sizeOf({ ownerId }) : 0;
+      if (maxPerOwner < Infinity && usedOwner >= maxPerOwner) {
+        throw fail(
+          `Tệp của bạn đã đạt mức tối đa ${Math.round(maxPerOwner / 1024 / 1024)} MB. Hãy xóa bớt tệp cũ.`,
+          507,
+        );
+      }
+      if (!bodyStream) throw fail("Tệp không có nội dung.");
+
+      const _id = randomBytes(16).toString("hex");
+      const expiresAt = new Date(now() + PENDING_MS);
+      const reader = bodyStream.getReader();
+      let pending = [];
+      let pendingLen = 0;
+      let chunkIndex = 0;
+      let totalSize = 0;
+      let sniffed = null;
+      let insertedAny = false;
+
+      const flushChunk = async (buf) => {
+        insertedAny = true;
+        await chunks.insertOne({
+          _id: `${_id}:${chunkIndex}`,
+          fileId: _id,
+          index: chunkIndex,
+          data: buf,
+          expiresAt,
+        });
+        chunkIndex++;
+      };
+
+      const checkSniff = (headBytes) => {
+        if (sniffed) return;
+        sniffed = sniffFile(headBytes, type);
+        if (acceptSniff && !acceptSniff(sniffed)) {
+          throw fail("Chỉ đăng được ảnh và video.");
+        }
+      };
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!value?.length) continue;
+          const part = Buffer.from(
+            value.buffer,
+            value.byteOffset,
+            value.byteLength,
+          );
+          totalSize += part.length;
+          if (totalSize > maxFileBytes) {
+            throw fail(`Mỗi tệp tối đa ${maxFileBytes / 1024 / 1024} MB.`, 413);
+          }
+          if (usedTotal + totalSize > maxBytes) throw fail(fullText, 507);
+          if (maxPerOwner < Infinity && usedOwner + totalSize > maxPerOwner) {
+            throw fail(
+              `Tệp của bạn đã đạt mức tối đa ${Math.round(maxPerOwner / 1024 / 1024)} MB. Hãy xóa bớt tệp cũ.`,
+              507,
+            );
+          }
+          pending.push(part);
+          pendingLen += part.length;
+          if (!sniffed && pendingLen >= 12) {
+            const combined = Buffer.concat(pending, pendingLen);
+            checkSniff(combined.subarray(0, 12));
+            pending = [combined];
+          }
+          while (pendingLen >= STREAM_CHUNK) {
+            const combined =
+              pending.length === 1
+                ? pending[0]
+                : Buffer.concat(pending, pendingLen);
+            await flushChunk(combined.subarray(0, STREAM_CHUNK));
+            const rest = combined.subarray(STREAM_CHUNK);
+            pending = rest.length ? [rest] : [];
+            pendingLen = rest.length;
+          }
+        }
+        if (totalSize === 0) throw fail("Tệp không có nội dung.");
+        const tail = pendingLen
+          ? Buffer.concat(pending, pendingLen)
+          : Buffer.alloc(0);
+        if (!sniffed) checkSniff(tail.subarray(0, 12));
+        if (tail.length) await flushChunk(tail);
+        const file = {
+          _id,
+          ownerId,
+          ...details,
+          ...sniffed,
+          size: totalSize,
+          chunkSize: STREAM_CHUNK,
+          uses: [],
+          expiresAt,
+          createdAt: new Date(now()),
+        };
+        await files.insertOne(file);
+        if (totalBytesCache) totalBytesCache.value += totalSize;
+        return publicFile(file);
+      } catch (error) {
+        await reader.cancel().catch(() => {});
+        if (insertedAny) {
+          await chunks.deleteMany({ fileId: _id }).catch(() => {});
+        }
+        throw error;
+      }
     },
 
     /** Uploads of `ownerId` that no message has yet, in the order asked. */
@@ -178,24 +380,27 @@ export function createChatFiles(
       const unused = await files
         .find({ _id: { $in: ids }, uses: { $size: 0 } })
         .toArray();
-      await drop(unused.map((row) => row._id));
+      await drop(
+        unused.map((row) => row._id),
+        unused.reduce((sum, row) => sum + (row.size || 0), 0),
+      );
     },
 
     find: (id) => files.findOne({ _id: id }),
 
     /** Bytes `start` to `end` of a file, both included, piece by piece. */
-    stream(id, start, end) {
+    stream(id, start, end, chunkSize = CHUNK) {
       let position = start;
       return new ReadableStream({
         async pull(controller) {
-          const index = Math.floor(position / CHUNK);
+          const index = Math.floor(position / chunkSize);
           const piece = await chunks.findOne({ _id: `${id}:${index}` });
           if (!piece) throw new Error("Missing part of a file");
-          const from = index * CHUNK;
+          const from = index * chunkSize;
           // The driver returns its own Binary type, with the bytes as value().
           const bytes = piece.data.value?.() ?? piece.data;
           controller.enqueue(bytes.subarray(position - from, end + 1 - from));
-          position = from + CHUNK;
+          position = from + chunkSize;
           if (position > end) controller.close();
         },
       });
@@ -218,14 +423,11 @@ function fileNameOf(value) {
   return name.slice(0, MAX_NAME - extension.length) + extension;
 }
 
-/** Reads one file as the body of a request; the query says what it is. */
-export async function receiveFile(request, maxBytes) {
+/** Parses upload metadata from the request query without reading the body. */
+export function receiveFileDetails(request) {
   const query = new URL(request.url).searchParams;
   const name = fileNameOf(query.get("name"));
   if (PROGRAMS.test(name)) throw fail("Không gửi được tệp chương trình.");
-  const bytes = await readBytes(request, maxBytes);
-  if (!bytes) throw fail(`Mỗi tệp tối đa ${maxBytes / 1024 / 1024} MB.`, 413);
-  if (!bytes.length) throw fail("Tệp không có nội dung.");
   // Only for laying out the page before the file itself has loaded.
   const details = { name, type: query.get("type") || "" };
   for (const [key, max] of [
@@ -238,16 +440,30 @@ export async function receiveFile(request, maxBytes) {
   }
   const peaks = query.get("peaks") || "";
   if (/^\d{1,60}$/.test(peaks)) details.peaks = peaks;
+  return details;
+}
+
+/** Reads one file as the body of a request; the query says what it is. */
+export async function receiveFile(request, maxBytes) {
+  const details = receiveFileDetails(request);
+  const bytes = await readBytes(request, maxBytes);
+  if (!bytes) throw fail(`Mỗi tệp tối đa ${maxBytes / 1024 / 1024} MB.`, 413);
+  if (!bytes.length) throw fail("Tệp không có nội dung.");
   return { bytes, details };
 }
 
 export async function uploadFile(ctx, request) {
   if (ctx.limited("upload"))
     throw fail("Bạn tải tệp lên quá nhanh. Hãy chờ một phút.", 429);
-  const { bytes, details } = await receiveFile(request, MAX_FILE_BYTES);
-  return {
-    file: await ctx.connection.chatFiles.save(ctx.user.id, bytes, details),
-  };
+  const details = receiveFileDetails(request);
+  return withUploadSlot(ctx.user.id, async () => ({
+    file: await ctx.connection.chatFiles.saveStream(
+      ctx.user.id,
+      request.body,
+      details,
+      { maxFileBytes: MAX_FILE_BYTES },
+    ),
+  }));
 }
 
 /** The bytes asked for in a Range header: null for all, false if impossible. */
@@ -260,11 +476,21 @@ function rangeOf(header, size) {
 }
 
 /** Sends a file to someone who has it in one of their conversations. */
-export async function downloadFile({ connection, user }, request, id) {
+export async function downloadFile(ctx, request, id) {
+  const { connection, user, fileSecret, now = Date.now } = ctx;
   const { chat, chatFiles } = connection;
   const file = /^[0-9a-f]{32}$/.test(id) ? await chatFiles.find(id) : null;
+  if (!file) throw fail("Không tìm thấy tệp.", 404);
+  const signedOk = hasValidFileSignature(
+    "chat",
+    id,
+    user.id,
+    request.url,
+    fileSecret,
+    now(),
+  );
   const mayOpen =
-    file &&
+    signedOk ||
     (file.uses.length
       ? await chat.isInAny(
           file.uses.map((use) => use.conversationId),
@@ -277,7 +503,7 @@ export async function downloadFile({ connection, user }, request, id) {
 
 /** The answer with a stored file, or the part of it that was asked for. */
 export function sendFile(store, file, request) {
-  const { _id: id, size, mime, kind, name } = file;
+  const { _id: id, size, mime, kind, name, chunkSize } = file;
   const range = rangeOf(request.headers.get("range"), size);
   if (range === false)
     return new Response(null, {
@@ -287,7 +513,7 @@ export function sendFile(store, file, request) {
   const { start, end } = range || { start: 0, end: size - 1 };
   const isDownload =
     kind === "file" || new URL(request.url).searchParams.has("download");
-  return new Response(store.stream(id, start, end), {
+  return new Response(store.stream(id, start, end, chunkSize), {
     status: range ? 206 : 200,
     headers: {
       "Content-Type": mime,
@@ -295,7 +521,7 @@ export function sendFile(store, file, request) {
       "Content-Disposition": `${isDownload ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`,
       ...(range ? { "Content-Range": `bytes ${start}-${end}/${size}` } : {}),
       "Accept-Ranges": "bytes",
-      "Cache-Control": "private, max-age=3600",
+      "Cache-Control": "private, max-age=31536000, immutable",
       // Files come from other people: never run anything in them.
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",

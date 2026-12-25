@@ -1,20 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { LEVELS } from "../../shared/exercise-types.js";
 import { isTeacherRoleCode } from "../../shared/permissions.js";
+import { fold as foldText } from "../../shared/text-match.js";
 import { ownerOf } from "../db/owner.mjs";
-
-const fail = (message, status = 400) =>
-  Object.assign(new Error(message), { status });
-
-const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
-
-function foldText(value) {
-  return String(value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
-    .toLowerCase()
-    .trim();
-}
+import { fail } from "../http/errors.mjs";
 
 function validLevel(raw, fallback = "A1") {
   const lvl = typeof raw === "string" ? raw.trim().toUpperCase() : "";
@@ -44,13 +33,19 @@ export function createClassStore(db, now = Date.now) {
   const examsCol = db.collection("exams");
   const attemptsCol = db.collection("attempts");
   const profilesCol = db.collection("user_profiles");
+  let nameMapCache = null; // { map, at }
 
   async function loadNameMap() {
+    if (nameMapCache && now() - nameMapCache.at < 30000) {
+      return nameMapCache.map;
+    }
     const docs = await profilesCol
       .find({}, { projection: { _id: 0, userId: 1, fullName: 1 } })
       .toArray()
       .catch(() => []);
-    return new Map(docs.map((d) => [d.userId, d.fullName || ""]));
+    const map = new Map(docs.map((d) => [d.userId, d.fullName || ""]));
+    nameMapCache = { map, at: now() };
+    return map;
   }
 
   function sanitizeStudentIds(rawIds, users = []) {
@@ -75,6 +70,7 @@ export function createClassStore(db, now = Date.now) {
         classroomsCol.createIndex({ teacherId: 1, createdAt: -1 }),
         classroomsCol.createIndex({ studentIds: 1 }),
         assignmentsCol.createIndex({ classId: 1, createdAt: -1 }),
+        assignmentsCol.createIndex({ dueAt: 1 }),
       ]);
     },
 
@@ -275,36 +271,46 @@ export function createClassStore(db, now = Date.now) {
         );
 
         const owners = students.map((s) => ownerOf(s.id));
-        const attemptDocs = owners.length
-          ? await attemptsCol
-              .find(
-                { owner: { $in: owners } },
-                {
-                  projection: {
-                    _id: 1,
-                    owner: 1,
-                    "exam.examId": 1,
-                    "result.score": 1,
-                    completedAt: 1,
+        const examIds = [
+          ...new Set(assignments.map((a) => a.examId).filter(Boolean)),
+        ];
+        const attemptDocs =
+          owners.length && examIds.length
+            ? await attemptsCol
+                .find(
+                  { owner: { $in: owners }, "exam.examId": { $in: examIds } },
+                  {
+                    projection: {
+                      _id: 1,
+                      owner: 1,
+                      "exam.examId": 1,
+                      "result.score": 1,
+                      completedAt: 1,
+                    },
                   },
-                },
-              )
-              .toArray()
-          : [];
+                )
+                .toArray()
+            : [];
+        const attemptsByKey = new Map();
+        for (const att of attemptDocs) {
+          const k = `${att.owner}:${att.exam?.examId || ""}`;
+          const list = attemptsByKey.get(k);
+          if (list) list.push(att);
+          else attemptsByKey.set(k, [att]);
+        }
+        for (const list of attemptsByKey.values()) {
+          list.sort(
+            (x, y) =>
+              new Date(y.completedAt || 0).getTime() -
+              new Date(x.completedAt || 0).getTime(),
+          );
+        }
 
         const enrichedAssignments = assignments.map((a) => {
           const submissions = students.map((st) => {
             const ownerKey = ownerOf(st.id);
-            const matches = attemptDocs
-              .filter(
-                (att) =>
-                  att.owner === ownerKey && att.exam?.examId === a.examId,
-              )
-              .sort(
-                (x, y) =>
-                  new Date(y.completedAt || 0).getTime() -
-                  new Date(x.completedAt || 0).getTime(),
-              );
+            const matches =
+              attemptsByKey.get(`${ownerKey}:${a.examId || ""}`) || [];
             const bestScore = matches.reduce(
               (best, att) =>
                 Number.isFinite(att.result?.score) &&

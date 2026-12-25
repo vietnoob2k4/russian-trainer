@@ -1,4 +1,9 @@
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
 import { landingPathFor } from "../../shared/permissions.js";
 import { publicOrigin } from "../http/request-origin.mjs";
 import {
@@ -53,7 +58,13 @@ export function createGoogleLogin({ env, now, secret }) {
     const [payload, signature] = (cookieValue(request, COOKIE) || "").split(
       ".",
     );
-    if (!payload || signature !== sign(payload)) return null;
+    if (!payload || !signature) return null;
+    const expected = sign(payload);
+    if (
+      signature.length !== expected.length ||
+      !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))
+    )
+      return null;
     const flow = JSON.parse(Buffer.from(payload, "base64url").toString());
     return flow.expires > now() ? flow : null;
   }

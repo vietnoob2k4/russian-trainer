@@ -7,13 +7,14 @@ import { fail } from "./chat-input.mjs";
  * that person. Requests name people and groups, never the stored key of a
  * conversation, so nobody can ask for one that is not their own.
  */
-export async function openChat({ connection, user }, id) {
+export async function openChat(ctx, id) {
+  const { connection, user } = ctx;
   const { accounts, chat } = connection;
   const isGroup = isGroupId(id);
   const key = isGroup ? id : chat.keyOf(user.id, id);
   const [stored, users] = await Promise.all([
     chat.conversation(key),
-    accounts.listUsers(),
+    (ctx.usersPromise ??= accounts.listUsers()),
   ]);
   if (isGroup && !stored?.participants.includes(user.id))
     throw fail("Bạn không ở trong nhóm này.", 404);

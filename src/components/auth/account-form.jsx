@@ -763,68 +763,74 @@ export function AccountForm() {
             </p>
           </div>
 
-          {/* Lazy, so that only the picture of the theme in use is fetched. */}
+          {/* Render only the active theme's hero illustration with high priority. */}
           <div className="auth-art">
-            <img
-              className="auth-illustration auth-default"
-              src="/images/login-study-cutout.webp"
-              alt={pick(
-                lang,
-                "Minh họa học tiếng Nga Russo",
-                "Иллюстрация учебного пространства Russo",
-              )}
-              width={1536}
-              height={1024}
-              loading="lazy"
-            />
-            <img
-              className="auth-illustration auth-social"
-              src="/images/login-poster-cutout.png"
-              alt={pick(
-                lang,
-                "Tranh cổ động hai người học tiếng Nga với sách và biểu tượng Moscow",
-                "Плакат с двумя учениками, книгами и видами Москвы",
-              )}
-              width={1536}
-              height={1024}
-              loading="lazy"
-            />
-            <img
-              className="auth-illustration auth-christmas"
-              src="/images/login-christmas-cutout.png"
-              alt={pick(
-                lang,
-                "Minh họa học tiếng Nga chủ đề Giáng sinh mùa đông nước Nga",
-                "Зимняя рождественская иллюстрация к изучению русского языка",
-              )}
-              width={1536}
-              height={1024}
-              loading="lazy"
-            />
-            <img
-              className="auth-illustration auth-tet"
-              src="/images/login-tet-cutout.png"
-              alt={pick(
-                lang,
-                "Minh họa học tiếng Nga chủ đề Tết với hoa mai hoa đào và Moscow",
-                "Праздничная иллюстрация Тет с цветами и видами Москвы",
-              )}
-              width={1536}
-              height={1024}
-              loading="lazy"
-            />
-            <img
-              className="auth-illustration auth-halloween"
-              src="/images/login-halloween-cutout.webp"
-              alt={pick(
-                lang,
-                "Minh họa học tiếng Nga chủ đề Halloween với bí ngô, trăng tròn và Moscow",
-                "Иллюстрация к Хэллоуину с тыквами, полной луной и видами Москвы",
-              )}
-              width={1536}
-              height={1024}
-              loading="lazy"
-            />
+            {theme === "red-gold" ? (
+              <img
+                className="auth-illustration auth-social"
+                src="/images/login-poster-cutout.webp"
+                alt={pick(
+                  lang,
+                  "Tranh cổ động hai người học tiếng Nga với sách và biểu tượng Moscow",
+                  "Плакат с двумя учениками, книгами и видами Москвы",
+                )}
+                width={1536}
+                height={1024}
+                fetchPriority="high"
+              />
+            ) : theme === "christmas" ? (
+              <img
+                className="auth-illustration auth-christmas"
+                src="/images/login-christmas-cutout.webp"
+                alt={pick(
+                  lang,
+                  "Minh họa học tiếng Nga chủ đề Giáng sinh mùa đông nước Nga",
+                  "Зимняя рождественская иллюстрация к изучению русского языка",
+                )}
+                width={1536}
+                height={1024}
+                fetchPriority="high"
+              />
+            ) : theme === "tet" ? (
+              <img
+                className="auth-illustration auth-tet"
+                src="/images/login-tet-cutout.webp"
+                alt={pick(
+                  lang,
+                  "Minh họa học tiếng Nga chủ đề Tết với hoa mai hoa đào và Moscow",
+                  "Праздничная иллюстрация Тет с цветами и видами Москвы",
+                )}
+                width={1536}
+                height={1024}
+                fetchPriority="high"
+              />
+            ) : theme === "halloween" ? (
+              <img
+                className="auth-illustration auth-halloween"
+                src="/images/login-halloween-cutout.webp"
+                alt={pick(
+                  lang,
+                  "Minh họa học tiếng Nga chủ đề Halloween với bí ngô, trăng tròn và Moscow",
+                  "Иллюстрация к Хэллоуину с тыквами, полной луной и видами Москвы",
+                )}
+                width={1536}
+                height={1024}
+                fetchPriority="high"
+              />
+            ) : (
+              <img
+                className="auth-illustration auth-default"
+                src="/images/login-study-cutout.webp"
+                alt={pick(
+                  lang,
+                  "Minh họa học tiếng Nga Russo",
+                  "Иллюстрация учебного пространства Russo",
+                )}
+                width={1536}
+                height={1024}
+                fetchPriority="high"
+              />
+            )}
           </div>
         </div>
 

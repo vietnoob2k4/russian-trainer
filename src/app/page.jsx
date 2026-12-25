@@ -1,7 +1,8 @@
+import { Suspense } from "react";
 import { BlogScreen } from "@/components/blog/blog-screen";
 import { getInitialBlogListing } from "@/lib/server/blog/blog-queries.mjs";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export const metadata = {
   title: "Russo Blog · Tự học tiếng Nga mỗi ngày",
@@ -12,10 +13,12 @@ export const metadata = {
 export default async function HomePage() {
   const initial = await getInitialBlogListing();
   return (
-    <BlogScreen
-      initialPosts={initial.posts}
-      initialCounts={initial.categoryCounts}
-      fromDb={initial.fromDb}
-    />
+    <Suspense>
+      <BlogScreen
+        initialPosts={initial.posts}
+        initialCounts={initial.categoryCounts}
+        fromDb={initial.fromDb}
+      />
+    </Suspense>
   );
 }

@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -108,7 +109,7 @@ export function TrainerProvider({ children }) {
         }).catch(() => {});
       }, 450);
     },
-    [connected, status?.authRequired, status?.user],
+    [connected, status?.authRequired, status?.user?.id],
   );
 
   const setLang = useCallback(
@@ -319,32 +320,58 @@ export function TrainerProvider({ children }) {
     return data?.profile;
   }, [api]);
 
+  const savedDraftIds = useRef(new Set());
   const saveDraftToDb = useCallback(
     (nextExam, nextAnswers, nextChecks) => {
       if (!connected || !nextExam?.attemptId || !nextExam?.token) return;
       if (status?.authRequired && !status?.user) return;
       if (draftTimer.current) clearTimeout(draftTimer.current);
       draftTimer.current = setTimeout(() => {
-        const { token, ...publicPart } = nextExam;
-        fetch("/api/exam/draft", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            attemptId: nextExam.attemptId,
-            exam: publicPart,
-            token,
-            answers: nextAnswers,
-            checks: nextChecks,
-          }),
-        }).catch(() => {});
+        const sendFull = () => {
+          const { token, ...publicPart } = nextExam;
+          return fetch("/api/exam/draft", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              attemptId: nextExam.attemptId,
+              exam: publicPart,
+              token,
+              answers: nextAnswers,
+              checks: nextChecks,
+            }),
+          }).then((res) => {
+            if (res.ok) savedDraftIds.current.add(nextExam.attemptId);
+          });
+        };
+        if (savedDraftIds.current.has(nextExam.attemptId)) {
+          fetch("/api/exam/draft", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              attemptId: nextExam.attemptId,
+              answers: nextAnswers,
+              checks: nextChecks,
+            }),
+          })
+            .then((res) => {
+              if (res.status === 404) {
+                savedDraftIds.current.delete(nextExam.attemptId);
+                return sendFull();
+              }
+            })
+            .catch(() => {});
+          return;
+        }
+        sendFull().catch(() => {});
       }, 600);
     },
-    [connected, status?.authRequired, status?.user],
+    [connected, status?.authRequired, status?.user?.id],
   );
 
   const deleteDraftFromDb = useCallback(
     (attemptId) => {
       if (!connected || !attemptId) return;
+      savedDraftIds.current.delete(attemptId);
       if (draftTimer.current) clearTimeout(draftTimer.current);
       fetch("/api/exam/draft", {
         method: "POST",
@@ -406,22 +433,6 @@ export function TrainerProvider({ children }) {
     setGoogleResult(null);
     window.history.replaceState(null, "", window.location.pathname);
   }, [status, googleResult]);
-
-  useEffect(() => {
-    if (!pathname.startsWith("/admin")) return;
-    let cancelled = false;
-    fetch("/api/status", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((next) => {
-        if (!cancelled && next?.user) {
-          setStatus(next);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [pathname]);
 
   // For the activity log. A page that only passes by, on the way to where a
   // redirect leads, is gone before the timer is.
@@ -591,6 +602,15 @@ export function TrainerProvider({ children }) {
       return;
     return run(async () => {
       await api("/api/auth/logout", {});
+      try {
+        for (const key of Object.keys(localStorage)) {
+          if (key === "russo.history" || key.startsWith("russo.history.")) {
+            localStorage.removeItem(key);
+          }
+        }
+      } catch {
+        /* Ignore storage errors. */
+      }
       setStatus((s) => ({ ...s, user: null }));
       resetExamState();
       setHistory([]);
@@ -732,55 +752,102 @@ export function TrainerProvider({ children }) {
     setSetupSkipped(true);
     updateSettings({ mode: "sample" });
   }
-  const value = {
-    lang,
-    setLang,
-    isRu: lang === "ru",
-    status,
-    user,
-    profile,
-    reloadStatus,
-    updateProfile,
-    uploadAvatar,
-    removeAvatar,
-    securityOpen,
-    setSecurityOpen,
-    can: (...codes) => hasPermissions(user, codes),
-    authenticate,
-    logout,
-    speechDrafts,
-    updateSpeechDraft: (index, draft) =>
+  const can = useCallback((...codes) => hasPermissions(user, codes), [user]);
+  const updateSpeechDraft = useCallback(
+    (index, draft) =>
       setSpeechDrafts((old) => ({
         ...old,
         [index]: { ...old[index], ...draft },
       })),
-    recordingActive,
-    setRecordingActive,
-    setupSkipped,
-    connected,
-    settings,
-    updateSettings,
-    exam,
-    answers,
-    checks,
-    result,
-    busy,
-    error,
-    setError,
-    notify: setToast,
-    history,
-    persistHistory,
-    api,
-    navigate,
-    connect,
-    databaseSettings,
-    start,
-    changeAnswer,
-    checkAnswer,
-    submit,
-    skipDatabase,
-    run,
-  };
+    [],
+  );
+  const value = useMemo(
+    () => ({
+      lang,
+      setLang,
+      isRu: lang === "ru",
+      status,
+      user,
+      profile,
+      reloadStatus,
+      updateProfile,
+      uploadAvatar,
+      removeAvatar,
+      securityOpen,
+      setSecurityOpen,
+      can,
+      authenticate,
+      logout,
+      speechDrafts,
+      updateSpeechDraft,
+      recordingActive,
+      setRecordingActive,
+      setupSkipped,
+      connected,
+      settings,
+      updateSettings,
+      exam,
+      answers,
+      checks,
+      result,
+      busy,
+      error,
+      setError,
+      notify: setToast,
+      history,
+      persistHistory,
+      api,
+      navigate,
+      connect,
+      databaseSettings,
+      start,
+      changeAnswer,
+      checkAnswer,
+      submit,
+      skipDatabase,
+      run,
+    }),
+    [
+      lang,
+      setLang,
+      status,
+      user,
+      profile,
+      reloadStatus,
+      updateProfile,
+      uploadAvatar,
+      removeAvatar,
+      securityOpen,
+      can,
+      authenticate,
+      logout,
+      speechDrafts,
+      updateSpeechDraft,
+      recordingActive,
+      setupSkipped,
+      connected,
+      settings,
+      updateSettings,
+      exam,
+      answers,
+      checks,
+      result,
+      busy,
+      error,
+      history,
+      persistHistory,
+      api,
+      navigate,
+      connect,
+      databaseSettings,
+      start,
+      changeAnswer,
+      checkAnswer,
+      submit,
+      skipDatabase,
+      run,
+    ],
+  );
   return (
     <TrainerContext.Provider value={value}>
       {children}

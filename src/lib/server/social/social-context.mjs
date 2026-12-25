@@ -1,5 +1,7 @@
+import { mentionedUsers } from "../../shared/mentions.js";
 import { hasPermissions } from "../../shared/permissions.js";
-import { fail, messageIdOf } from "../chat/chat-input.mjs";
+import { signFileQuery } from "../chat/chat-files.mjs";
+import { fail, messageIdOf } from "../http/input.mjs";
 
 export const postIdOf = (value) => messageIdOf(value, "Bài viết không hợp lệ.");
 export const commentIdOf = (value) =>
@@ -62,29 +64,38 @@ const NOBODY = {
 };
 
 /** Who is asking, who everyone else is, and how they stand to each other. */
-export async function openViewer({ connection, user }) {
-  const [users, own, relations] = await Promise.all([
-    connection.accounts.listUsers(),
-    user ? connection.social.people.get(user.id) : null,
-    user ? relationsOf(connection, user.id) : NOBODY,
-  ]);
-  const isShown = ({ id, disabled }) => !disabled && !relations.blocked.has(id);
-  return {
-    user,
-    users,
-    own: own || {},
-    ...relations,
-    // Groups live in the chat, so they need the right to use it.
-    groups: hasPermissions(user, ["CHAT_USE"]) ? relations.groups : new Map(),
-    /** Ids of the people whose posts and comments the viewer can find. */
-    authors: new Set(users.filter(isShown).map(({ id }) => id)),
-    isModerator: hasPermissions(user, ["SOCIAL_MODERATE"]),
-  };
+export async function openViewer(ctx) {
+  if (ctx._viewerPromise) return ctx._viewerPromise;
+  ctx._viewerPromise = (async () => {
+    const { connection, user } = ctx;
+    const [users, own, relations] = await Promise.all([
+      (ctx.usersPromise ??= connection.accounts.listUsers()),
+      user ? connection.social.people.get(user.id) : null,
+      user ? relationsOf(connection, user.id) : NOBODY,
+    ]);
+    const isShown = ({ id, disabled }) =>
+      !disabled && !relations.blocked.has(id);
+    return {
+      user,
+      users,
+      own: own || {},
+      ...relations,
+      // Groups live in the chat, so they need the right to use it.
+      groups: hasPermissions(user, ["CHAT_USE"]) ? relations.groups : new Map(),
+      /** Ids of the people whose posts and comments the viewer can find. */
+      authors: new Set(users.filter(isShown).map(({ id }) => id)),
+      excludedAuthors: users.filter((u) => !isShown(u)).map(({ id }) => id),
+      isModerator: hasPermissions(user, ["SOCIAL_MODERATE"]),
+    };
+  })();
+  return ctx._viewerPromise;
 }
 
 /** The condition for posts that a viewer may see; `canSee` says the same. */
-export function visiblePosts({ user, authors, friends, groups }) {
-  const from = { authorId: { $in: [...authors] } };
+export function visiblePosts({ user, excludedAuthors = [], friends, groups }) {
+  const from = excludedAuthors.length
+    ? { authorId: { $nin: excludedAuthors } }
+    : {};
   if (!user) return { ...from, audience: "public" };
   return {
     ...from,
@@ -122,9 +133,9 @@ export function canSeeStory({ user, authors, friends }, row, now) {
 }
 
 /** A post that the viewer may see, or an error that does not say which. */
-export async function openPost(ctx, id) {
+export async function openPost(ctx, id, preloadedViewer) {
   const [viewer, row] = await Promise.all([
-    openViewer(ctx),
+    preloadedViewer ? Promise.resolve(preloadedViewer) : openViewer(ctx),
     ctx.connection.social.posts.get(id),
   ]);
   if (!row || !canSee(viewer, row))
@@ -242,7 +253,40 @@ export async function presentPosts(ctx, viewer, rows) {
       ? [...peopleIn(post), ...peopleIn(post.shared)]
       : peopleIn(post),
   );
-  return { posts: shown, people: await peopleOf(ctx, viewer, ids) };
+  let fileQueries;
+  if (ctx.fileSecret) {
+    const nowMs = ctx.now();
+    const viewerId = viewer.user?.id || "guest";
+    const map = {};
+    for (const post of shown) {
+      for (const f of post.files || []) {
+        if (f?.id)
+          map[f.id] = signFileQuery(
+            "social",
+            f.id,
+            viewerId,
+            ctx.fileSecret,
+            nowMs,
+          );
+      }
+      for (const f of post.shared?.files || []) {
+        if (f?.id)
+          map[f.id] = signFileQuery(
+            "social",
+            f.id,
+            viewerId,
+            ctx.fileSecret,
+            nowMs,
+          );
+      }
+    }
+    if (Object.keys(map).length) fileQueries = map;
+  }
+  return {
+    posts: shown,
+    people: await peopleOf(ctx, viewer, ids),
+    ...(fileQueries ? { fileQueries } : {}),
+  };
 }
 
 export async function presentPost(ctx, viewer, row) {
@@ -276,6 +320,43 @@ export function tell({ hub }, readers, event) {
   for (const id of readers) hub.send(id, "social", event);
 }
 
+/** Sends updated post counts/reactions/votes filtered per recipient reader. */
+export function tellChanged({ hub }, viewer, readers, row, people) {
+  const activeIds = new Set(
+    viewer.users.filter((u) => !u.disabled).map((u) => u.id),
+  );
+  const filterChoices = (readerId, choices = {}) =>
+    Object.fromEntries(
+      Object.entries(choices).filter(
+        ([uid]) =>
+          uid === readerId ||
+          (activeIds.has(uid) && !hub?.isBlocked?.(readerId, uid)),
+      ),
+    );
+  for (const readerId of readers) {
+    hub.send(readerId, "social", {
+      what: "changed",
+      post: {
+        id: row._id,
+        comments: row.comments,
+        shares: row.shares,
+        reactions: filterChoices(readerId, row.reactions),
+        ...(row.poll
+          ? {
+              poll: {
+                ...row.poll,
+                votes: filterChoices(readerId, row.poll.votes),
+              },
+            }
+          : {}),
+      },
+      people: people.filter(
+        (p) => p.id === readerId || !hub?.isBlocked?.(readerId, p.id),
+      ),
+    });
+  }
+}
+
 /** The numbers of a post, for the cards that are open somewhere. */
 export const countsOf = (row) => ({
   id: row._id,
@@ -286,12 +367,4 @@ export const countsOf = (row) => ({
 });
 
 /** People whose `@name` is in the text. */
-export function mentionedIn(text, users) {
-  if (!text?.includes("@")) return [];
-  return users.filter(({ username }) =>
-    new RegExp(
-      `(?<![\\w.-])@${username.replace(/[.\\-]/g, "\\$&")}(?![\\w-]|\\.\\w)`,
-      "i",
-    ).test(text),
-  );
-}
+export const mentionedIn = mentionedUsers;

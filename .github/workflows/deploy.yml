@@ -38,6 +38,9 @@ jobs:
       - name: Check formatting
         run: npm run format:check
 
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
+
       - name: Run tests and production build
         run: npm run validate
 

@@ -164,6 +164,17 @@ export function createCalls({
     expel(key, userId) {
       const call = calls.get(key);
       if (!call) return;
+      if (call.chat?.conversation?.participants) {
+        call.chat = {
+          ...call.chat,
+          conversation: {
+            ...call.chat.conversation,
+            participants: call.chat.conversation.participants.filter(
+              (id) => id !== userId,
+            ),
+          },
+        };
+      }
       call.ringing.delete(userId);
       remove(call, (member) => member.userId === userId);
     },

@@ -273,24 +273,39 @@ test("/api/blog works publicly without login while /api/admin/blog enforces admi
   }
 });
 
-test("/api/speech/tts synthesizes Russian WAV audio publicly and validates text length", async () => {
+test("/api/speech/tts requires auth when requireAccounts is true, rate-limits, and synthesizes Russian WAV", async () => {
   const { default: service } =
     await import("../src/lib/server/exam/exam-service.mjs");
+  let currentUser = null;
+  const savedAssets = new Map();
   const backend = createBackend({
     service,
     requireAccounts: true,
     databaseSettings: { username: "u", password: "p" },
     connect: async () => ({
-      store: {},
+      store: {
+        getAsset: async (id) => savedAssets.get(id) || null,
+        saveAsset: async (asset) => {
+          savedAssets.set(asset._id, asset);
+        },
+      },
       accounts: {
         configured: async () => true,
-        getUser: async () => null,
+        getUser: async () => currentUser,
       },
       forUser: () => ({}),
       close: async () => {},
     }),
   });
   try {
+    const anonRes = await backend.fetch(
+      new Request(
+        `http://localhost:4173/api/speech/tts?text=${encodeURIComponent("у́тро")}`,
+      ),
+    );
+    assert.equal(anonRes.status, 401);
+
+    currentUser = { id: "u-tts-1", username: "learner", isAdmin: false };
     const badRes = await backend.fetch(
       new Request("http://localhost:4173/api/speech/tts?text="),
     );
@@ -305,6 +320,7 @@ test("/api/speech/tts synthesizes Russian WAV audio publicly and validates text 
     assert.equal(okRes.headers.get("content-type"), "audio/wav");
     const wav = Buffer.from(await okRes.arrayBuffer());
     assert.equal(wav.subarray(0, 4).toString("ascii"), "RIFF");
+    assert.equal(savedAssets.size, 1);
 
     const burst = await Promise.all(
       ["один", "два", "три", "четыре", "пять", "шесть"].map((word) =>
@@ -319,6 +335,22 @@ test("/api/speech/tts synthesizes Russian WAV audio publicly and validates text 
       assert.equal(res.status, 200);
       assert.equal(res.headers.get("content-type"), "audio/wav");
     }
+
+    // 8 requests used above; 22 more hit the 30/min limit, 31st gets 429.
+    for (let i = 0; i < 22; i++) {
+      const res = await backend.fetch(
+        new Request(
+          `http://localhost:4173/api/speech/tts?text=${encodeURIComponent("у́тро")}`,
+        ),
+      );
+      assert.equal(res.status, 200);
+    }
+    const limitedRes = await backend.fetch(
+      new Request(
+        `http://localhost:4173/api/speech/tts?text=${encodeURIComponent("у́тро")}`,
+      ),
+    );
+    assert.equal(limitedRes.status, 429);
   } finally {
     await backend.close();
   }

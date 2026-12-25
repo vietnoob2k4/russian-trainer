@@ -395,8 +395,7 @@ export function createAssistant({ now = Date.now } = {}) {
   return { answer };
 }
 
-const json = (data, status = 200) =>
-  Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+import { json } from "../http/respond.mjs";
 
 function refuseTranslation(body, translator, mayTranslate) {
   if (!mayTranslate)

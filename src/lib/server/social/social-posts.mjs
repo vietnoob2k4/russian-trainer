@@ -9,15 +9,8 @@ import {
   tagsIn,
 } from "../../shared/social.js";
 import { accentPattern } from "../../shared/text-match.js";
-import {
-  chatIdOf,
-  choiceOf,
-  fail,
-  listOf,
-  messageIdOf,
-  textOf,
-} from "../chat/chat-input.mjs";
-import { pollOf } from "../chat/chat-messages.mjs";
+import { chatIdOf, choiceOf, fail, listOf, textOf } from "../http/input.mjs";
+import { assertVote, pollOf } from "../http/poll.mjs";
 import {
   countsOf,
   choicesFor,
@@ -34,6 +27,7 @@ import {
   readersOf,
   storyIdOf,
   tell,
+  tellChanged,
   visiblePosts,
 } from "./social-context.mjs";
 import { fileIdsOf, releaseFiles, withFiles } from "./social-files.mjs";
@@ -129,11 +123,13 @@ async function originalOf(ctx, viewer, id) {
 export async function changePost(ctx, viewer, row, update) {
   const changed = await ctx.connection.social.posts.change(row._id, update);
   if (!changed) throw fail("Bài viết này vừa bị xóa.", 404);
-  tell(ctx, await readersOf(ctx, viewer, changed), {
-    what: "changed",
-    post: countsOf(changed),
-    people: await peopleOf(ctx, viewer, [ctx.user.id]),
-  });
+  tellChanged(
+    ctx,
+    viewer,
+    await readersOf(ctx, viewer, changed),
+    changed,
+    await peopleOf(ctx, viewer, [ctx.user.id]),
+  );
   return changed;
 }
 
@@ -220,7 +216,7 @@ const FEEDS = {
     },
   }),
 };
-const FOR_GUESTS = ["all", "user", "photos", "tag", "find"];
+const FOR_GUESTS = ["all", "user", "photos", "tag"];
 
 export const postActions = {
   async feed(ctx, body) {
@@ -231,7 +227,7 @@ export const postActions = {
       "Không tìm thấy danh sách này.",
     );
     const before = pageIdOf(body.before);
-    if (feed === "find" && ctx.user) limit(ctx, "search", "Bạn tìm quá nhanh.");
+    if (feed === "find") limit(ctx, "search", "Bạn tìm quá nhanh.");
     const viewer = await openViewer(ctx);
     const visible = visiblePosts(viewer);
     const { rows, older } = await posts.page(
@@ -389,19 +385,9 @@ export const postActions = {
   },
 
   async vote(ctx, body) {
-    const wanted = listOf(body.options, messageIdOf, {
-      min: 0,
-      max: 20,
-      message: "Lựa chọn không hợp lệ.",
-    });
     limit(ctx, "act");
     const { viewer, row } = await openPost(ctx, postIdOf(body.id));
-    const { options = [], multiple } = row.poll || {};
-    if (
-      (!multiple && wanted.length > 1) ||
-      !wanted.every((id) => options.some((option) => option.id === id))
-    )
-      throw fail("Lựa chọn không hợp lệ.");
+    const wanted = assertVote(row.poll, body.options, 20);
     const path = `poll.votes.${ctx.user.id}`;
     const changed = await changePost(
       ctx,

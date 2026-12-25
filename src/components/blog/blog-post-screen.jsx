@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
 import { TopbarScene } from "@/components/layout/topbar-scene";
 import { useRussoTheme } from "@/lib/client/theme";
-import { getBlogData, localizeBlogPost } from "@/lib/shared/blog-posts-ru";
+import { localizeBlogDocument } from "@/lib/shared/blog-meta";
 import { pick } from "@/lib/shared/i18n";
 import { isAdminWorkspaceUser, landingPathFor } from "@/lib/shared/permissions";
 import { socialPath } from "@/lib/shared/social";
 import { BlogHeader } from "./blog-header";
 import { speakRussian } from "@/lib/client/speech";
-import { BlogCtaArtwork } from "./blog-artwork";
+import { BlogCtaArtwork } from "./blog-cta-artwork";
 
 export function BlogPostScreen({ post, related: initialRelated = [] }) {
   const { user, lang } = useTrainer();
@@ -20,11 +20,10 @@ export function BlogPostScreen({ post, related: initialRelated = [] }) {
   const [activeSection, setActiveSection] = useState(0);
   const hasWorkspace = isAdminWorkspaceUser(user);
   const portalHref = user ? landingPathFor(user) : "/login";
-  const localized = localizeBlogPost(post, lang);
-  const { posts } = getBlogData(lang);
-  const related = initialRelated.length
-    ? initialRelated.map((item) => localizeBlogPost(item, lang))
-    : posts.filter((p) => p.slug !== post.slug).slice(0, 2);
+  const localized = localizeBlogDocument(post, lang);
+  const related = initialRelated.map((item) =>
+    localizeBlogDocument(item, lang),
+  );
 
   useEffect(() => {
     const onScroll = () => {

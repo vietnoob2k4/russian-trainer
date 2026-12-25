@@ -20,6 +20,9 @@ export const memoryAssetStore = {
     sampleAssets.set(asset._id, asset);
   },
 };
+const exposed = (message) =>
+  Object.assign(new Error(message), { expose: true });
+
 export function synthesizeRussian(text) {
   return new Promise((resolve, reject) => {
     const child = spawn(
@@ -39,7 +42,7 @@ export function synthesizeRussian(text) {
     child.on("error", () => {
       clearTimeout(timer);
       reject(
-        new Error(
+        exposed(
           "Máy chủ chưa có Python3 và giọng Nga eSpeak NG để tạo bản nghe.",
         ),
       );
@@ -48,7 +51,7 @@ export function synthesizeRussian(text) {
       clearTimeout(timer);
       if (code !== 0 || !size)
         reject(
-          new Error(
+          exposed(
             "Không tạo được bản nghe tiếng Nga. Kiểm tra giọng đọc trên máy chủ.",
           ),
         );
@@ -59,7 +62,10 @@ export function synthesizeRussian(text) {
   });
 }
 async function ensureAsset(store, id, mime, provider, generate) {
-  if (await store.getAsset(id)) return id;
+  const exists = store.hasAsset
+    ? await store.hasAsset(id)
+    : !!(await store.getAsset(id));
+  if (exists) return id;
   if (!inFlight.has(id))
     inFlight.set(
       id,
@@ -81,32 +87,40 @@ export async function prepareQuestionMedia(
   store,
   { synthesize = synthesizeRussian } = {},
 ) {
-  const result = [];
-  for (const item of items) {
-    const q = { ...item };
-    if (q.imageScene)
-      q.imageId = await ensureAsset(
-        store,
-        "image-" + hash(sceneSvg(q.imageScene)),
-        "image/svg+xml",
-        "russo-vector-v1",
-        () => Buffer.from(sceneSvg(q.imageScene)),
-      );
-    if (q.audioText)
-      q.audioId = await ensureAsset(
-        store,
-        "audio-" + hash("tts-ru-v2:" + q.audioText),
-        "audio/wav",
-        "edge-tts-ru",
-        () => synthesize(q.audioText),
-      );
-    result.push(q);
-  }
-  return result;
+  return Promise.all(
+    items.map(async (item) => {
+      const q = { ...item };
+      await Promise.all([
+        q.imageScene
+          ? ensureAsset(
+              store,
+              "image-" + hash(sceneSvg(q.imageScene)),
+              "image/svg+xml",
+              "russo-vector-v1",
+              () => Buffer.from(sceneSvg(q.imageScene)),
+            ).then((id) => {
+              q.imageId = id;
+            })
+          : null,
+        q.audioText
+          ? ensureAsset(
+              store,
+              "audio-" + hash("tts-ru-v2:" + q.audioText),
+              "audio/wav",
+              "edge-tts-ru",
+              () => synthesize(q.audioText),
+            ).then((id) => {
+              q.audioId = id;
+            })
+          : null,
+      ]);
+      return q;
+    }),
+  );
 }
 export async function transcribeRecording(env, audio, mime) {
   if (!env.OPENAI_API_KEY)
-    throw new Error(
+    throw exposed(
       "Chưa có API AI để chuyển bản ghi thành văn bản. Bạn vẫn có thể lưu và nghe lại bản ghi.",
     );
   const form = new FormData();
@@ -139,10 +153,10 @@ export async function transcribeRecording(env, audio, mime) {
       detail.error?.code === "insufficient_quota" ||
       detail.error?.type === "insufficient_quota"
     )
-      throw new Error(
+      throw exposed(
         "API đã hết credit. Bản ghi đã lưu; bạn có thể nghe lại và tự nhập lời nói để tiếp tục.",
       );
-    throw new Error(
+    throw exposed(
       "Không chuyển được giọng nói thành văn bản. Bản ghi đã lưu; hãy thử lại hoặc tự nhập lời nói.",
     );
   }

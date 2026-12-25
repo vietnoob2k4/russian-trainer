@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/call.css";
 import { useEffect, useRef, useState } from "react";
 import { useTrainer } from "@/providers/trainer-provider";
 import { useCall } from "@/providers/call-provider";

@@ -2,7 +2,9 @@ dist/
 site.tar.gz
 
 .env*
+!.env.example
 .dev.vars
+__pycache__/
 
 node_modules/
 

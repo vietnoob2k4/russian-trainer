@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
 import { Pagination } from "@/components/ui/pagination";
-import { blogCategoryLabels } from "@/lib/shared/blog-seed-catalog";
+import { blogCategoryLabels } from "@/lib/shared/blog-meta";
 import { formatDate } from "@/lib/client/constants";
 import { pick } from "@/lib/shared/i18n";
 import { PostStatusBadge } from "./admin-status-badge";

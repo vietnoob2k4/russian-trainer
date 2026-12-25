@@ -550,7 +550,18 @@ export function AdminUsersScreen() {
                   const isMenuOpen = openActionId === u.id;
                   const isSelf = actor?.id === u.id;
                   return (
-                    <tr key={u.id} onClick={() => setSelectedUser(u)}>
+                    <tr
+                      key={u.id}
+                      role="link"
+                      tabIndex={0}
+                      onClick={() => setSelectedUser(u)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedUser(u);
+                        }
+                      }}
+                    >
                       <td className="admin-col-stt">
                         {page * pageSize + idx + 1}
                       </td>

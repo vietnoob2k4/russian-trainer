@@ -1,7 +1,7 @@
 import { createTimeIds } from "../db/time-ids.mjs";
+import { pairKey } from "../http/input.mjs";
 
 const MAX_ROWS = 1000;
-const pairOf = (a, b) => [a, b].sort().join(":");
 
 /** What every collection of the community is used for. */
 function tableOf(collection) {
@@ -20,8 +20,9 @@ function tableOf(collection) {
     remove: (query) => collection.deleteMany(query),
     /** Resolves to the row as it is after the change, or null without one. */
     async change(id, update) {
-      await collection.updateOne({ _id: id }, update);
-      return get(id);
+      return collection.findOneAndUpdate({ _id: id }, update, {
+        returnDocument: "after",
+      });
     },
     /** One page, newest first. `older` is what the next one starts `before`. */
     async page(query, { before, size }) {
@@ -85,19 +86,15 @@ export function createSocialStore(db, { now = Date.now, files } = {}) {
     },
 
     async initialize() {
-      for (const field of [
-        "authorId",
-        "groupId",
-        "tags",
-        "savedBy",
-        "sharedId",
-      ])
+      for (const field of ["authorId", "groupId", "tags", "savedBy"])
         await posts.createIndex({ [field]: 1, _id: -1 });
       const comments = collection("comments");
       await comments.createIndex({ postId: 1, parentId: 1, _id: -1 });
       await friends.createIndex({ users: 1 });
+      await reports.createIndex({ postId: 1 });
       const stories = collection("stories");
       await stories.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+      await stories.createIndex({ authorId: 1, expiresAt: 1 });
       await files?.initialize();
     },
 
@@ -136,7 +133,7 @@ export function createSocialStore(db, { now = Date.now, files } = {}) {
           .toArray(),
       /** Asks, or says yes to being asked; resolves to the row. */
       async add(userId, otherId) {
-        const _id = pairOf(userId, otherId);
+        const _id = pairKey(userId, otherId);
         const row = {
           _id,
           users: [userId, otherId].sort(),
@@ -158,7 +155,7 @@ export function createSocialStore(db, { now = Date.now, files } = {}) {
         return friends.findOne({ _id });
       },
       remove: (userId, otherId) =>
-        friends.deleteOne({ _id: pairOf(userId, otherId) }),
+        friends.deleteOne({ _id: pairKey(userId, otherId) }),
     },
   };
 }

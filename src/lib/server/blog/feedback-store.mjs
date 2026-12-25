@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-
-const fail = (message, status = 400) =>
-  Object.assign(new Error(message), { status });
+import { escapeRegex, fold as foldText } from "../../shared/text-match.js";
+import { fail } from "../http/errors.mjs";
+import { limitOf, offsetOf } from "../http/paging.mjs";
 
 export const FEEDBACK_CATEGORIES = [
   "lesson",
@@ -12,15 +12,6 @@ export const FEEDBACK_CATEGORIES = [
   "other",
 ];
 export const FEEDBACK_KINDS = ["feedback", "report"];
-
-function foldText(value) {
-  return String(value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
-    .toLowerCase()
-    .trim();
-}
 
 function primarySenderRole(user) {
   if (!user) return "";
@@ -35,7 +26,12 @@ export function createFeedbackStore(db, now = Date.now) {
 
   return {
     async initialize() {
-      await feedbacks.createIndex({ createdAt: -1 });
+      await Promise.all([
+        feedbacks.createIndex({ createdAt: -1 }),
+        feedbacks.createIndex({ status: 1, createdAt: -1 }),
+        feedbacks.createIndex({ userId: 1, createdAt: -1 }),
+        feedbacks.createIndex({ searchText: 1 }),
+      ]);
     },
 
     async submit(body, user = null) {
@@ -65,6 +61,11 @@ export function createFeedbackStore(db, now = Date.now) {
         typeof body.page === "string" ? body.page.trim().slice(0, 120) : "/";
       const senderRole = primarySenderRole(user);
 
+      const searchText = foldText(
+        [title, message, contact, user?.username, senderRole, page]
+          .filter(Boolean)
+          .join(" "),
+      );
       const id = randomUUID();
       const doc = {
         _id: id,
@@ -76,6 +77,7 @@ export function createFeedbackStore(db, now = Date.now) {
         ...(contact ? { contact } : {}),
         page,
         status: "new",
+        searchText,
         ...(user?.id
           ? {
               userId: user.id,
@@ -111,43 +113,85 @@ export function createFeedbackStore(db, now = Date.now) {
       { state = "all", search = "", offset = 0, limit = 20 } = {},
     ) {
       if (!user?.id) throw fail("Hãy đăng nhập để tiếp tục.", 401);
-      const safeOffset =
-        Number.isInteger(offset) && offset >= 0 && offset <= 1000000
-          ? offset
-          : 0;
-      const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
-      const all = await feedbacks
-        .find({ userId: user.id }, { projection: { _id: 0 } })
-        .toArray();
+      const safeOffset = offsetOf(offset);
+      const safeLimit = limitOf(limit, 20, 100);
+      const baseQuery = { userId: user.id };
+      const term = foldText(search);
+      const filterQuery = {
+        ...baseQuery,
+        ...(state === "new" ? { status: "new" } : {}),
+        ...(state === "done" ? { status: "done" } : {}),
+      };
+      const dbQuery = term
+        ? {
+            ...filterQuery,
+            $or: [
+              { searchText: { $regex: escapeRegex(term) } },
+              { searchText: { $exists: false } },
+            ],
+          }
+        : filterQuery;
 
+      const [countsFacet, docs] = await Promise.all([
+        feedbacks
+          .aggregate([
+            { $match: baseQuery },
+            { $group: { _id: "$status", count: { $sum: 1 } } },
+          ])
+          .toArray(),
+        term
+          ? feedbacks
+              .find(dbQuery, { projection: { _id: 0 } })
+              .sort({ createdAt: -1 })
+              .toArray()
+          : feedbacks
+              .find(dbQuery, { projection: { _id: 0 } })
+              .sort({ createdAt: -1 })
+              .skip(safeOffset)
+              .limit(safeLimit)
+              .toArray(),
+      ]);
+
+      let totalAll = 0;
+      let doneCount = 0;
+      for (const row of countsFacet) {
+        totalAll += row.count || 0;
+        if (row._id === "done") doneCount = row.count || 0;
+      }
       const tabCounts = {
-        all: all.length,
-        new: all.filter((f) => f.status !== "done").length,
-        done: all.filter((f) => f.status === "done").length,
+        all: totalAll,
+        new: totalAll - doneCount,
+        done: doneCount,
       };
 
-      const term = foldText(search);
-      const filtered = all
-        .filter((item) => {
-          if (state === "new" && item.status !== "new") return false;
-          if (state === "done" && item.status !== "done") return false;
-          if (term) {
-            const hay = foldText(
+      if (!term) {
+        const total =
+          state === "new"
+            ? countsFacet.find((r) => r._id === "new")?.count || 0
+            : state === "done"
+              ? doneCount
+              : totalAll;
+        const rows = docs.map(({ searchText: _s, ...rest }) => rest);
+        return {
+          rows,
+          total,
+          hasMore: safeOffset + rows.length < total,
+          tabCounts,
+        };
+      }
+
+      const filtered = docs.filter((item) =>
+        typeof item.searchText === "string"
+          ? item.searchText.includes(term)
+          : foldText(
               [item.title, item.message, item.page, item.adminReply]
                 .filter(Boolean)
                 .join(" "),
-            );
-            if (!hay.includes(term)) return false;
-          }
-          return true;
-        })
-        .sort(
-          (a, b) =>
-            new Date(b.createdAt || 0).getTime() -
-            new Date(a.createdAt || 0).getTime(),
-        );
-
-      const rows = filtered.slice(safeOffset, safeOffset + safeLimit);
+            ).includes(term),
+      );
+      const rows = filtered
+        .slice(safeOffset, safeOffset + safeLimit)
+        .map(({ searchText: _s, ...rest }) => rest);
       return {
         rows,
         total: filtered.length,
@@ -164,66 +208,90 @@ export function createFeedbackStore(db, now = Date.now) {
       offset = 0,
       limit = 20,
     }) {
-      const safeOffset =
-        Number.isInteger(offset) && offset >= 0 && offset <= 1000000
-          ? offset
-          : 0;
-      const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
-      const all = await feedbacks
-        .find({}, { projection: { _id: 0 } })
-        .toArray();
+      const safeOffset = offsetOf(offset);
+      const safeLimit = limitOf(limit, 20, 100);
+      const term = foldText(search);
+      const filterQuery = {
+        ...(state === "new" ? { status: "new" } : {}),
+        ...(state === "done" ? { status: "done" } : {}),
+        ...(FEEDBACK_CATEGORIES.includes(category) ? { category } : {}),
+      };
+      const dbQuery = term
+        ? {
+            ...filterQuery,
+            $or: [
+              { searchText: { $regex: escapeRegex(term) } },
+              { searchText: { $exists: false } },
+            ],
+          }
+        : filterQuery;
+      const sortSpec =
+        sort === "OLDEST"
+          ? { createdAt: 1 }
+          : sort === "STATUS_NEW_FIRST"
+            ? { status: -1, createdAt: -1 }
+            : { createdAt: -1 };
 
+      const [countsFacet, docs, exactTotal] = await Promise.all([
+        feedbacks
+          .aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }])
+          .toArray(),
+        term
+          ? feedbacks
+              .find(dbQuery, { projection: { _id: 0 } })
+              .sort(sortSpec)
+              .toArray()
+          : feedbacks
+              .find(dbQuery, { projection: { _id: 0 } })
+              .sort(sortSpec)
+              .skip(safeOffset)
+              .limit(safeLimit)
+              .toArray(),
+        term ? Promise.resolve(null) : feedbacks.countDocuments(filterQuery),
+      ]);
+
+      let totalAll = 0;
+      let doneCount = 0;
+      for (const row of countsFacet) {
+        totalAll += row.count || 0;
+        if (row._id === "done") doneCount = row.count || 0;
+      }
       const tabCounts = {
-        all: all.length,
-        new: all.filter((f) => f.status !== "done").length,
-        done: all.filter((f) => f.status === "done").length,
+        all: totalAll,
+        new: totalAll - doneCount,
+        done: doneCount,
       };
 
-      const term = foldText(search);
-      const filtered = all.filter((item) => {
-        if (state === "new" && item.status !== "new") return false;
-        if (state === "done" && item.status !== "done") return false;
-        if (
-          FEEDBACK_CATEGORIES.includes(category) &&
-          item.category !== category
-        )
-          return false;
-        if (term) {
-          const hay = foldText(
-            [
-              item.title,
-              item.message,
-              item.contact,
-              item.username,
-              item.senderRole,
-              item.page,
-              item.adminReply,
-            ]
-              .filter(Boolean)
-              .join(" "),
-          );
-          if (!hay.includes(term)) return false;
-        }
-        return true;
-      });
+      if (!term) {
+        const rows = docs.map(({ searchText: _s, ...rest }) => rest);
+        return {
+          rows,
+          total: exactTotal,
+          hasMore: safeOffset + rows.length < exactTotal,
+          tabCounts,
+        };
+      }
 
-      filtered.sort((a, b) => {
-        if (sort === "OLDEST") {
-          return (
-            new Date(a.createdAt || 0).getTime() -
-            new Date(b.createdAt || 0).getTime()
-          );
-        }
-        if (sort === "STATUS_NEW_FIRST") {
-          if (a.status !== b.status) return a.status === "new" ? -1 : 1;
-        }
-        return (
-          new Date(b.createdAt || 0).getTime() -
-          new Date(a.createdAt || 0).getTime()
-        );
-      });
-
-      const rows = filtered.slice(safeOffset, safeOffset + safeLimit);
+      const filtered = docs.filter((item) =>
+        typeof item.searchText === "string"
+          ? item.searchText.includes(term)
+          : foldText(
+              [
+                item.title,
+                item.message,
+                item.contact,
+                item.username,
+                item.senderRole,
+                item.page,
+                item.adminReply,
+              ]
+                .filter(Boolean)
+                .join(" "),
+            ).includes(term),
+      );
+      const rows = filtered
+        .slice(safeOffset, safeOffset + safeLimit)
+        .map(({ searchText: _s, ...rest }) => rest);
       return {
         rows,
         total: filtered.length,
@@ -244,11 +312,29 @@ export function createFeedbackStore(db, now = Date.now) {
           $set.repliedAt = ts;
         }
       }
-      const res = await feedbacks.updateOne({ id }, { $set });
-      if (!res.matchedCount) throw fail("Không tìm thấy góp ý.", 404);
+      const existing = await feedbacks.findOne({ id });
+      if (!existing) throw fail("Không tìm thấy góp ý.", 404);
+      const nextReply =
+        typeof adminReply === "string"
+          ? adminReply.trim().slice(0, 500) || existing.adminReply || ""
+          : existing.adminReply || "";
+      $set.searchText = foldText(
+        [
+          existing.title,
+          existing.message,
+          existing.contact,
+          existing.username,
+          existing.senderRole,
+          existing.page,
+          nextReply,
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
+      await feedbacks.updateOne({ id }, { $set });
       const updated = await feedbacks.findOne(
         { id },
-        { projection: { _id: 0 } },
+        { projection: { _id: 0, searchText: 0 } },
       );
       return { feedback: updated };
     },

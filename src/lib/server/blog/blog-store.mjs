@@ -2,10 +2,9 @@ import {
   blogCategoryLabels,
   getSeedBlogDocuments,
 } from "../../shared/blog-seed-catalog.js";
+import { LEVELS } from "../../shared/exercise-types.js";
 import { ai } from "../ai/openai-client.mjs";
-
-const fail = (message, status = 400) =>
-  Object.assign(new Error(message), { status });
+import { fail } from "../http/errors.mjs";
 
 const allowedCategories = Object.keys(blogCategoryLabels);
 export const BLOG_STATUSES = [
@@ -410,17 +409,29 @@ const blogAiSchema = {
 
 export function createBlogStore(db) {
   const collection = db.collection("blog_posts");
+  let categoryCountsCache = null; // { counts, at }
+  const invalidateCountsCache = () => {
+    categoryCountsCache = null;
+  };
   return {
     async initialize({ autoSeed = true } = {}) {
       await Promise.all([
         collection.createIndex({ slug: 1 }, { unique: true }),
         collection.createIndex({ published: 1, date: -1 }),
+        collection.createIndex({
+          status: 1,
+          featured: -1,
+          date: -1,
+          createdAt: -1,
+        }),
         collection.createIndex({ status: 1, submittedAt: -1, _id: 1 }),
         collection.createIndex({ authorId: 1, status: 1 }),
         collection.createIndex({ category: 1, date: -1 }),
       ]);
       if (autoSeed) {
-        const count = await collection.countDocuments({});
+        const count = collection.estimatedDocumentCount
+          ? await collection.estimatedDocumentCount()
+          : await collection.countDocuments({});
         if (count === 0) {
           await this.upsertSeed(getSeedBlogDocuments());
         }
@@ -480,6 +491,7 @@ export function createBlogStore(db) {
       if (!ops.length)
         return { inserted: 0, total: await collection.countDocuments({}) };
       const result = await collection.bulkWrite(ops, { ordered: false });
+      invalidateCountsCache();
       return {
         inserted: result?.upsertedCount || 0,
         total: await collection.countDocuments({}),
@@ -492,6 +504,7 @@ export function createBlogStore(db) {
       search = "",
       limit = 100,
       offset = 0,
+      summaryOnly = false,
     } = {}) {
       const clauses = [publishedFilter()];
       if (
@@ -527,25 +540,45 @@ export function createBlogStore(db) {
       const query = clauses.length === 1 ? clauses[0] : { $and: clauses };
       const safeLimit = Math.min(200, Math.max(1, Number(limit) || 100));
       const safeOffset = Math.max(0, Number(offset) || 0);
+      const freshCounts =
+        categoryCountsCache && Date.now() - categoryCountsCache.at < 60000
+          ? categoryCountsCache.counts
+          : null;
       const [rows, total, allPublished] = await Promise.all([
         collection
-          .find(query)
+          .find(
+            query,
+            summaryOnly ? { projection: { sectionsVi: 0, sectionsRu: 0 } } : {},
+          )
           .sort({ featured: -1, date: -1, createdAt: -1 })
           .skip(safeOffset)
           .limit(safeLimit)
           .toArray(),
         collection.countDocuments(query),
-        collection
-          .find(publishedFilter(), { projection: { category: 1 } })
-          .toArray(),
+        freshCounts
+          ? Promise.resolve(null)
+          : collection
+              .find(publishedFilter(), { projection: { category: 1 } })
+              .toArray(),
       ]);
-      const categoryCounts = { all: allPublished.length };
-      for (const item of allPublished) {
-        categoryCounts[item.category] =
-          (categoryCounts[item.category] || 0) + 1;
+      let categoryCounts = freshCounts;
+      if (!categoryCounts) {
+        categoryCounts = { all: allPublished.length };
+        for (const item of allPublished) {
+          categoryCounts[item.category] =
+            (categoryCounts[item.category] || 0) + 1;
+        }
+        categoryCountsCache = { counts: categoryCounts, at: Date.now() };
       }
       return {
-        posts: rows.map(toReaderDoc),
+        posts: rows.map((row) => {
+          const doc = toReaderDoc(row);
+          if (summaryOnly && doc) {
+            delete doc.sectionsVi;
+            delete doc.sectionsRu;
+          }
+          return doc;
+        }),
         total,
         categoryCounts,
         hasMore: safeOffset + rows.length < total,
@@ -809,6 +842,7 @@ export function createBlogStore(db) {
           409,
         );
       }
+      invalidateCountsCache();
       return toPublicDoc({ ...existing, ...updateSet });
     },
 
@@ -849,6 +883,7 @@ export function createBlogStore(db) {
         updatedAt: now,
       };
       await collection.insertOne(doc);
+      invalidateCountsCache();
       return toPublicDoc(doc);
     },
 
@@ -936,6 +971,7 @@ export function createBlogStore(db) {
         { $set: set },
       );
       if (!result.matchedCount) throw fail(STALE_POST, 409);
+      invalidateCountsCache();
       return toPublicDoc({ ...existing, ...set });
     },
 
@@ -945,6 +981,7 @@ export function createBlogStore(db) {
         ...(actor && !actor.canModerate ? { authorId: actor.id } : {}),
       });
       if (!result.deletedCount) throw fail("Không tìm thấy bài viết.", 404);
+      invalidateCountsCache();
       return { deleted: true };
     },
 
@@ -957,6 +994,10 @@ export function createBlogStore(db) {
         throw fail("Chưa cấu hình OpenAI API key để tạo bài viết AI.", 503);
       if (!allowedCategories.includes(category))
         throw fail("Chuyên mục bài viết không hợp lệ.");
+      topic = String(topic || "")
+        .trim()
+        .slice(0, 300);
+      level = LEVELS.includes(level) ? level : "A2";
       const instructions =
         "Bạn là biên tập viên blog học tiếng Nga Russo. Tạo MỘT bài viết chi tiết, chính xác về ngữ pháp/phát âm/giao tiếp tiếng Nga bằng CẢ HAI phiên bản: sectionsVi/titleVi/excerptVi (tiếng Việt giải thích tiếng Nga) VÀ sectionsRu/titleRu/excerptRu (100% tiếng Nga cho chế độ đắm mình). Mỗi phiên bản có 2-3 sections rõ ràng, có mảng examples gồm [tiêu đề/cụm tiếng Nga, giải thích ngắn, ví dụ câu tiếng Nga]. Trả về đúng JSON schema.";
       const generated = await ai(

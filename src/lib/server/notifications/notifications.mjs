@@ -1,11 +1,10 @@
 import { hasPermissions } from "../../shared/permissions.js";
+import { createActionRouter } from "../http/action-router.mjs";
+import { fail } from "../http/errors.mjs";
+import { json } from "../http/respond.mjs";
 
 const MAX_TITLE = 120;
 const MAX_TEXT = 1000;
-const fail = (message, status = 400) =>
-  Object.assign(new Error(message), { status });
-const json = (data, status = 200) =>
-  Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 const short = (value, length = 160) => String(value ?? "").slice(0, length);
 
 /** Saves a notification and tells the open tabs of those who got it. */
@@ -44,6 +43,7 @@ export function createNotifier({ accounts, notifications } = {}, hub) {
       quietly(async () =>
         deliver(await everyoneBut(sender?.id, ["FEEDBACK_VIEW"]), {
           kind: "feedback_new",
+          key: "feedback_new",
           data: { title: short(title || message), by: sender?.username || "" },
         }),
       ),
@@ -137,48 +137,52 @@ function idOf(value) {
   return value;
 }
 
+const notificationActions = {
+  async list({ connection, user }, body) {
+    return connection.notifications.list(user.id, {
+      before: idOf(body.before),
+      unreadOnly: body.unreadOnly === true,
+    });
+  },
+  async read({ connection, user, hub }, body) {
+    await connection.notifications.markRead(user.id, idOf(body.id));
+    // The user's other tabs show the same count.
+    hub.send(user.id, "notification", {});
+    return { read: true };
+  },
+  async announce({ user, notifier, rateLimited }, body) {
+    if (!user.isAdmin)
+      throw fail("Chỉ quản trị viên được gửi thông báo chung.", 403);
+    const title = textOf(
+      body.title,
+      MAX_TITLE,
+      `Tiêu đề cần 1–${MAX_TITLE} ký tự.`,
+    );
+    const text = textOf(
+      body.text,
+      MAX_TEXT,
+      `Nội dung cần 1–${MAX_TEXT} ký tự.`,
+    );
+    if (rateLimited())
+      throw fail("Bạn gửi thông báo quá nhanh. Hãy chờ một phút.", 429);
+    return { recipients: await notifier.announce({ title, text }, user) };
+  },
+};
+
+export const notificationsRouter = createActionRouter({
+  prefix: "/api/notifications/",
+  actions: notificationActions,
+  fallback: "Không gửi hoặc tải được thông báo. Hãy thử lại.",
+});
+
 /** The signed-in user's own notifications; admins can also announce. */
-export async function handleNotifications(
-  body,
-  { connection, user, hub, notifier, rateLimited },
-) {
-  const { notifications } = connection;
+export async function handleNotifications(body, ctx) {
   try {
     if (!body || typeof body !== "object" || Array.isArray(body))
       throw fail("Dữ liệu không hợp lệ.");
-    if (body.action === "list")
-      return json(
-        await notifications.list(user.id, {
-          before: idOf(body.before),
-          unreadOnly: body.unreadOnly === true,
-        }),
-      );
-    if (body.action === "read") {
-      await notifications.markRead(user.id, idOf(body.id));
-      // The user's other tabs show the same count.
-      hub.send(user.id, "notification", {});
-      return json({ read: true });
-    }
-    if (body.action === "announce") {
-      if (!user.isAdmin)
-        throw fail("Chỉ quản trị viên được gửi thông báo chung.", 403);
-      const title = textOf(
-        body.title,
-        MAX_TITLE,
-        `Tiêu đề cần 1–${MAX_TITLE} ký tự.`,
-      );
-      const text = textOf(
-        body.text,
-        MAX_TEXT,
-        `Nội dung cần 1–${MAX_TEXT} ký tự.`,
-      );
-      if (rateLimited())
-        throw fail("Bạn gửi thông báo quá nhanh. Hãy chờ một phút.", 429);
-      return json({
-        recipients: await notifier.announce({ title, text }, user),
-      });
-    }
-    throw fail("Không tìm thấy chức năng.", 404);
+    if (!Object.hasOwn(notificationActions, body.action))
+      throw fail("Không tìm thấy chức năng.", 404);
+    return json(await notificationActions[body.action](ctx, body));
   } catch (error) {
     return json(
       {

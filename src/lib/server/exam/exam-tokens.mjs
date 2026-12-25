@@ -6,11 +6,16 @@ const to64 = (bytes) => {
 };
 const from64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 async function key(env) {
+  if (!env.EXAM_SECRET) {
+    throw Object.assign(new Error("Chưa cấu hình EXAM_SECRET."), {
+      status: 503,
+    });
+  }
   return crypto.subtle.importKey(
     "raw",
     await crypto.subtle.digest(
       "SHA-256",
-      new TextEncoder().encode(env.EXAM_SECRET || env.OPENAI_API_KEY),
+      new TextEncoder().encode(env.EXAM_SECRET),
     ),
     "AES-GCM",
     false,

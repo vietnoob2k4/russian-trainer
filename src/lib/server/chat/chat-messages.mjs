@@ -1,16 +1,15 @@
-import { randomBytes } from "node:crypto";
 import {
   EDIT_MS,
   MAX_FILES,
   MAX_PINS,
   MAX_POLL_OPTIONS,
-  MAX_POLL_TEXT,
   MAX_TEXT,
   STICKERS,
   kindOf,
   quoteOf,
 } from "../../shared/chat.js";
 import { assertCanSend, openChat, post, tell } from "./chat-context.mjs";
+import { signFileQuery } from "./chat-files.mjs";
 import {
   chatIdOf,
   choiceOf,
@@ -20,8 +19,8 @@ import {
   messageIdOf,
   textOf,
 } from "./chat-input.mjs";
+import { assertVote, pollOf, pollOptionOf } from "../http/poll.mjs";
 import { publicMessage } from "./chat-store.mjs";
-import { sharedOf } from "../social/social-context.mjs";
 
 const MAX_FORWARDS = 20;
 const TEXT_NEEDED = `Tin nhắn cần 1–${MAX_TEXT} ký tự.`;
@@ -57,33 +56,6 @@ async function questionOf(store, reference) {
   };
 }
 
-const pollOptionOf = (text, by) => ({
-  id: randomBytes(4).toString("hex"),
-  text: textOf(text, {
-    max: MAX_POLL_TEXT,
-    message: `Lựa chọn cần 1–${MAX_POLL_TEXT} ký tự.`,
-  }),
-  by,
-});
-
-export function pollOf(poll, userId) {
-  const count = `Bình chọn cần 2–${MAX_POLL_OPTIONS} lựa chọn khác nhau.`;
-  const texts = listOf(
-    poll?.options,
-    (text) => (typeof text === "string" ? text.trim() : text),
-    { min: 2, max: MAX_POLL_OPTIONS, message: count },
-  );
-  return {
-    question: textOf(poll.question, {
-      max: MAX_POLL_TEXT,
-      message: `Câu hỏi bình chọn cần 1–${MAX_POLL_TEXT} ký tự.`,
-    }),
-    multiple: poll.multiple === true,
-    options: texts.map((text) => pollOptionOf(text, userId)),
-    votes: {},
-  };
-}
-
 function placeOf(place) {
   const { lat, lng } = place || {};
   const isWithin = (value, limit) =>
@@ -106,7 +78,7 @@ function contentOf(body, userId) {
     max: MAX_FILES,
     message: `Mỗi tin nhắn đính kèm tối đa ${MAX_FILES} tệp.`,
   });
-  if (!files.every((id) => /^[0-9a-f]{32}$/.test(id)))
+  if (!files.every((id) => typeof id === "string" && /^[0-9a-f]{32}$/.test(id)))
     throw fail("Tệp đính kèm không hợp lệ.");
   return {
     text: textOf(body.text, {
@@ -198,7 +170,38 @@ export const messageActions = {
       around: pageIdOf(body.around),
     };
     const chat = await openChat(ctx, chatIdOf(body.with));
-    return ctx.connection.chat.page(chat.conversation, ctx.user.id, range);
+    const page = await ctx.connection.chat.page(
+      chat.conversation,
+      ctx.user.id,
+      range,
+    );
+    if (ctx.fileSecret && page.messages?.length) {
+      const nowMs = ctx.now();
+      const fileQueries = {};
+      for (const msg of page.messages) {
+        for (const f of msg.files || []) {
+          if (f?.id)
+            fileQueries[f.id] = signFileQuery(
+              "chat",
+              f.id,
+              ctx.user.id,
+              ctx.fileSecret,
+              nowMs,
+            );
+        }
+        if (msg.replyTo?.picture) {
+          fileQueries[msg.replyTo.picture] = signFileQuery(
+            "chat",
+            msg.replyTo.picture,
+            ctx.user.id,
+            ctx.fileSecret,
+            nowMs,
+          );
+        }
+      }
+      if (Object.keys(fileQueries).length) page.fileQueries = fileQueries;
+    }
+    return page;
   },
 
   async send(ctx, body) {
@@ -216,7 +219,11 @@ export const messageActions = {
         connection.forUser(user.id),
         body.question,
       );
-    if (body.shared) content.shared = await sharedOf(ctx, body.shared);
+    if (body.shared) {
+      if (!ctx.resolveShared)
+        throw fail("Tính năng chia sẻ hiện chưa sẵn sàng.", 503);
+      content.shared = await ctx.resolveShared(ctx, body.shared);
+    }
     if (quoted) {
       const row = await connection.chat.message(
         chat.conversation,
@@ -360,22 +367,12 @@ export const messageActions = {
   },
 
   async vote(ctx, body) {
-    const wanted = listOf(body.options, messageIdOf, {
-      min: 0,
-      max: MAX_POLL_OPTIONS,
-      message: "Lựa chọn không hợp lệ.",
-    });
     const { chat, row } = await openForAction(
       ctx,
       body,
       (kind) => kind === "poll",
     );
-    const { options, multiple } = row.poll;
-    if (
-      (!multiple && wanted.length > 1) ||
-      !wanted.every((id) => options.some((option) => option.id === id))
-    )
-      throw fail("Lựa chọn không hợp lệ.");
+    const wanted = assertVote(row.poll, body.options, MAX_POLL_OPTIONS);
     return showChange(
       ctx,
       chat,

@@ -5,11 +5,12 @@ import {
 } from "../../shared/social.js";
 import {
   createChatFiles,
-  receiveFile,
+  hasValidFileSignature,
+  receiveFileDetails,
   sendFile,
-  sniffFile,
+  withUploadSlot,
 } from "../chat/chat-files.mjs";
-import { fail, listOf } from "../chat/chat-input.mjs";
+import { fail, listOf } from "../http/input.mjs";
 import { canSeeStory, limit, openPost, openViewer } from "./social-context.mjs";
 
 export const DEFAULT_STORAGE_MB = 100;
@@ -32,11 +33,14 @@ export const createSocialFiles = (
 
 export async function uploadPicture(ctx, request) {
   limit(ctx, "upload", "Bạn tải tệp lên quá nhanh.");
-  const { bytes, details } = await receiveFile(request, MAX_POST_FILE_BYTES);
-  if (!["image", "video"].includes(sniffFile(bytes, details.type).kind))
-    throw fail("Chỉ đăng được ảnh và video.");
+  const details = receiveFileDetails(request);
   const { files } = ctx.connection.social;
-  return { file: await files.save(ctx.user.id, bytes, details) };
+  return withUploadSlot(ctx.user.id, async () => ({
+    file: await files.saveStream(ctx.user.id, request.body, details, {
+      maxFileBytes: MAX_POST_FILE_BYTES,
+      acceptSniff: (sniffed) => ["image", "video"].includes(sniffed.kind),
+    }),
+  }));
 }
 
 export function fileIdsOf(value, max = MAX_POST_FILES) {
@@ -45,7 +49,7 @@ export function fileIdsOf(value, max = MAX_POST_FILES) {
     max,
     message: `Chỉ đính kèm được tối đa ${max} ảnh hoặc video.`,
   });
-  if (!ids.every((id) => /^[0-9a-f]{32}$/.test(id)))
+  if (!ids.every((id) => typeof id === "string" && /^[0-9a-f]{32}$/.test(id)))
     throw fail("Tệp đính kèm không hợp lệ.");
   return ids;
 }
@@ -104,9 +108,18 @@ async function mayOpen(ctx, { kind, messageId: id }) {
 export async function downloadPicture(ctx, request, id) {
   const { files } = ctx.connection.social;
   const file = /^[0-9a-f]{32}$/.test(id) ? await files.find(id) : null;
-  const [use] = file?.uses || [];
+  if (!file) throw fail("Không tìm thấy tệp.", 404);
+  const signedOk = hasValidFileSignature(
+    "social",
+    id,
+    ctx.user?.id || "guest",
+    request.url,
+    ctx.fileSecret,
+    ctx.now(),
+  );
+  const [use] = file.uses || [];
   const isAllowed =
-    file && (use ? await mayOpen(ctx, use) : file.ownerId === ctx.user?.id);
+    signedOk || (use ? await mayOpen(ctx, use) : file.ownerId === ctx.user?.id);
   if (!isAllowed) throw fail("Không tìm thấy tệp.", 404);
   return sendFile(files, file, request);
 }

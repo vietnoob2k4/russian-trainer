@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/chat-thread.css";
+import "@/styles/social.css";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";

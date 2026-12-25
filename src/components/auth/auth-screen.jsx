@@ -1,5 +1,8 @@
 "use client";
 
+import "@/styles/login-masha.css";
+import "@/styles/login-scene.css";
+import "@/styles/login-ornament.css";
 import Link from "next/link";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { useTrainer } from "@/providers/trainer-provider";

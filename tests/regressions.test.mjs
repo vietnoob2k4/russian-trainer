@@ -34,7 +34,10 @@ function request(path, body, cookie) {
   });
 }
 const cookieOf = (response) => response.headers.get("set-cookie").split(";")[0];
-function fixture({ password = "db-password", env = {} } = {}) {
+function fixture({
+  password = "db-password",
+  env = { EXAM_SECRET: "test-exam-secret" },
+} = {}) {
   const { db } = fakeDatabase();
   const connection = {
     accounts: createAccountStore(db),
@@ -154,15 +157,15 @@ test("a draft whose paper can no longer be opened is dropped instead of restored
     forUser: (id) => createExamStore(db, `app-user:${id}`),
     close: async () => {},
   };
-  const backend = (password) =>
+  const backend = (examSecret) =>
     createBackend({
       service,
-      env: {},
+      env: { EXAM_SECRET: examSecret },
       requireAccounts: true,
-      databaseSettings: { username: "db-user", password },
+      databaseSettings: { username: "db-user", password: "db-password" },
       connect: async () => connection,
     });
-  let app = backend("first-password");
+  let app = backend("first-exam-secret");
   await app.fetch(request("/api/auth/setup", credentials));
   let cookie = await signIn(app);
   const exam = await (
@@ -184,7 +187,7 @@ test("a draft whose paper can no longer be opened is dropped instead of restored
   await app.close();
 
   // Different key material: the token is dead, so the draft must not come back.
-  app = backend("second-password");
+  app = backend("second-exam-secret");
   t.after(() => app.close());
   cookie = await signIn(app);
   for (let i = 0; i < 2; i++) {

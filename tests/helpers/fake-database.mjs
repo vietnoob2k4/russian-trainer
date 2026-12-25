@@ -46,6 +46,8 @@ function matchesOperators(doc, key, operators) {
         return !equals(wanted);
       case "$in":
         return wanted.some(equals);
+      case "$nin":
+        return !wanted.some(equals);
       case "$exists":
         return found.length > 0 === wanted;
       case "$not":
@@ -114,29 +116,86 @@ const changes = {
     ),
 };
 
-function applyUpdate(row, { $setOnInsert, $unset = {}, ...update }) {
-  const parentOf = (path, create) => {
+function applyUpdate(
+  row,
+  { $setOnInsert, $unset = {}, ...update },
+  options = {},
+) {
+  const filtersByAlias = new Map();
+  for (const filter of options.arrayFilters || []) {
+    const [firstKey] = Object.keys(filter);
+    const alias = firstKey?.split(".")[0];
+    if (alias) {
+      const subQuery = Object.fromEntries(
+        Object.entries(filter).map(([k, v]) => [k.slice(alias.length + 1), v]),
+      );
+      filtersByAlias.set(`$[${alias}]`, subQuery);
+    }
+  }
+  const targetsOf = (path, create) => {
     const parts = path.split(".");
     const key = parts.pop();
-    const parent = parts.reduce(
-      (o, part) => (create ? (o[part] ??= {}) : o?.[part]),
-      row,
-    );
-    return [parent, key];
+    let nodes = [row];
+    for (const part of parts) {
+      if (filtersByAlias.has(part)) {
+        const subQuery = filtersByAlias.get(part);
+        nodes = nodes.flatMap((n) =>
+          Array.isArray(n) ? n.filter((item) => match(item, subQuery)) : [],
+        );
+      } else {
+        nodes = nodes
+          .map((n) => (create ? (n[part] ??= {}) : n?.[part]))
+          .filter(Boolean);
+      }
+    }
+    return nodes.map((parent) => [parent, key]);
   };
   for (const [operator, fields] of Object.entries(update)) {
     if (!changes[operator])
       throw new Error(`The fake database has no ${operator}`);
     for (const [path, value] of Object.entries(fields)) {
-      const [parent, key] = parentOf(path, operator !== "$pull");
-      const next = changes[operator](parent?.[key], value);
-      if (next !== undefined) parent[key] = next;
+      for (const [parent, key] of targetsOf(path, operator !== "$pull")) {
+        const next = changes[operator](parent?.[key], value);
+        if (next !== undefined) parent[key] = next;
+      }
     }
   }
   for (const path of Object.keys($unset)) {
-    const [parent, key] = parentOf(path, false);
-    if (parent) delete parent[key];
+    for (const [parent, key] of targetsOf(path, false)) {
+      if (parent) delete parent[key];
+    }
   }
+}
+
+function projectDoc(doc, projection) {
+  if (!doc || !projection || !Object.keys(projection).length) return doc;
+  const entries = Object.entries(projection);
+  const inclusive = entries.some(([k, v]) => k !== "_id" && Boolean(v));
+  if (!inclusive) {
+    const copy = structuredClone(doc);
+    for (const [path, keep] of entries) {
+      if (!keep) {
+        const parts = path.split(".");
+        const last = parts.pop();
+        const parent = parts.reduce((o, p) => o?.[p], copy);
+        if (parent) delete parent[last];
+      }
+    }
+    return copy;
+  }
+  const out = {};
+  if (projection._id !== 0 && "_id" in doc) out._id = structuredClone(doc._id);
+  for (const [path, keep] of entries) {
+    if (!keep || path === "_id") continue;
+    const parts = path.split(".");
+    const val = parts.reduce((o, p) => o?.[p], doc);
+    if (val !== undefined) {
+      const last = parts.pop();
+      const target = parts.reduce((o, p) => (o[p] ??= {}), out);
+      target[last] = structuredClone(val);
+    }
+  }
+  return out;
 }
 
 export function fakeDatabase() {
@@ -176,15 +235,34 @@ export function fakeDatabase() {
     notifications: [],
     activity_log: [],
   };
+  const uniqueIndexes = new Map();
   const state = { readError: false, writeError: false, failWritesTo: null };
+  const checkUnique = (name, candidate, ignoreId) => {
+    for (const fields of uniqueIndexes.get(name) || []) {
+      const vals = fields.map((f) => valuesAt(candidate, f)[0]);
+      if (vals.every((v) => v === undefined)) continue;
+      const conflict = rows[name].some(
+        (other) =>
+          other._id !== ignoreId &&
+          fields.every((f, idx) => same(valuesAt(other, f)[0], vals[idx])),
+      );
+      if (conflict)
+        throw Object.assign(Error("duplicate key"), { code: 11000 });
+    }
+  };
   const db = {
     collection(name) {
+      rows[name] ??= [];
       return {
         async insertOne(document) {
           if (state.writeError || state.failWritesTo === name)
             throw Error("write failed");
-          if (rows[name].some((row) => row._id === document._id))
+          if (
+            document._id !== undefined &&
+            rows[name].some((row) => same(row._id, document._id))
+          )
             throw Object.assign(Error("duplicate key"), { code: 11000 });
+          checkUnique(name, document, Symbol("new"));
           rows[name].push(structuredClone(document));
           return { insertedId: document._id };
         },
@@ -209,8 +287,22 @@ export function fakeDatabase() {
           rows[name] = rows[name].filter((row) => !match(row, query));
           return { deletedCount: before - rows[name].length };
         },
-        async createIndex() {},
-        async countDocuments(query) {
+        async createIndex(spec, options = {}) {
+          if (options.unique && spec && typeof spec === "object") {
+            const list = uniqueIndexes.get(name) || [];
+            const fields = Object.keys(spec);
+            if (
+              !list.some((existing) => existing.join(",") === fields.join(","))
+            )
+              list.push(fields);
+            uniqueIndexes.set(name, list);
+          }
+        },
+        async estimatedDocumentCount() {
+          if (state.readError) throw Error("offline");
+          return rows[name].length;
+        },
+        async countDocuments(query = {}) {
           if (state.readError) throw Error("offline");
           return rows[name].filter((row) => match(row, query)).length;
         },
@@ -221,15 +313,17 @@ export function fakeDatabase() {
             },
           };
         },
-        async findOne(query, options = {}) {
+        async findOne(query = {}, options = {}) {
           if (state.readError) throw Error("offline");
-          return structuredClone(
+          const found =
             rows[name]
               .filter((row) => match(row, query))
               .sort(
                 (a, b) => (a.count - b.count) * (options.sort?.count || 1),
-              )[0] || null,
-          );
+              )[0] || null;
+          return found
+            ? projectDoc(structuredClone(found), options.projection)
+            : null;
         },
         async updateOne(query, update, options = {}) {
           if (state.writeError || state.failWritesTo === name)
@@ -237,13 +331,55 @@ export function fakeDatabase() {
           assertNoConflicts(update);
           let row = rows[name].find((row) => match(row, query));
           if (!row && options.upsert) {
-            row = structuredClone({ ...query, ...update.$setOnInsert });
-            rows[name].push(row);
+            const base = Object.fromEntries(
+              Object.entries(query).filter(
+                ([k, v]) => !k.startsWith("$") && !isOperators(v),
+              ),
+            );
+            const draft = structuredClone({ ...base, ...update.$setOnInsert });
+            applyUpdate(draft, update, options);
+            checkUnique(name, draft, Symbol("upsert"));
+            rows[name].push(draft);
+            return { matchedCount: 0, upsertedCount: 1 };
           }
-          if (row) applyUpdate(row, update);
+          if (row) {
+            const draft = structuredClone(row);
+            applyUpdate(draft, update, options);
+            checkUnique(name, draft, row._id);
+            Object.keys(row).forEach((k) => delete row[k]);
+            Object.assign(row, draft);
+          }
           return { matchedCount: row ? 1 : 0 };
         },
-        find(query) {
+        async findOneAndUpdate(query, update, options = {}) {
+          if (state.writeError || state.failWritesTo === name)
+            throw Error("write failed");
+          assertNoConflicts(update);
+          let row = rows[name].find((row) => match(row, query));
+          const before = row ? structuredClone(row) : null;
+          if (!row && options.upsert) {
+            const base = Object.fromEntries(
+              Object.entries(query).filter(
+                ([k, v]) => !k.startsWith("$") && !isOperators(v),
+              ),
+            );
+            row = structuredClone({ ...base, ...update.$setOnInsert });
+            applyUpdate(row, update, options);
+            checkUnique(name, row, Symbol("upsert"));
+            rows[name].push(row);
+          } else if (row) {
+            const draft = structuredClone(row);
+            applyUpdate(draft, update, options);
+            checkUnique(name, draft, row._id);
+            Object.keys(row).forEach((k) => delete row[k]);
+            Object.assign(row, draft);
+          }
+          const out = options.returnDocument === "after" ? row : before;
+          return out
+            ? projectDoc(structuredClone(out), options.projection)
+            : null;
+        },
+        find(query = {}, findOptions = {}) {
           let sorting = {},
             offset = 0,
             limit = Infinity;
@@ -265,48 +401,157 @@ export function fakeDatabase() {
             },
             async toArray() {
               if (state.readError) throw Error("offline");
-              return structuredClone(
-                rows[name]
-                  .filter((row) => match(row, query))
-                  .sort((a, b) => {
-                    for (const [key, direction] of Object.entries(sorting))
-                      if (a[key] < b[key]) return -direction;
-                      else if (a[key] > b[key]) return direction;
-                    return 0;
-                  })
-                  .slice(offset, offset + limit),
-              );
+              return rows[name]
+                .filter((row) => match(row, query))
+                .sort((a, b) => {
+                  for (const [key, direction] of Object.entries(sorting))
+                    if (a[key] < b[key]) return -direction;
+                    else if (a[key] > b[key]) return direction;
+                  return 0;
+                })
+                .slice(offset, offset + limit)
+                .map((row) =>
+                  projectDoc(structuredClone(row), findOptions.projection),
+                );
             },
           };
         },
         aggregate(pipeline) {
+          const evalExpr = (doc, expr) => {
+            if (typeof expr === "string") {
+              if (expr.startsWith("$")) return valuesAt(doc, expr.slice(1))[0];
+              return expr;
+            }
+            if (expr && typeof expr === "object") {
+              if (expr.$dateToString) {
+                const { date, timezone } = expr.$dateToString;
+                const raw = evalExpr(doc, date);
+                if (!raw) return null;
+                return new Intl.DateTimeFormat("en-CA", {
+                  timeZone: timezone || "UTC",
+                }).format(new Date(raw));
+              }
+              if (expr.$ifNull) {
+                for (const branch of expr.$ifNull) {
+                  const v = evalExpr(doc, branch);
+                  if (v !== undefined && v !== null) return v;
+                }
+                return null;
+              }
+              if (expr.$isNumber !== undefined) {
+                const v = evalExpr(doc, expr.$isNumber);
+                return typeof v === "number" && Number.isFinite(v);
+              }
+              if (expr.$cond) {
+                const [cond, thenVal, elseVal] = expr.$cond;
+                const ok =
+                  cond && typeof cond === "object" && "$isNumber" in cond
+                    ? evalExpr(doc, cond)
+                    : Boolean(evalExpr(doc, cond));
+                return evalExpr(doc, ok ? thenVal : elseVal);
+              }
+              if (expr.$eq) {
+                return same(
+                  evalExpr(doc, expr.$eq[0]),
+                  evalExpr(doc, expr.$eq[1]),
+                );
+              }
+              if (expr.$ne) {
+                return !same(
+                  evalExpr(doc, expr.$ne[0]),
+                  evalExpr(doc, expr.$ne[1]),
+                );
+              }
+            }
+            return expr;
+          };
+          const runPipeline = (input, stages) => {
+            let current = input;
+            for (const stage of stages) {
+              if (stage.$match) {
+                current = current.filter((row) => match(row, stage.$match));
+              } else if (stage.$sort) {
+                const sorting = stage.$sort;
+                current = [...current].sort((a, b) => {
+                  for (const [key, direction] of Object.entries(sorting)) {
+                    const av = valuesAt(a, key)[0];
+                    const bv = valuesAt(b, key)[0];
+                    if (av < bv) return -direction;
+                    if (av > bv) return direction;
+                  }
+                  return 0;
+                });
+              } else if (stage.$skip !== undefined) {
+                current = current.slice(stage.$skip);
+              } else if (stage.$limit !== undefined) {
+                current = current.slice(0, stage.$limit);
+              } else if (stage.$project) {
+                current = current.map((doc) => projectDoc(doc, stage.$project));
+              } else if (stage.$sample) {
+                const copy = [...current];
+                for (let i = copy.length - 1; i > 0; i--) {
+                  const j = Math.floor(Math.random() * (i + 1));
+                  [copy[i], copy[j]] = [copy[j], copy[i]];
+                }
+                current = copy.slice(0, stage.$sample.size);
+              } else if (stage.$group) {
+                const { _id, ...accs } = stage.$group;
+                const groups = new Map();
+                for (const row of current) {
+                  const keyVal = _id === null ? null : evalExpr(row, _id);
+                  const mapKey = JSON.stringify(keyVal);
+                  let entry = groups.get(mapKey);
+                  if (!entry) {
+                    entry = { _id: keyVal };
+                    for (const [k, spec] of Object.entries(accs)) {
+                      if ("$sum" in spec) entry[k] = 0;
+                      else if ("$max" in spec) entry[k] = null;
+                      else if ("$addToSet" in spec) entry[k] = new Set();
+                    }
+                    groups.set(mapKey, entry);
+                  }
+                  for (const [k, spec] of Object.entries(accs)) {
+                    if ("$sum" in spec) {
+                      const val =
+                        typeof spec.$sum === "number"
+                          ? spec.$sum
+                          : evalExpr(row, spec.$sum);
+                      entry[k] += Number.isFinite(val) ? val : 0;
+                    } else if ("$max" in spec) {
+                      const val = evalExpr(row, spec.$max);
+                      if (
+                        val !== null &&
+                        val !== undefined &&
+                        (entry[k] === null || val > entry[k])
+                      )
+                        entry[k] = val;
+                    } else if ("$addToSet" in spec) {
+                      const val = evalExpr(row, spec.$addToSet);
+                      if (val !== null && val !== undefined) entry[k].add(val);
+                    }
+                  }
+                }
+                current = [...groups.values()].map((entry) => {
+                  const out = { _id: entry._id };
+                  for (const [k, spec] of Object.entries(accs)) {
+                    out[k] = "$addToSet" in spec ? [...entry[k]] : entry[k];
+                  }
+                  return out;
+                });
+              } else if (stage.$facet) {
+                const out = {};
+                for (const [k, sub] of Object.entries(stage.$facet)) {
+                  out[k] = runPipeline(current, sub);
+                }
+                current = [out];
+              }
+            }
+            return structuredClone(current);
+          };
           return {
             async toArray() {
               if (state.readError) throw Error("offline");
-              const {
-                $match = {},
-                $group,
-                $sample,
-              } = Object.assign({}, ...pipeline);
-              const selected = rows[name].filter((row) => match(row, $match));
-              if ($group) {
-                const { _id, ...sums } = $group;
-                const total = ({ $sum }) =>
-                  selected.reduce((n, row) => n + row[$sum.slice(1)], 0);
-                return selected.length
-                  ? [
-                      Object.fromEntries([
-                        ["_id", _id],
-                        ...Object.entries(sums).map(([k, v]) => [k, total(v)]),
-                      ]),
-                    ]
-                  : [];
-              }
-              for (let i = selected.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [selected[i], selected[j]] = [selected[j], selected[i]];
-              }
-              return structuredClone(selected.slice(0, $sample.size));
+              return runPipeline(rows[name], pipeline);
             },
           };
         },

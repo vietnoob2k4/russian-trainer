@@ -88,8 +88,10 @@ export function createChatStore(db, now = Date.now) {
   }
 
   async function changeMessage(id, update) {
-    await messages.updateOne({ _id: id }, update);
-    const row = await messages.findOne({ _id: id });
+    const row = await messages.findOneAndUpdate({ _id: id }, update, {
+      returnDocument: "after",
+    });
+    if (!row) return null;
     const message = publicMessage(row);
     await conversations.updateOne(
       { _id: row.conversationId, "lastMessage.id": id },
@@ -103,9 +105,16 @@ export function createChatStore(db, now = Date.now) {
     change,
     keyOf: (a, b) => [a, b].sort().join(":"),
     async initialize() {
-      await messages.createIndex({ conversationId: 1, _id: -1 });
-      await messages.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-      await conversations.createIndex({ participants: 1, updatedAt: -1 });
+      await Promise.all([
+        messages.createIndex({ conversationId: 1, _id: -1 }),
+        messages.createIndex(
+          { conversationId: 1, "replyTo.id": 1 },
+          { partialFilterExpression: { "replyTo.id": { $exists: true } } },
+        ),
+        messages.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+        conversations.createIndex({ participants: 1, updatedAt: -1 }),
+        settings.createIndex({ invisible: 1 }),
+      ]);
     },
 
     conversation: (key) => conversations.findOne({ _id: key }),

@@ -42,13 +42,24 @@ for (const [first, last] of [
  * of ё, which are often left out.
  */
 export const accentPattern = (text) =>
-  [...text.normalize("NFC").toLowerCase().replaceAll("ё", "е")]
+  [
+    ...String(text ?? "")
+      .normalize("NFC")
+      .replace(/^[\u0300-\u036f]+/g, "")
+      .replace(/([\u0300-\u036f]{2})[\u0300-\u036f]+/g, "$1")
+      .toLowerCase()
+      .replaceAll("ё", "е"),
+  ]
     .map((letter) => {
+      if (/^[\u0300-\u036f]$/.test(letter)) return letter;
       const others = variants.get(letter);
       const own = letter.replace(/[.*+?^${}()|[\]\\]/, "\\$&");
-      return `${others ? `[${letter}${others}]` : own}[\u0300-\u036f]*`;
+      return `${others ? `[${letter}${others}]` : own}[\u0300-\u036f]{0,3}`;
     })
     .join("");
+
+export const escapeRegex = (text) =>
+  String(text ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Whether one typing slip turns `a` into `b`. */
 export function almostEqual(a, b) {

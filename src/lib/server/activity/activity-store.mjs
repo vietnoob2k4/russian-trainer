@@ -6,6 +6,8 @@ import {
 } from "../../shared/activity.js";
 import { csvCell } from "../admin/csv.mjs";
 import { createTimeIds, firstIdAt } from "../db/time-ids.mjs";
+import { fail } from "../http/errors.mjs";
+import { limitOf, offsetOf } from "../http/paging.mjs";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long the log is kept. */
@@ -15,9 +17,6 @@ export const KEPT_DAYS = 90;
 const REPEAT_MS = 10 * 60 * 1000;
 const MAX_EXPORT = 5000;
 const LOGINS = ["login", "login-google", "register"];
-
-const fail = (message, status = 400) =>
-  Object.assign(new Error(message), { status });
 
 /** Midnight in Vietnam at the start of a day like "2026-12-24". */
 function startOfDay(value) {
@@ -137,28 +136,55 @@ export function createActivityStore(db, now = Date.now) {
 
     async list(body, users) {
       const { query, group } = filterOf(body, users);
-      const offset = body.offset ?? 0;
-      if (!Number.isInteger(offset) || offset < 0 || offset > 1000000)
-        throw fail("Trang không hợp lệ.");
-      const limit = Math.min(100, Math.max(1, Number(body.limit) || 20));
+      const offset = offsetOf(body.offset);
+      const limit = limitOf(body.limit, 20, 100);
       const groups = Object.keys(activityGroups);
-      const [rows, people, logins, submissions, ...counts] = await Promise.all([
+      const listQuery = group === "all" ? query : { ...query, group };
+      const [facets, people] = await Promise.all([
         log
-          .find(group === "all" ? query : { ...query, group })
-          .sort({ _id: -1 })
-          .skip(offset)
-          .limit(limit)
+          .aggregate([
+            { $match: query },
+            {
+              $facet: {
+                rows: [
+                  ...(group === "all" ? [] : [{ $match: { group } }]),
+                  { $sort: { _id: -1 } },
+                  { $skip: offset },
+                  { $limit: limit },
+                ],
+                byGroup: [{ $group: { _id: "$group", count: { $sum: 1 } } }],
+                byKind: [
+                  {
+                    $match: {
+                      kind: { $in: [...LOGINS, "exam-submit"] },
+                    },
+                  },
+                  { $group: { _id: "$kind", count: { $sum: 1 } } },
+                ],
+              },
+            },
+          ])
           .toArray(),
-        peopleOf(users),
-        log.countDocuments({ ...query, kind: { $in: LOGINS } }),
-        log.countDocuments({ ...query, kind: "exam-submit" }),
-        ...groups.map((name) => log.countDocuments({ ...query, group: name })),
+        body.includePeople === false ? Promise.resolve([]) : peopleOf(users),
       ]);
-      const groupCounts = Object.fromEntries(
-        groups.map((name, i) => [name, counts[i]]),
-      );
-      groupCounts.all = counts.reduce((sum, count) => sum + count, 0);
-      const total = groupCounts[group];
+      const result = facets?.[0] || {};
+      const rows = result.rows || [];
+      const groupCounts = Object.fromEntries(groups.map((name) => [name, 0]));
+      let totalAll = 0;
+      for (const entry of result.byGroup || []) {
+        if (Object.hasOwn(groupCounts, entry._id)) {
+          groupCounts[entry._id] = entry.count || 0;
+        }
+        totalAll += entry.count || 0;
+      }
+      groupCounts.all = totalAll;
+      let logins = 0;
+      let submissions = 0;
+      for (const entry of result.byKind || []) {
+        if (LOGINS.includes(entry._id)) logins += entry.count || 0;
+        else if (entry._id === "exam-submit") submissions = entry.count || 0;
+      }
+      const total = listQuery === query ? totalAll : groupCounts[group] || 0;
       return {
         rows: rows.map(({ _id, userId, expiresAt: _expiresAt, ...row }) => ({
           id: _id,

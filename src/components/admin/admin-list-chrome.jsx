@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/search-chrome.css";
 import Link from "next/link";
 import { pick } from "@/lib/shared/i18n";
 

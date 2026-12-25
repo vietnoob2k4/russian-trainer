@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
+import { apiGet } from "@/lib/client/api-client";
 import { usePaginatedResource } from "@/lib/client/use-paginated-resource";
 import { formatDate, levels, levelNames } from "@/lib/client/constants";
 import { levelNamesRu, pick, profileLabel } from "@/lib/shared/i18n";
@@ -69,14 +70,12 @@ export function DashboardScreen() {
       return;
     }
     let cancelled = false;
-    fetch("/api/stats", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
+    apiGet("/api/stats")
       .then((data) => {
         if (!cancelled && data) setDbStats(data);
       })
       .catch(() => {});
-    fetch("/api/assignments", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
+    apiGet("/api/assignments")
       .then((data) => {
         if (!cancelled && data) setAssignmentsData(data);
       })

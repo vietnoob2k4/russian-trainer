@@ -4,7 +4,9 @@ import { createAccountStore } from "../src/lib/server/auth/accounts.mjs";
 import { createAdminStore } from "../src/lib/server/admin/admin.mjs";
 import { createProfileStore } from "../src/lib/server/auth/profile-store.mjs";
 import {
+  avatarPublicIdFor,
   decodeAvatarImage,
+  deleteCloudinaryAvatar,
   signCloudinaryParams,
   uploadAvatarToCloudinary,
 } from "../src/lib/server/media/cloudinary.mjs";
@@ -29,7 +31,7 @@ function request(path, body, cookie, origin = "http://localhost:4173") {
   });
 }
 const cookieOf = (response) => response.headers.get("set-cookie").split(";")[0];
-function fixture(now = Date.now) {
+function fixture(now = Date.now, env = { RECOVERY_KEY: "test-recovery-key" }) {
   const { db, rows, state } = fakeDatabase();
   const accounts = createAccountStore(db, now);
   const admin = createAdminStore(db, now);
@@ -45,13 +47,13 @@ function fixture(now = Date.now) {
   const backend = () =>
     createBackend({
       service,
-      env: {},
+      env,
       requireAccounts: true,
       databaseSettings: { username: "db-user", password: "db-password" },
       connect: async () => connection,
       now,
     });
-  return { accounts, backend, rows, state };
+  return { accounts, backend, rows, state, connection };
 }
 
 test("setup is atomic, credentials are hashed, sessions survive backend restart and expire", async () => {
@@ -471,25 +473,51 @@ test("forgot-password request, one-time recovery code, master recovery and self-
   // Advance past the 1-minute auth rate-limit window before testing master recovery
   time += 61 * 1000;
 
-  // Master recovery rejects wrong key and succeeds with configured DB password
+  // Without RECOVERY_KEY configured, master recovery is disabled (DB password is never accepted)
+  const noKeyApp = createBackend({
+    service,
+    env: {},
+    requireAccounts: true,
+    databaseSettings: { username: "db-user", password: "db-password" },
+    connect: async () => f.connection,
+    now: () => time,
+  });
   assert.equal(
     (
-      await app.fetch(
+      await noKeyApp.fetch(
         request("/api/auth/forgot-password", {
           action: "reset-with-master",
           username: "teacher",
-          masterKey: "wrong-master-key",
+          masterKey: "db-password",
           password: "teacher-reset-pass",
         }),
       )
     ).status,
-    401,
+    403,
   );
+  await noKeyApp.close();
+
+  // Master recovery rejects wrong key (and DB password) and succeeds only with RECOVERY_KEY
+  for (const badKey of ["wrong-master-key", "db-password"]) {
+    assert.equal(
+      (
+        await app.fetch(
+          request("/api/auth/forgot-password", {
+            action: "reset-with-master",
+            username: "teacher",
+            masterKey: badKey,
+            password: "teacher-reset-pass",
+          }),
+        )
+      ).status,
+      401,
+    );
+  }
   const masterReset = await app.fetch(
     request("/api/auth/forgot-password", {
       action: "reset-with-master",
       username: "teacher",
-      masterKey: "db-password",
+      masterKey: "test-recovery-key",
       password: "teacher-reset-pass",
     }),
   );
@@ -640,15 +668,21 @@ test("/api/profile persists and validates user profile info per account", async 
     assert.equal((await res.json()).profile.avatarFrame, frame);
   }
 
-  // Rejects non-Cloudinary URLs
-  const badAvatarUrl = await app.fetch(
+  // Untrusted POST /api/profile ignores client-supplied avatarUrl and avatarPublicId
+  const spoofAttempt = await app.fetch(
     request(
       "/api/profile",
-      { avatarUrl: "https://evil.example/a.png" },
+      {
+        avatarUrl: "https://res.cloudinary.com/evil/image/upload/v1/victim.png",
+        avatarPublicId: "russo-avatars/avatar_victim",
+      },
       cookie,
     ),
   );
-  assert.equal(badAvatarUrl.status, 400);
+  assert.equal(spoofAttempt.status, 200);
+  const spoofProfile = (await spoofAttempt.json()).profile;
+  assert.equal(spoofProfile.avatarUrl, "");
+  assert.equal(spoofProfile.avatarPublicId, "");
 
   // Avatar upload rejects bad data URL and reports missing Cloudinary config
   const badDataUrl = await app.fetch(
@@ -707,4 +741,58 @@ test("Cloudinary avatar helper signs params and uploads decoded image", async ()
     "https://res.cloudinary.com/mycloud/image/upload/v1/russo-avatars/avatar_u-1.png",
   );
   assert.equal(result.publicId, "russo-avatars/avatar_u-1");
+
+  // deleteCloudinaryAvatar derives publicId from userId instead of trusting a stored ID
+  let destroyedPublicId = "";
+  await deleteCloudinaryAvatar({
+    userId: "u-1",
+    publicId: "russo-avatars/avatar_victim",
+    env: { CLOUDINARY_URL: "cloudinary://mykey:mysecret@mycloud" },
+    now: () => 1700000000000,
+    fetchImpl: async (url, init) => {
+      assert.equal(
+        url,
+        "https://api.cloudinary.com/v1_1/mycloud/image/destroy",
+      );
+      destroyedPublicId = init.body.get("public_id");
+      return new Response(JSON.stringify({ result: "ok" }), { status: 200 });
+    },
+  });
+  assert.equal(
+    destroyedPublicId,
+    avatarPublicIdFor("u-1", { folder: "russo-avatars" }),
+  );
+});
+
+test("initial /api/auth/setup enforces SETUP_TOKEN when configured", async (t) => {
+  const f = fixture(Date.now, { SETUP_TOKEN: "secret-setup-token" });
+  const app = f.backend();
+  t.after(() => app.close());
+
+  assert.equal(
+    (await app.fetch(request("/api/auth/setup", credentials))).status,
+    403,
+  );
+  assert.equal(
+    (
+      await app.fetch(
+        request("/api/auth/setup", {
+          ...credentials,
+          setupToken: "wrong-token",
+        }),
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await app.fetch(
+        request("/api/auth/setup", {
+          ...credentials,
+          setupToken: "secret-setup-token",
+        }),
+      )
+    ).status,
+    200,
+  );
 });

@@ -1,3 +1,16 @@
+import {
+  authRequired,
+  failure,
+  invalidBody,
+  json,
+  methodNotAllowed,
+} from "./respond.mjs";
+import { handleDbRoute } from "./db-routes.mjs";
+import {
+  isStudyRoute,
+  requiredPermissionsFor,
+  routeNeedsDatabase,
+} from "./routes.mjs";
 import { handshakeRequest, hasSameOrigin } from "./request-origin.mjs";
 import { readBytes } from "./read-bytes.mjs";
 import {
@@ -6,11 +19,12 @@ import {
   randomBytes,
   timingSafeEqual,
 } from "node:crypto";
-import { accountCookie, accountToken } from "../auth/accounts.mjs";
+import { accountCookie, accountToken, sessionKey } from "../auth/accounts.mjs";
 import { createGoogleLogin } from "../auth/google.mjs";
 import { handleAdmin } from "../admin/admin.mjs";
 import { handleChat } from "../chat/chat.mjs";
 import { handleSocial } from "../social/social.mjs";
+import { sharedOf } from "../social/social-context.mjs";
 import { createAssistant, handleAssistant } from "../assistant/assistant.mjs";
 import { createTranslator } from "../assistant/translator.mjs";
 import { createCalls } from "../chat/chat-calls.mjs";
@@ -64,8 +78,10 @@ const FEEDBACK_LIMIT = 10;
 const ANNOUNCE_LIMIT = 5;
 const ALERTS_MS = 5 * 60 * 1000;
 const ASSISTANT_LIMIT = 40;
-// Each translation is a paid call.
+// Each translation is a paid call: cap both per-minute and per-day.
 const TRANSLATION_LIMIT = 15;
+const TRANSLATION_DAILY_LIMIT = 200;
+const DAY_WINDOW_MS = 24 * 60 * 60 * 1000;
 const AVATAR_LIMIT = 10;
 const PAGE_LIMIT = 60;
 const AUTH_PATHS = [
@@ -75,22 +91,6 @@ const AUTH_PATHS = [
   "/api/auth/forgot-password",
   "/api/auth/security",
 ];
-const json = (value, status = 200, headers = {}) =>
-  new Response(JSON.stringify(value), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      ...headers,
-    },
-  });
-const methodNotAllowed = () =>
-  json({ error: "Phương thức không hỗ trợ." }, 405);
-const invalidBody = () => json({ error: "Dữ liệu không hợp lệ." }, 400);
-const authRequired = () =>
-  json({ error: "Hãy đăng nhập để tiếp tục.", code: "AUTH_REQUIRED" }, 401);
-const failure = (error, fallback) =>
-  json({ error: error.status ? error.message : fallback }, error.status || 503);
 /** Parses a small JSON form body; resolves to `{ response }` when it is unusable. */
 async function readForm(request, tooLong = "Dữ liệu quá dài.") {
   const text = await request.text();
@@ -176,7 +176,7 @@ function createApi({
   const translator = createTranslator({ env });
   // Exam tokens are stored with drafts, so the sealing key has to survive a
   // restart whenever stable key material is configured.
-  const secretSource = env.EXAM_SECRET || databaseSettings?.password;
+  const secretSource = env.EXAM_SECRET;
   const secret = secretSource
     ? createHmac("sha256", secretSource)
         .update("russo.exam-token.v1")
@@ -184,12 +184,16 @@ function createApi({
     : randomBytes(32).toString("base64url");
   const google = createGoogleLogin({ env, now, secret });
   /** Counts one attempt against `key`; true once the window's limit is spent. */
-  const rateLimited = (key, limit) => {
-    const attempt = attempts.get(key) || {
-      count: 0,
-      reset: now() + RATE_WINDOW_MS,
-    };
-    if (attempt.count >= limit) return true;
+  const rateLimited = (key, limit, windowMs = RATE_WINDOW_MS) => {
+    const t = now();
+    let attempt = attempts.get(key);
+    if (!attempt || attempt.reset <= t) {
+      attempt = { count: 0, reset: t + windowMs };
+    }
+    if (attempt.count >= limit) {
+      attempts.set(key, attempt);
+      return true;
+    }
     attempt.count++;
     attempts.set(key, attempt);
     return false;
@@ -267,7 +271,7 @@ function createApi({
       return json({ error: "Chưa thiết lập tài khoản." }, 409);
     if (
       rateLimited(`auth:${remoteAddress}`, AUTH_LIMIT) ||
-      rateLimited("auth:*", AUTH_GLOBAL_LIMIT)
+      (path !== "/api/auth/login" && rateLimited("auth:*", AUTH_GLOBAL_LIMIT))
     )
       return tooManyAttempts();
     try {
@@ -276,11 +280,40 @@ function createApi({
         "Dữ liệu đăng nhập quá dài.",
       );
       if (response) return response;
+      if (path === "/api/auth/setup") {
+        const expectedSetupToken =
+          typeof env.SETUP_TOKEN === "string" ? env.SETUP_TOKEN.trim() : "";
+        if (expectedSetupToken || env.NODE_ENV === "production") {
+          if (!expectedSetupToken) {
+            return json(
+              {
+                error:
+                  "Cần cấu hình SETUP_TOKEN trên máy chủ để thiết lập tài khoản lần đầu.",
+              },
+              403,
+            );
+          }
+          const providedSetupToken =
+            typeof body?.setupToken === "string"
+              ? body.setupToken
+              : request.headers.get("x-setup-token") || "";
+          const validSetup =
+            providedSetupToken.length > 0 &&
+            providedSetupToken.length <= 512 &&
+            timingSafeEqual(
+              createHash("sha256").update(providedSetupToken).digest(),
+              createHash("sha256").update(expectedSetupToken).digest(),
+            );
+          if (!validSetup) {
+            return json({ error: "Khóa thiết lập không đúng." }, 403);
+          }
+        }
+      }
       if (path === "/api/auth/forgot-password")
         return await resetPassword(accounts, body);
       const authenticated = path.endsWith("/setup")
         ? await accounts.setup(body)
-        : await accounts.login(body);
+        : await accounts.login(body, { clientKey: remoteAddress });
       const token = await accounts.createSession(authenticated);
       return json({ user: authenticated }, 200, sessionCookie(token));
     } catch (error) {
@@ -294,7 +327,7 @@ function createApi({
       return json(await accounts.resetPasswordWithCode(body));
     if (body?.action !== "reset-with-master")
       return json({ error: "Thao tác khôi phục mật khẩu không hợp lệ." }, 400);
-    const expectedMaster = env.RECOVERY_KEY || databaseSettings?.password || "";
+    const expectedMaster = env.RECOVERY_KEY || "";
     if (!expectedMaster)
       return json({ error: "Chưa cấu hình khóa khôi phục hệ thống." }, 403);
     const provided = typeof body.masterKey === "string" ? body.masterKey : "";
@@ -390,9 +423,14 @@ function createApi({
           body,
         });
       }
-      await expireSessions();
       const id = sessionId(request);
-      const session = managed ? null : sessions.get(id);
+      const rawSession = managed ? null : sessions.get(id);
+      if (rawSession && rawSession.expires <= now()) {
+        sessions.delete(id);
+        void rawSession.connection.close().catch(() => {});
+      }
+      const session =
+        rawSession && rawSession.expires > now() ? rawSession : null;
       if (url.pathname.startsWith("/api/")) {
         if (!["GET", "POST"].includes(request.method))
           return methodNotAllowed();
@@ -406,8 +444,17 @@ function createApi({
       let accountsConfigured = false;
       if (requireAccounts && connection) {
         try {
-          accountsConfigured = await connection.accounts.configured();
-          user = await connection.accounts.getUser(accountToken(request));
+          if (typeof connection.accounts.statusAndUser === "function") {
+            const auth = await connection.accounts.statusAndUser(
+              accountToken(request),
+              { fresh: url.pathname === "/api/status" },
+            );
+            accountsConfigured = auth.configured;
+            user = auth.user;
+          } else {
+            accountsConfigured = await connection.accounts.configured();
+            user = await connection.accounts.getUser(accountToken(request));
+          }
         } catch {
           return json(
             {
@@ -473,6 +520,7 @@ function createApi({
           hub: chatHub,
           calls,
           env,
+          fileSecret: secret,
           now,
           notifier: createNotifier(connection, chatHub),
           limited: (kind) =>
@@ -508,7 +556,10 @@ function createApi({
           }
         }
         if (request.method !== "POST") return methodNotAllowed();
-        if (rateLimited(`feedback:${remoteAddress}`, FEEDBACK_LIMIT))
+        if (
+          rateLimited(`feedback:${remoteAddress}`, FEEDBACK_LIMIT) ||
+          rateLimited("feedback:*", 40)
+        )
           return json(
             { error: "Bạn gửi góp ý quá nhanh. Hãy chờ một lát rồi thử lại." },
             429,
@@ -518,6 +569,13 @@ function createApi({
           "Nội dung góp ý quá dài.",
         );
         if (response) return response;
+        if (
+          !user &&
+          typeof body?.website === "string" &&
+          body.website.trim().length > 0
+        ) {
+          return json({ feedback: { id: "ignored", status: "new" } });
+        }
         try {
           const saved = await connection.feedback.submit(body, user);
           await createNotifier(connection, chatHub).feedbackSubmitted(
@@ -537,14 +595,62 @@ function createApi({
           user,
           mayTranslate: !!user || !requireAccounts,
           rateLimited: (translating) =>
-            rateLimited(
-              `${translating ? "translate" : "assistant"}:${user?.id || remoteAddress}`,
-              translating ? TRANSLATION_LIMIT : ASSISTANT_LIMIT,
-            ),
+            translating
+              ? rateLimited(
+                  `translate:${user?.id || remoteAddress}`,
+                  TRANSLATION_LIMIT,
+                ) ||
+                rateLimited(
+                  `translate-day:${user?.id || remoteAddress}`,
+                  TRANSLATION_DAILY_LIMIT,
+                  DAY_WINDOW_MS,
+                )
+              : rateLimited(
+                  `assistant:${user?.id || remoteAddress}`,
+                  ASSISTANT_LIMIT,
+                ),
         });
       if (url.pathname === "/api/speech/tts") {
-        return service.fetch(request, env);
+        if (requireAccounts && !user)
+          return connection
+            ? authRequired()
+            : json(
+                {
+                  error:
+                    databaseError ||
+                    "Chưa kết nối được MongoDB. Hãy thử lại sau.",
+                  code: "DB_REQUIRED",
+                },
+                401,
+              );
+        if (
+          rateLimited(`tts:${user?.id || remoteAddress}`, 30) ||
+          rateLimited("tts:*", 120)
+        ) {
+          return json(
+            {
+              error:
+                "Bạn nghe phát âm quá nhanh. Hãy chờ một phút rồi thử lại.",
+            },
+            429,
+          );
+        }
+        return service.fetch(request, {
+          ...env,
+          ...(connection?.store ? { EXAM_STORE: connection.store } : {}),
+        });
       }
+      let parsedJsonBody;
+      let hasParsedJsonBody = false;
+      const readJsonBodyOnce = () => {
+        if (hasParsedJsonBody) return parsedJsonBody;
+        hasParsedJsonBody = true;
+        if (!seen.body) {
+          throw new SyntaxError("Empty body");
+        }
+        parsedJsonBody = JSON.parse(seen.body.toString("utf8"));
+        return parsedJsonBody;
+      };
       if (requireAccounts && !url.pathname.startsWith("/api/db/")) {
         if (!user)
           return connection
@@ -564,15 +670,11 @@ function createApi({
         ) {
           let body;
           try {
-            body = await request.clone().json();
+            body = readJsonBodyOnce();
           } catch {
             return invalidBody();
           }
-          const required = url.pathname.startsWith("/api/exams/seed")
-            ? ["EXAM_SEED"]
-            : body?.fresh
-              ? ["EXAM_GENERATE"]
-              : [];
+          const required = requiredPermissionsFor(url.pathname, body);
           if (!hasPermissions(user, required))
             return json(
               {
@@ -583,21 +685,7 @@ function createApi({
               403,
             );
         }
-        const isStudyEndpoint =
-          url.pathname === "/api/exam" ||
-          url.pathname.startsWith("/api/exam/") ||
-          url.pathname === "/api/exams" ||
-          url.pathname.startsWith("/api/exams/") ||
-          url.pathname === "/api/assignments" ||
-          url.pathname === "/api/check" ||
-          url.pathname === "/api/grade" ||
-          url.pathname === "/api/history" ||
-          url.pathname.startsWith("/api/history/") ||
-          url.pathname === "/api/stats" ||
-          url.pathname === "/api/speech/recording" ||
-          url.pathname === "/api/speech/transcribe" ||
-          url.pathname.startsWith("/api/recordings/");
-        if (user.isAdmin && isStudyEndpoint) {
+        if (user.isAdmin && isStudyRoute(url.pathname)) {
           return json(
             {
               error:
@@ -687,18 +775,13 @@ function createApi({
             return invalidBody();
           }
           if (body.action === "remove") {
-            const current = await connection.profile.getProfile(user.id);
-            if (current.avatarPublicId) {
-              await deleteCloudinaryAvatar({
-                publicId: current.avatarPublicId,
-                env,
-              });
-            }
+            await deleteCloudinaryAvatar({ userId: user.id, env });
             return json({
-              profile: await connection.profile.saveProfile(user.id, {
-                avatarUrl: "",
-                avatarPublicId: "",
-              }),
+              profile: await connection.profile.saveProfile(
+                user.id,
+                { avatarUrl: "", avatarPublicId: "" },
+                { trusted: true },
+              ),
             });
           }
           const { buffer, mime } = decodeAvatarImage(body.image);
@@ -709,10 +792,11 @@ function createApi({
             env,
           });
           return json({
-            profile: await connection.profile.saveProfile(user.id, {
-              avatarUrl: uploaded.url,
-              avatarPublicId: uploaded.publicId,
-            }),
+            profile: await connection.profile.saveProfile(
+              user.id,
+              { avatarUrl: uploaded.url, avatarPublicId: uploaded.publicId },
+              { trusted: true },
+            ),
           });
         } catch (error) {
           return failure(error, "Không tải được ảnh đại diện lên Cloudinary.");
@@ -775,92 +859,32 @@ function createApi({
           hub: chatHub,
           calls,
           env,
+          fileSecret: secret,
+          resolveShared: sharedOf,
           now,
           limited: (kind) =>
             rateLimited(`chat-${kind}:${user.id}`, CHAT_LIMITS[kind]),
         });
       }
-      if (url.pathname === "/api/db/connect") {
-        if (request.method !== "POST") return methodNotAllowed();
-        if (managed)
-          return connection
-            ? json({ connected: true, database: DATABASE })
-            : json(
-                {
-                  error:
-                    databaseError ||
-                    "Chưa cấu hình kết nối MongoDB trong appsettings.local.json.",
-                  code: "DB_CONFIG_REQUIRED",
-                },
-                503,
-              );
-        if (rateLimited(remoteAddress, CONNECT_LIMIT))
-          return json(
-            { error: "Đã thử kết nối nhiều lần. Hãy chờ một phút." },
-            429,
-          );
-        const { body, response } = await readForm(
-          request,
-          "Thông tin kết nối quá dài.",
-        );
-        if (response) return response;
-        if (
-          !body ||
-          typeof body.username !== "string" ||
-          !body.username.trim() ||
-          body.username.length > 256 ||
-          typeof body.password !== "string" ||
-          !body.password ||
-          body.password.length > 1024
-        )
-          return json(
-            { error: "Hãy nhập username và password MongoDB hợp lệ." },
-            400,
-          );
-        if (sessions.size >= 20)
-          return json(
-            { error: "Máy chủ đang có nhiều phiên kết nối. Hãy thử lại sau." },
-            503,
-          );
-        let manualConnection;
-        try {
-          manualConnection = await connect(body.username.trim(), body.password);
-        } catch {
-          return json(
-            {
-              error:
-                "Không kết nối được MongoDB. Kiểm tra username, password, quyền readWrite trên russian_trainer và IP trong Atlas Network Access.",
-            },
-            503,
-          );
-        }
-        if (session) {
-          sessions.delete(id);
-          await session.connection.close().catch(() => {});
-        }
-        const nextId = randomBytes(32).toString("base64url");
-        sessions.set(nextId, {
-          connection: manualConnection,
-          expires: now() + SESSION_MS,
+      if (url.pathname.startsWith("/api/db/")) {
+        const dbResponse = await handleDbRoute(url.pathname, request, {
+          managed,
+          connection,
+          database: DATABASE,
+          databaseError,
+          remoteAddress,
+          rateLimited,
+          connectLimit: CONNECT_LIMIT,
+          sessionMs: SESSION_MS,
+          readForm,
+          connect,
+          sessions,
+          session,
+          sessionId: id,
+          now,
+          cookie,
         });
-        return json({ connected: true, database: DATABASE }, 200, {
-          "Set-Cookie": cookie(nextId, request),
-        });
-      }
-      if (url.pathname === "/api/db/disconnect") {
-        if (request.method !== "POST") return methodNotAllowed();
-        if (managed)
-          return json(
-            { error: "Kết nối MongoDB được quản lý trong cấu hình dự án." },
-            409,
-          );
-        if (session) {
-          sessions.delete(id);
-          await session.connection.close().catch(() => {});
-        }
-        return json({ connected: false }, 200, {
-          "Set-Cookie": cookie("", request, true),
-        });
+        if (dbResponse) return dbResponse;
       }
       if (
         (url.pathname === "/api/exam/draft" ||
@@ -885,17 +909,11 @@ function createApi({
       ) {
         let body;
         try {
-          body = await request.clone().json();
+          body = readJsonBodyOnce();
         } catch {
           return invalidBody();
         }
-        const needsDatabase =
-          url.pathname.startsWith("/api/history") ||
-          url.pathname.startsWith("/api/exams") ||
-          (url.pathname === "/api/exam"
-            ? body?.mode === "ai"
-            : typeof body?.token === "string");
-        if (needsDatabase && !connection)
+        if (routeNeedsDatabase(url.pathname, body) && !connection)
           return json(
             {
               error: "Hãy kết nối MongoDB trước khi dùng đề AI hoặc đề đã lưu.",
@@ -923,7 +941,8 @@ function createApi({
         if (!hasSameOrigin(request, env)) return null;
         const connection = await ensureConfiguredConnection();
         if (!connection) throw new Error("Database unavailable");
-        const reload = () => connection.accounts.getUser(accountToken(request));
+        const token = accountToken(request);
+        const reload = () => connection.accounts.getUser(token);
         const user = await reload();
         if (!user) return null;
         const [invisible, conversations] = await Promise.all([
@@ -933,6 +952,7 @@ function createApi({
         return {
           user,
           reload,
+          sessionKey: token ? sessionKey(token) : user.id,
           invisible: invisible.has(user.id),
           blocked: conversations
             .filter((conversation) => conversation.blockedBy?.length)

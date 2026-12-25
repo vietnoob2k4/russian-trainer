@@ -77,6 +77,11 @@ test("visitors read public posts without learning who reacted", async (t) => {
   // A wall is there for visitors as soon as it has something public.
   assert.equal((await visitor.ask("profile", { id: anna.id })).status, 200);
   assert.equal((await visitor.ask("profile", { id: boris.id })).status, 404);
+  // Guests cannot run unindexed regex search across all community posts.
+  assert.equal(
+    (await visitor.ask("feed", { feed: "find", id: "привет" })).status,
+    400,
+  );
 });
 
 test("posts keep a feeling, a background, tags and a blog article", async (t) => {

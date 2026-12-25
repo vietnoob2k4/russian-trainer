@@ -1,6 +1,6 @@
 import { MAX_REPORT, REPORT_REASONS } from "../../shared/social.js";
 import { hasPermissions } from "../../shared/permissions.js";
-import { choiceOf, fail, textOf } from "../chat/chat-input.mjs";
+import { choiceOf, fail, textOf } from "../http/input.mjs";
 import {
   commentIdOf,
   limit,

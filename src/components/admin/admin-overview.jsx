@@ -8,6 +8,7 @@ import { UserAvatarBadge } from "@/components/layout/user-menu";
 import { roleName } from "@/lib/shared/permissions";
 import { formatDate } from "@/lib/client/constants";
 import { pick } from "@/lib/shared/i18n";
+import { fold as foldText } from "@/lib/shared/text-match";
 import { UserStatusBadge } from "./admin-status-badge";
 import { AdminSearchCard, AdminSearchToggleButton } from "./admin-list-chrome";
 import { AdminTableFrame } from "./admin-table-frame";
@@ -23,15 +24,6 @@ import {
 } from "./overview-charts";
 
 export { StatusDonut };
-
-function foldText(v) {
-  return String(v || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
-    .toLowerCase()
-    .trim();
-}
 
 export function AdminOverviewScreen() {
   const router = useRouter();
@@ -423,7 +415,15 @@ export function AdminOverviewScreen() {
             <section className="admin-kpi-grid" aria-label="KPI">
               <article
                 className="admin-kpi-gradient is-crimson"
+                role="link"
+                tabIndex={0}
                 onClick={() => router.push("/admin/users")}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    router.push("/admin/users");
+                  }
+                }}
               >
                 <span className="admin-kpi-watermark" aria-hidden="true">
                   <svg
@@ -478,7 +478,15 @@ export function AdminOverviewScreen() {
 
               <article
                 className="admin-kpi-gradient is-green"
+                role="link"
+                tabIndex={0}
                 onClick={() => router.push("/admin/users")}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    router.push("/admin/users");
+                  }
+                }}
               >
                 <span className="admin-kpi-watermark" aria-hidden="true">
                   <svg
@@ -529,7 +537,15 @@ export function AdminOverviewScreen() {
 
               <article
                 className="admin-kpi-gradient is-amber"
+                role="link"
+                tabIndex={0}
                 onClick={() => router.push("/admin/posts")}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    router.push("/admin/posts");
+                  }
+                }}
               >
                 <span className="admin-kpi-watermark" aria-hidden="true">
                   <svg
@@ -580,7 +596,15 @@ export function AdminOverviewScreen() {
 
               <article
                 className="admin-kpi-gradient is-blue"
+                role="link"
+                tabIndex={0}
                 onClick={() => router.push("/admin/posts")}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    router.push("/admin/posts");
+                  }
+                }}
               >
                 <span className="admin-kpi-watermark" aria-hidden="true">
                   <svg

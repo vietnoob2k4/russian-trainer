@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
+import { apiGet, apiPost } from "@/lib/client/api-client";
 import { Pagination } from "@/components/ui/pagination";
 import { formatDate } from "@/lib/client/constants";
 import { hasPermissions, roleName } from "@/lib/shared/permissions";
@@ -121,23 +122,17 @@ export function FeedbackScreen() {
         offset: String(page * pageSize),
         limit: String(pageSize),
       });
-      const res = await fetch(`/api/feedback?${qs.toString()}`, {
-        cache: "no-store",
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(
-          data.error ||
-            pick(
-              lang,
-              "Không tải được lịch sử góp ý.",
-              "Не удалось загрузить обращения.",
-            ),
-        );
-      }
+      const data = await apiGet(`/api/feedback?${qs.toString()}`);
       setListData(data);
     } catch (err) {
-      setLoadError(err.message);
+      setLoadError(
+        err.message ||
+          pick(
+            lang,
+            "Không tải được lịch sử góp ý.",
+            "Не удалось загрузить обращения.",
+          ),
+      );
     } finally {
       setLoading(false);
     }
@@ -204,29 +199,14 @@ export function FeedbackScreen() {
     setSubmitError("");
     setSubmitSuccess("");
     try {
-      const res = await fetch("/api/feedback", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind,
-          category,
-          title: title.trim(),
-          message: cleanMsg,
-          contact: contact.trim(),
-          page: pageRef,
-        }),
+      await apiPost("/api/feedback", {
+        kind,
+        category,
+        title: title.trim(),
+        message: cleanMsg,
+        contact: contact.trim(),
+        page: pageRef,
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(
-          data.error ||
-            pick(
-              lang,
-              "Không gửi được phản hồi. Hãy thử lại.",
-              "Не удалось отправить обращение.",
-            ),
-        );
-      }
       setTitle("");
       setMessage("");
       setContact("");

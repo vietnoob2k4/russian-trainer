@@ -393,3 +393,7 @@ Repo đã có sẵn [render.yaml](./render.yaml), [Dockerfile](./Dockerfile) (c�
    - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (tùy chọn, để lưu ảnh đại diện).
 3. Trong MongoDB Atlas → **Network Access**, cho phép IP từ Render kết nối tới cluster.
 4. _(Tùy chọn)_ Nếu bạn muốn Render chỉ deploy sau khi GitHub Actions chạy pass toàn bộ `npm test` và `npm run build`, hãy tắt auto-deploy trực tiếp trên Render Dashboard và thêm secret `RENDER_DEPLOY_HOOK_URL` (lấy trong Render Service → **Settings → Deploy Hook**) vào **GitHub Repo → Settings → Secrets and variables → Actions**.
+
+## Lưu ý vận hành đơn instance
+
+Hiện tại bộ đếm giới hạn tần suất (rate limit), trạng thái hiện diện/phòng gọi Socket.IO, hàng đợi TTS và cache phiên/installation ngắn hạn nằm trong bộ nhớ của tiến trình Node (`numInstances: 1` trong `render.yaml`). Nếu cần mở rộng ngang nhiều instance sau này, cần chuyển rate limit và presence sang Redis và bật `@socket.io/redis-adapter`.

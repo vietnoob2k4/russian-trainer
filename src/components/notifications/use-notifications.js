@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
 import { useTrainer } from "@/providers/trainer-provider";
 import { NOTIFICATIONS_EVENT } from "@/lib/client/constants";
 
@@ -8,7 +7,6 @@ const POLL_MS = 60000;
 
 /** The signed-in user's notifications, kept up to date while the tab is seen. */
 export function useNotifications({ unreadOnly = false } = {}) {
-  const pathname = usePathname();
   const { api } = useTrainer();
   const [rows, setRows] = useState(null);
   const [unread, setUnread] = useState(0);
@@ -40,18 +38,38 @@ export function useNotifications({ unreadOnly = false } = {}) {
 
   useEffect(() => {
     void refresh();
-  }, [refresh, pathname]);
+  }, [refresh]);
 
   useEffect(() => {
+    let socketConnected = !!window.__russoSocketConnected;
     const whenVisible = () => {
       if (!document.hidden) void refresh();
     };
-    const timer = setInterval(whenVisible, POLL_MS);
+    let timer = null;
+    const syncTimer = () => {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+      if (!socketConnected) {
+        timer = setInterval(whenVisible, POLL_MS);
+      }
+    };
+    const onSocketState = (event) => {
+      const next = !!event.detail;
+      if (next !== socketConnected) {
+        socketConnected = next;
+        syncTimer();
+      }
+    };
+    syncTimer();
     window.addEventListener(NOTIFICATIONS_EVENT, whenVisible);
+    window.addEventListener("russo:socket-state", onSocketState);
     document.addEventListener("visibilitychange", whenVisible);
     return () => {
-      clearInterval(timer);
+      if (timer) clearInterval(timer);
       window.removeEventListener(NOTIFICATIONS_EVENT, whenVisible);
+      window.removeEventListener("russo:socket-state", onSocketState);
       document.removeEventListener("visibilitychange", whenVisible);
     };
   }, [refresh]);

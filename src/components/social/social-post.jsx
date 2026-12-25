@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import Link from "next/link";
 import { useTrainer } from "@/providers/trainer-provider";
 import { useChat } from "@/providers/chat-provider";
@@ -436,7 +436,7 @@ function PostActions({ post, onComment, onSend }) {
  * A post of the community. `isAlone` is for its own page, with the comments
  * open and `focus` naming one of them.
  */
-export function PostCard({ id, isAlone = false, focus }) {
+export const PostCard = memo(function PostCard({ id, isAlone = false, focus }) {
   const { lang, user } = useTrainer();
   const { enabled: canChat } = useChat();
   const { posts, hidden, setHidden, change, personOf } = useSocial();
@@ -551,4 +551,4 @@ export function PostCard({ id, isAlone = false, focus }) {
       )}
     </article>
   );
-}
+});

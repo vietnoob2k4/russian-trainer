@@ -1,17 +1,9 @@
+import { blogPosts } from "./blog-posts.js";
 import {
-  blogCategories,
-  blogPosts,
-  cefrMilestones,
-  quickTips,
-} from "./blog-posts.js";
-
-const categoryLabelsRu = {
-  all: "Все статьи",
-  pronunciation: "Фонетика и алфавит",
-  grammar: "Базовая грамматика",
-  conversation: "Живое общение",
-  roadmap: "План и методика",
-};
+  categoryLabelsRu,
+  getBlogMetadata,
+  localizeBlogDocument,
+} from "./blog-meta.js";
 
 const postsRu = {
   "bang-chu-cai-cyrillic-trong-20-phut": {
@@ -223,58 +215,10 @@ const postsRu = {
   },
 };
 
-const cefrMilestonesRu = [
-  ["A1", "Старт", "Алфавит, базовое чтение, приветствия и простые фразы."],
-  ["A2", "База", "6 падежей, прошедшее и будущее время, бытовое общение."],
-  ["B1", "Уверенность", "Пересказ событий, мнение, чтение небольших статей."],
-  ["B2", "Свобода", "Обсуждение тем, оттенки смысла и видовые пары глаголов."],
-  ["C1", "Продвинутый", "Академический стиль, идиомы и точная аргументация."],
-  [
-    "C2",
-    "Свободное владение",
-    "Литературные оттенки и речь уровня носителя языка.",
-  ],
-];
-
-const quickTipsRu = [
-  [
-    "Аканье",
-    "Безударная «о» звучит ближе к «а». Например: спасибо → спа-СИ-ба.",
-  ],
-  [
-    "3 частые ловушки",
-    "В = /в/, Н = /н/, Р = /р/. Читайте вслух вывески и заголовки, чтобы закрепить зрительный образ.",
-  ],
-  [
-    "Луна и Солнце",
-    "В слове «солнце» буква «л» не произносится («сон-цэ»). Проверяйте ударение и сложные сочетания.",
-  ],
-];
-
 export function localizeBlogPost(post, lang) {
   if (!post) return post;
   if (post.titleVi !== undefined || post.titleRu !== undefined) {
-    const isRu = lang === "ru";
-    return {
-      ...post,
-      categoryLabel: isRu
-        ? post.categoryLabelRu ||
-          categoryLabelsRu[post.category] ||
-          post.categoryLabel
-        : post.categoryLabel,
-      readTime: isRu
-        ? post.readTimeRu || post.readTimeVi
-        : post.readTimeVi || post.readTimeRu,
-      title: isRu ? post.titleRu || post.titleVi : post.titleVi || post.titleRu,
-      excerpt: isRu
-        ? post.excerptRu || post.excerptVi
-        : post.excerptVi || post.excerptRu,
-      sections: isRu
-        ? post.sectionsRu?.length
-          ? post.sectionsRu
-          : post.sectionsVi || []
-        : post.sectionsVi || post.sectionsRu || [],
-    };
+    return localizeBlogDocument(post, lang);
   }
   if (lang !== "ru") return post;
   const tr = postsRu[post.slug];
@@ -290,21 +234,14 @@ export function localizeBlogPost(post, lang) {
 }
 
 export function getBlogData(lang) {
-  if (lang !== "ru") {
-    return {
-      categories: blogCategories,
-      posts: blogPosts,
-      milestones: cefrMilestones,
-      tips: quickTips,
-    };
-  }
+  const { categories, milestones, tips } = getBlogMetadata(lang);
   return {
-    categories: blogCategories.map((c) => ({
-      ...c,
-      label: categoryLabelsRu[c.id] || c.label,
-    })),
-    posts: blogPosts.map((p) => localizeBlogPost(p, lang)),
-    milestones: cefrMilestonesRu,
-    tips: quickTipsRu,
+    categories,
+    posts:
+      lang !== "ru"
+        ? blogPosts
+        : blogPosts.map((p) => localizeBlogPost(p, lang)),
+    milestones,
+    tips,
   };
 }

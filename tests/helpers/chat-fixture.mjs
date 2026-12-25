@@ -40,14 +40,17 @@ async function openDatabase(t) {
  * A backend with an admin, two teachers and two students. `clock.now` can be
  * moved; every person can call the chat and open live connections.
  */
-export async function chatFixture(t, { maxBytes, socialBytes, env = {} } = {}) {
+export async function chatFixture(
+  t,
+  { maxBytes, maxPerOwner, socialBytes, env = {} } = {},
+) {
   const db = await openDatabase(t);
   const clock = { now: Date.now() };
   const now = () => clock.now;
   // Sessions keep to the real time, so moving the clock logs nobody out.
   const accounts = createAccountStore(db);
   const chat = createChatStore(db, now);
-  const chatFiles = createChatFiles(db, { now, maxBytes });
+  const chatFiles = createChatFiles(db, { now, maxBytes, maxPerOwner });
   const profile = createProfileStore(db, now);
   await chat.initialize();
   await chatFiles.initialize();

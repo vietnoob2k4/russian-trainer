@@ -1,0 +1,274 @@
+@layer features {
+  .admin-card {
+    background: var(--adm-card, #ffffff);
+    border: 1px solid var(--adm-line, #e2e6ee);
+    border-radius: 14px;
+    box-shadow:
+      0 6px 24px -4px rgba(15, 23, 42, 0.05),
+      0 1px 3px rgba(15, 23, 42, 0.04);
+  }
+
+  .admin-btn-primary,
+  .admin-btn-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 15px;
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      background 160ms ease,
+      border-color 160ms ease,
+      transform 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  .admin-btn-primary {
+    background: var(
+      --adm-grad-primary,
+      linear-gradient(135deg, #c44638, #9e2d22)
+    );
+    border: 0;
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(196, 70, 56, 0.25);
+  }
+
+  .admin-btn-primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 7px 20px rgba(158, 45, 34, 0.32);
+    filter: brightness(1.03);
+  }
+
+  .admin-btn-outline {
+    background: linear-gradient(180deg, #ffffff 0%, #faf8f8 100%);
+    border: 1px solid var(--adm-line, #e2e6ee);
+    color: var(--adm-ink, #1e293b);
+  }
+
+  .admin-btn-outline:hover:not(:disabled) {
+    border-color: #dfada7;
+    background: linear-gradient(135deg, #ffffff 0%, #fdf2f0 100%);
+    box-shadow: 0 3px 10px rgba(196, 70, 56, 0.08);
+  }
+
+  .admin-btn-outline svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .admin-search-card,
+  .admin-search-card.is-indigo {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    background: var(--adm-grad-soft, #fff8f7);
+    border-color: #efd5d1;
+  }
+
+  .admin-search-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 20px;
+  }
+
+  .admin-horiz-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .admin-horiz-field span {
+    width: 112px;
+    flex-shrink: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--adm-ink, #1e293b);
+  }
+
+  .admin-horiz-field input,
+  .admin-horiz-field select {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--adm-line, #e2e6ee);
+    background: #ffffff;
+    color: var(--adm-ink, #1e293b);
+    font: inherit;
+    font-size: 13px;
+  }
+
+  .admin-search-actions-center button svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+
+  .admin-search-count-badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #9e2d22;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .admin-the-tim-kiem {
+    padding: 14px 18px;
+    background: #f6f7fa !important;
+    border: 1px solid #e2e6ee !important;
+    box-shadow: none !important;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .admin-the-tim-kiem {
+      animation: search-panel-open 180ms ease-out;
+    }
+  }
+
+  @keyframes search-panel-open {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+
+  .admin-the-tim-kiem .admin-horiz-field:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .search-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+  }
+
+  .search-head > :is(h1, h2) {
+    margin-block: 0;
+  }
+
+  .search-head ~ .admin-the-tim-kiem {
+    margin-block: 16px;
+  }
+
+  .social-title > .admin-btn-primary,
+  .social-title > .admin-btn-outline {
+    height: 36px;
+    margin-left: auto;
+  }
+
+  :is(.social-title, .search-head, .blog-section-head)
+    > :is(.admin-btn-primary, .admin-btn-outline)
+    svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .blog-shell {
+    --adm-ink: var(--blog-ink);
+    --adm-line: var(--blog-line);
+    --adm-grad-soft: var(--blog-surface-soft);
+    --adm-grad-primary: linear-gradient(
+      135deg,
+      var(--blog-red),
+      var(--blog-red-dark)
+    );
+  }
+
+  .blog-section .admin-the-tim-kiem {
+    margin-bottom: 18px;
+  }
+
+  .blog-section .admin-search-grid-3 {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  @media (max-width: 720px) {
+    .blog-section .admin-search-grid-3 {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .admin-search-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .admin-the-tim-kiem .admin-horiz-field span {
+    width: 108px;
+    font-size: 12.5px;
+    color: #334155;
+  }
+
+  .admin-the-tim-kiem .admin-horiz-field input,
+  .admin-the-tim-kiem .admin-horiz-field select {
+    height: 33px;
+    font-size: 13px;
+    border-color: #d6dce6;
+  }
+
+  .admin-search-actions-center {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px dashed #d5dce6;
+  }
+
+  .admin-search-actions-center button {
+    min-height: 32px;
+    height: 32px;
+    padding: 0 13px;
+    font-size: 13px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  [data-theme="red-gold"] .admin-btn-primary {
+    background: linear-gradient(135deg, #c81e2c 0%, #85101a 100%);
+    border: 1px solid #d49c24;
+    color: #fff5cc;
+    box-shadow: 0 4px 12px rgba(133, 16, 26, 0.28);
+  }
+
+  [data-theme="red-gold"] .admin-btn-outline {
+    background: linear-gradient(180deg, #fffdf5 0%, #fff2c4 100%);
+    border-color: #d9b55c;
+    color: #5b221a;
+  }
+
+  [data-theme="red-gold"] .admin-btn-outline:hover:not(:disabled) {
+    border-color: #ae1723;
+    background: linear-gradient(135deg, #fff5cc 0%, #ffe694 100%);
+  }
+
+  [data-theme="red-gold"] .admin-the-tim-kiem {
+    background: linear-gradient(135deg, #fffdf5 0%, #fff6d9 100%) !important;
+    border-color: #e3be60 !important;
+  }
+
+  [data-theme="red-gold"] .admin-the-tim-kiem .admin-search-actions-center {
+    border-top-color: #e3be60;
+  }
+}

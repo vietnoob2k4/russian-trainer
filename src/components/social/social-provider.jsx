@@ -13,6 +13,7 @@ import {
 } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTrainer } from "@/providers/trainer-provider";
+import { registerFileQueries } from "@/lib/client/chat-media";
 import { useChat } from "@/providers/chat-provider";
 import { socialPath } from "@/lib/shared/social";
 
@@ -114,6 +115,8 @@ export function SocialProvider({ articles, children }) {
   const act = useCallback(
     async (action, body = {}) => {
       const answer = await api(`/api/social/${action}`, body);
+      if (answer?.fileQueries)
+        registerFileQueries("social", answer.fileQueries);
       addPeople(answer.people);
       return answer;
     },
@@ -238,116 +241,163 @@ export function SocialProvider({ articles, children }) {
     void refreshStories();
   }, [me, connections, refreshHome, refreshStories]);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), MINUTE_MS);
-    return () => clearInterval(timer);
+    const tick = () => {
+      if (!document.hidden) setNow(Date.now());
+    };
+    const timer = setInterval(tick, MINUTE_MS);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, []);
 
-  const value = {
-    me,
-    now,
-    articles,
-    home,
-    people,
-    posts,
-    stories,
-    hidden,
-    setHidden,
-    act,
-    change,
-    addPosts,
-    patchPost,
-    dropPost,
-    loadPost,
-    refreshHome,
-    refreshStories,
-    /** Calls `listener` with everything that happens; returns how to stop. */
-    subscribe: useCallback((listener) => {
-      listeners.current.add(listener);
-      return () => listeners.current.delete(listener);
-    }, []),
-    tell,
+  const friendSet = useMemo(() => new Set(home.friends), [home.friends]);
+  const incomingSet = useMemo(() => new Set(home.incoming), [home.incoming]);
+  const outgoingSet = useMemo(() => new Set(home.outgoing), [home.outgoing]);
+  const blockedSet = useMemo(() => new Set(home.blocked), [home.blocked]);
 
-    place,
-    /** Changes whenever another place, or the same one anew, is opened. */
-    visit: `${address} ${visits}`,
-    go(next = {}) {
-      const path = socialPath(next);
-      if (path === `/?${address}`) {
-        setVisits((n) => n + 1);
-        window.scrollTo({ top: 0, behavior: "smooth" });
-        return;
-      }
-      scrolls.current.set(address, window.scrollY);
-      isBack.current = false;
-      window.history.pushState(null, "", path);
-    },
-    /** What a list showed when it was left, if the user is coming back. */
-    listBefore: () => (isBack.current ? lists.current.get(address) : null),
-    keepList: useCallback(
-      (list) => lists.current.set(address, list),
-      [address],
-    ),
+  const mentionable = useMemo(
+    () =>
+      Object.values(people)
+        .filter(({ id }) => id !== me && !blockedSet.has(id))
+        .sort(
+          (a, b) =>
+            Number(friendSet.has(b.id)) - Number(friendSet.has(a.id)) ||
+            a.username.localeCompare(b.username),
+        ),
+    [people, me, blockedSet, friendSet],
+  );
 
-    personOf: (id) =>
-      people[id] ||
-      (id === me
-        ? {
-            ...user,
-            avatar: profile?.avatarUrl,
-            avatarFrame: profile?.avatarFrame,
-          }
-        : { id, username: "…", avatar: null }),
-    /** "self", "friend", "incoming", "outgoing", "blocked" or "none". */
-    relationTo(id) {
-      if (id === me) return "self";
-      if (home.friends.includes(id)) return "friend";
-      if (home.incoming.includes(id)) return "incoming";
-      if (home.outgoing.includes(id)) return "outgoing";
-      return home.blocked.includes(id) ? "blocked" : "none";
-    },
-    /** People to name in a text, friends first. */
-    mentionable: Object.values(people)
-      .filter(({ id }) => id !== me && !home.blocked.includes(id))
-      .sort(
-        (a, b) =>
-          home.friends.includes(b.id) - home.friends.includes(a.id) ||
-          a.username.localeCompare(b.username),
-      ),
-    /** Changes how the user stands to someone, on the server and here. */
-    async relate(action, body) {
-      const answer = await change(action, body);
-      if (answer) await refreshHome();
-      return answer;
-    },
+  const subscribe = useCallback((listener) => {
+    listeners.current.add(listener);
+    return () => listeners.current.delete(listener);
+  }, []);
 
-    async react(id, emoji) {
-      const before = posts[id]?.reactions[me] || null;
-      const choose = (choice) =>
-        patchPost(id, (post) => ({
-          reactions: withChoice(post.reactions, me, choice),
-        }));
-      choose(emoji);
-      const answer = await change("react", { id, emoji });
-      if (answer) patchPost(id, () => answer.post);
-      else choose(before);
-    },
-    async vote(id, options) {
-      const answer = await change("vote", { id, options });
-      if (answer) patchPost(id, () => answer.post);
-    },
+  const keepList = useCallback(
+    (list) => lists.current.set(address, list),
+    [address],
+  );
 
-    writing,
-    write: setWriting,
-    draft,
-
-    /** The conversation with a person or group, if they can be written to. */
-    contactOf: (id) =>
-      chat.people?.find((contact) => contact.id === id && contact.canSend),
-    openChat(id) {
-      chat.setSelected(id);
-      chat.setPanel("chat");
-    },
-  };
+  const value = useMemo(
+    () => ({
+      me,
+      now,
+      articles,
+      home,
+      people,
+      posts,
+      stories,
+      hidden,
+      setHidden,
+      act,
+      change,
+      addPosts,
+      patchPost,
+      dropPost,
+      loadPost,
+      refreshHome,
+      refreshStories,
+      subscribe,
+      tell,
+      place,
+      visit: `${address} ${visits}`,
+      go(next = {}) {
+        const path = socialPath(next);
+        if (path === `/?${address}`) {
+          setVisits((n) => n + 1);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+        scrolls.current.set(address, window.scrollY);
+        isBack.current = false;
+        window.history.pushState(null, "", path);
+      },
+      listBefore: () => (isBack.current ? lists.current.get(address) : null),
+      keepList,
+      personOf: (id) =>
+        people[id] ||
+        (id === me
+          ? {
+              ...user,
+              avatar: profile?.avatarUrl,
+              avatarFrame: profile?.avatarFrame,
+            }
+          : { id, username: "…", avatar: null }),
+      relationTo(id) {
+        if (id === me) return "self";
+        if (friendSet.has(id)) return "friend";
+        if (incomingSet.has(id)) return "incoming";
+        if (outgoingSet.has(id)) return "outgoing";
+        return blockedSet.has(id) ? "blocked" : "none";
+      },
+      mentionable,
+      async relate(action, body) {
+        const answer = await change(action, body);
+        if (answer) await refreshHome();
+        return answer;
+      },
+      async react(id, emoji) {
+        const before = posts[id]?.reactions[me] || null;
+        const choose = (choice) =>
+          patchPost(id, (post) => ({
+            reactions: withChoice(post.reactions, me, choice),
+          }));
+        choose(emoji);
+        const answer = await change("react", { id, emoji });
+        if (answer) patchPost(id, () => answer.post);
+        else choose(before);
+      },
+      async vote(id, options) {
+        const answer = await change("vote", { id, options });
+        if (answer) patchPost(id, () => answer.post);
+      },
+      writing,
+      write: setWriting,
+      draft,
+      contactOf: (id) =>
+        chat.people?.find((contact) => contact.id === id && contact.canSend),
+      openChat(id) {
+        chat.setSelected(id);
+        chat.setPanel("chat");
+      },
+    }),
+    [
+      me,
+      now,
+      articles,
+      home,
+      people,
+      posts,
+      stories,
+      hidden,
+      act,
+      change,
+      addPosts,
+      patchPost,
+      dropPost,
+      loadPost,
+      refreshHome,
+      refreshStories,
+      subscribe,
+      tell,
+      place,
+      address,
+      visits,
+      keepList,
+      user,
+      profile?.avatarUrl,
+      profile?.avatarFrame,
+      friendSet,
+      incomingSet,
+      outgoingSet,
+      blockedSet,
+      mentionable,
+      writing,
+      draft,
+      chat,
+    ],
+  );
   return (
     <SocialContext.Provider value={value}>{children}</SocialContext.Provider>
   );

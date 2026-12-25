@@ -39,7 +39,9 @@ export const gradeSchema = object({
 });
 /** `reason` lets a caller word the failure for its own page. */
 const refusal = (reason, message) =>
-  Object.assign(new Error(message), { reason });
+  Object.assign(new Error(message), { reason, expose: true });
+const exposed = (message) =>
+  Object.assign(new Error(message), { expose: true });
 
 export async function ai(
   env,
@@ -95,13 +97,11 @@ export async function ai(
         "key",
         "Khóa kết nối AI không hợp lệ hoặc đã hết hạn. Bạn vẫn có thể làm bài mẫu.",
       );
-    throw new Error(
-      "Không kết nối được AI. Vui lòng kiểm tra cấu hình máy chủ.",
-    );
+    throw exposed("Không kết nối được AI. Vui lòng kiểm tra cấu hình máy chủ.");
   }
   const data = await res.json();
   if (data.status !== "completed")
-    throw new Error("AI chưa hoàn thành nội dung. Hãy thử lại.");
+    throw exposed("AI chưa hoàn thành nội dung. Hãy thử lại.");
   const content = data.output
     ?.flatMap((x) => x.content || [])
     .filter((x) => x.type === "output_text")
@@ -110,6 +110,6 @@ export async function ai(
   try {
     return JSON.parse(content);
   } catch {
-    throw new Error("AI chưa trả về dữ liệu hợp lệ. Hãy thử lại.");
+    throw exposed("AI chưa trả về dữ liệu hợp lệ. Hãy thử lại.");
   }
 }

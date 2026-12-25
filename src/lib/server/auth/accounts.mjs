@@ -7,6 +7,7 @@ import {
 } from "node:crypto";
 import { promisify } from "node:util";
 import { covers, hasPermissions } from "../../shared/permissions.js";
+import { fail } from "../http/errors.mjs";
 import {
   accessOf,
   applyRoleChange,
@@ -23,6 +24,7 @@ const RESET_REQUEST_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_FAILED_LOGINS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
 const MAX_USERS = 200;
+const MAX_SELF_REGISTERED_USERS = 150;
 const USER_ACTIONS = {
   create: "USER_CREATE",
   update: "USER_UPDATE",
@@ -34,7 +36,6 @@ const USER_ACTIONS = {
 const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const authenticatedVersion = Symbol("authenticatedVersion");
 const digest = (value) => createHash("sha256").update(value).digest("hex");
-const fail = (message, status) => Object.assign(new Error(message), { status });
 /** Why a Google sign-in is turned down, in a word the login page can explain. */
 const refusal = (reason) => Object.assign(fail(reason, 409), { reason });
 const publicUser = (user, installation) => {
@@ -154,17 +155,63 @@ export function createAccountStore(
     await resetRequests.deleteMany({ userId }).catch(() => {});
   }
 
-  // Failed logins for names that cannot log in. They get the same answers as
-  // real accounts, so a lockout does not reveal which names exist.
+  const INSTALLATION_TTL_MS = 5000;
+  const SESSION_CACHE_TTL_MS = 30000;
+  let installationCache = null;
+  const sessionCache = new Map();
+
+  function invalidateCaches({ clearSessions = true } = {}) {
+    installationCache = null;
+    if (clearSessions) sessionCache.clear();
+  }
+
+  async function readInstallation({ fresh = false } = {}) {
+    if (
+      !fresh &&
+      installationCache &&
+      now() - installationCache.at < INSTALLATION_TTL_MS
+    ) {
+      return installationCache.doc;
+    }
+    const doc = await accounts.findOne({ _id: "installation" });
+    installationCache = { doc, at: now() };
+    return doc;
+  }
+
+  // Failed logins for names that cannot log in, and per-(username, clientKey)
+  // lockouts so one client IP cannot lock out the real account owner elsewhere.
   const unknownLogins = new Map();
+  const clientLogins = new Map();
+
+  function clearClientLockoutsFor(username) {
+    const prefix = `${username}:`;
+    for (const key of clientLogins.keys()) {
+      if (key.startsWith(prefix)) clientLogins.delete(key);
+    }
+  }
+
+  async function touchLastActive(userId) {
+    const at = new Date(now());
+    await accounts
+      .updateOne(
+        { _id: "installation" },
+        { $set: { "users.$[u].lastActiveAt": at } },
+        { arrayFilters: [{ "u.id": userId }] },
+      )
+      .catch(() => {});
+    if (installationCache?.doc?.users) {
+      const cached = installationCache.doc.users.find((u) => u.id === userId);
+      if (cached) cached.lastActiveAt = at;
+    }
+  }
 
   /**
    * Runs `change` on a copy of the installation and saves it, starting over
    * when someone else saved in between. Throwing from `change` saves nothing.
    */
-  async function mutate(change) {
+  async function mutate(change, { clearSessions = true } = {}) {
     for (let retry = 0; retry < 5; retry++) {
-      const installation = await accounts.findOne({ _id: "installation" });
+      const installation = await readInstallation({ fresh: true });
       if (!installation) throw fail("Chưa thiết lập tài khoản.", 409);
       const draft = {
         users: installation.users.map((u) => ({ ...u })),
@@ -184,16 +231,36 @@ export function createAccountStore(
           },
         },
       );
-      if (result.matchedCount) return value;
+      if (result.matchedCount) {
+        invalidateCaches({ clearSessions });
+        return value;
+      }
     }
     throw fail("Tài khoản vừa được cập nhật ở nơi khác. Hãy thử lại.", 409);
   }
 
   /** The account behind a live session, or null. */
-  async function findSession(key) {
-    const session = await sessions.findOne({ _id: key });
-    if (!session || session.expiresAt.getTime() <= now()) return null;
-    const installation = await accounts.findOne({ _id: "installation" });
+  async function findSession(
+    key,
+    { fresh = false, preloadedInstallation } = {},
+  ) {
+    let session = null;
+    const cached = !fresh ? sessionCache.get(key) : null;
+    if (cached && now() - cached.at < SESSION_CACHE_TTL_MS) {
+      session = cached.value;
+    } else {
+      session = await sessions.findOne({ _id: key });
+      if (sessionCache.size >= 2000) {
+        sessionCache.delete(sessionCache.keys().next().value);
+      }
+      sessionCache.set(key, { value: session, at: now() });
+    }
+    if (!session || session.expiresAt.getTime() <= now()) {
+      sessionCache.delete(key);
+      return null;
+    }
+    const installation =
+      preloadedInstallation ?? (await readInstallation({ fresh }));
     const user = installation?.users.find((u) => u.id === session.userId);
     if (
       !user ||
@@ -231,10 +298,18 @@ export function createAccountStore(
   }
 
   /** Counts a wrong password and always throws the answer for the client. */
-  async function rejectLogin(username, userId) {
+  async function rejectLogin(username, userId, clientKey) {
     if (!lockout) throw fail("Tên đăng nhập hoặc mật khẩu không đúng.", 401);
     let entry;
-    if (userId) {
+    if (clientKey) {
+      const key = `${username}:${clientKey}`;
+      entry = clientLogins.get(key) || {};
+      if (lockEnd(entry) <= now()) countFailure(entry);
+      clientLogins.delete(key);
+      clientLogins.set(key, entry);
+      if (clientLogins.size > 5000)
+        clientLogins.delete(clientLogins.keys().next().value);
+    } else if (userId) {
       entry = await mutate(({ users }) => {
         const user = users.find((u) => u.id === userId);
         if (user && lockEnd(user) <= now()) countFailure(user);
@@ -261,7 +336,7 @@ export function createAccountStore(
       );
     },
     async configured() {
-      return !!(await accounts.findOne({ _id: "installation" }));
+      return !!(await readInstallation());
     },
     async setup(body) {
       const users = [];
@@ -297,6 +372,7 @@ export function createAccountStore(
           revision: 1,
           createdAt: new Date(now()),
         });
+        invalidateCaches();
       } catch (error) {
         if (error.code === 11000)
           throw fail("Tài khoản đã được thiết lập. Hãy đăng nhập.", 409);
@@ -313,7 +389,7 @@ export function createAccountStore(
         rawPassword.length > 128
       )
         return { created: false };
-      const existing = await accounts.findOne({ _id: "installation" });
+      const existing = await readInstallation({ fresh: true });
       if (!existing || existing.users.some((u) => u.username === username)) {
         return { created: false };
       }
@@ -331,18 +407,22 @@ export function createAccountStore(
         return { created: true, username };
       });
     },
-    async login(body) {
+    async login(body, { clientKey } = {}) {
       const username = usernameOf(body?.username);
       const password = body?.password;
       if (!username || typeof password !== "string" || password.length > 128)
         throw fail("Tên đăng nhập hoặc mật khẩu không đúng.", 401);
-      const installation = await accounts.findOne({ _id: "installation" });
+      const installation = await readInstallation({ fresh: true });
       const user = installation?.users.find((u) => u.username === username);
       const usable = user && !user.disabled;
       const valid = await matches(password, user?.salt, user?.passwordHash);
+      if (clientKey) {
+        assertNotLocked(clientLogins.get(`${username}:${clientKey}`));
+      }
       assertNotLocked(usable ? user : unknownLogins.get(username));
       if (!usable || !valid)
-        await rejectLogin(username, usable ? user.id : undefined);
+        await rejectLogin(username, usable ? user.id : undefined, clientKey);
+      if (clientKey) clientLogins.delete(`${username}:${clientKey}`);
       if (user.failedLogins || user.lockedUntil)
         await mutate(({ users }) => {
           const current = users.find((u) => u.id === user.id);
@@ -355,17 +435,14 @@ export function createAccountStore(
         !user.lastActiveAt ||
         now() - new Date(user.lastActiveAt).getTime() >= ACTIVITY_THROTTLE_MS
       ) {
-        await mutate(({ users }) => {
-          const current = users.find((u) => u.id === user.id);
-          if (current) current.lastActiveAt = new Date(now());
-        }).catch(() => {});
+        await touchLastActive(user.id);
       }
       return authenticatedUser(user, installation);
     },
     /** Signs in with a Google account. A new one becomes a student. */
     async loginWithGoogle({ id, email }) {
       const owns = (u) => u.google?.id === id;
-      const installation = await accounts.findOne({ _id: "installation" });
+      const installation = await readInstallation({ fresh: true });
       const known = installation?.users.find(owns);
       if (known?.disabled) throw refusal("disabled");
       if (known)
@@ -376,6 +453,11 @@ export function createAccountStore(
         const created = !user;
         if (created) {
           if (draft.users.length >= MAX_USERS) throw refusal("full");
+          const selfRegisteredCount = draft.users.filter(
+            (u) => !u.passwordHash && u.google?.id,
+          ).length;
+          if (selfRegisteredCount >= MAX_SELF_REGISTERED_USERS)
+            throw refusal("full");
           user = {
             id: randomUUID(),
             username: usernameFrom(email, draft.users),
@@ -390,7 +472,7 @@ export function createAccountStore(
     },
     /** Lets the owner of a session (see `sessionKey`) sign in with Google. */
     async linkGoogle(key, { id, email }) {
-      const session = await findSession(key);
+      const session = await findSession(key, { fresh: true });
       if (!session) throw refusal("expired");
       await mutate(({ users }) => {
         const user = users.find((u) => u.id === session.user.id);
@@ -413,20 +495,43 @@ export function createAccountStore(
       });
     },
     async createSession(user) {
-      const installation = await accounts.findOne({ _id: "installation" });
+      const installation = await readInstallation({ fresh: true });
       const current = installation?.users.find((u) => u.id === user.id);
       if (!current || current.disabled)
         throw fail("Tài khoản không khả dụng.", 401);
       if (user[authenticatedVersion] !== (current.sessionVersion || 0))
         throw fail("Thông tin tài khoản vừa thay đổi. Hãy đăng nhập lại.", 401);
       const token = randomBytes(32).toString("base64url");
-      await sessions.insertOne({
-        _id: digest(token),
+      const key = digest(token);
+      const expiresAt = new Date(now() + SESSION_MS);
+      const doc = {
+        _id: key,
         userId: user.id,
         version: current.sessionVersion || 0,
-        expiresAt: new Date(now() + SESSION_MS),
-      });
+        expiresAt,
+      };
+      await sessions.insertOne(doc);
+      sessionCache.set(key, { value: doc, at: now() });
       return token;
+    },
+    async statusAndUser(token, { fresh = false } = {}) {
+      const installation = await readInstallation({ fresh });
+      if (!installation) return { configured: false, user: null };
+      if (typeof token !== "string" || !/^[a-zA-Z0-9_-]{43}$/.test(token))
+        return { configured: true, user: null };
+      const session = await findSession(digest(token), {
+        fresh,
+        preloadedInstallation: installation,
+      });
+      if (!session) return { configured: true, user: null };
+      const { user } = session;
+      if (
+        !user.lastActiveAt ||
+        now() - new Date(user.lastActiveAt).getTime() >= ACTIVITY_THROTTLE_MS
+      ) {
+        void touchLastActive(user.id);
+      }
+      return { configured: true, user: publicUser(user, installation) };
     },
     async getUser(token) {
       if (typeof token !== "string" || !/^[a-zA-Z0-9_-]{43}$/.test(token))
@@ -438,15 +543,12 @@ export function createAccountStore(
         !user.lastActiveAt ||
         now() - new Date(user.lastActiveAt).getTime() >= ACTIVITY_THROTTLE_MS
       ) {
-        void mutate(({ users }) => {
-          const current = users.find((u) => u.id === user.id);
-          if (current) current.lastActiveAt = new Date(now());
-        }).catch(() => {});
+        void touchLastActive(user.id);
       }
       return publicUser(user, installation);
     },
     async listUsers() {
-      const installation = await accounts.findOne({ _id: "installation" });
+      const installation = await readInstallation({ fresh: true });
       return (installation?.users || []).map((u) => ({
         ...publicUser(u, installation),
         disabled: !!u.disabled,
@@ -458,7 +560,7 @@ export function createAccountStore(
       }));
     },
     async listRoles() {
-      const installation = await accounts.findOne({ _id: "installation" });
+      const installation = await readInstallation({ fresh: true });
       const users = installation?.users || [];
       return rolesOf(installation).map((role) => ({
         ...role,
@@ -487,7 +589,7 @@ export function createAccountStore(
       }
       const note =
         typeof body?.note === "string" ? body.note.trim().slice(0, 160) : "";
-      const installation = await accounts.findOne({ _id: "installation" });
+      const installation = await readInstallation();
       const user = installation?.users.find((u) => u.username === username);
       if (user && !user.disabled) {
         const timestamp = new Date(now());
@@ -615,7 +717,7 @@ export function createAccountStore(
       if (action === "dismiss-reset") {
         if (typeof body.id !== "string" || !body.id)
           throw fail("Không tìm thấy tài khoản.", 404);
-        const installation = await accounts.findOne({ _id: "installation" });
+        const installation = await readInstallation();
         const target = installation?.users.find((u) => u.id === body.id);
         if (target) authorize(installation, target);
         await clearPendingReset(body.id);
@@ -662,10 +764,13 @@ export function createAccountStore(
           changed = users.find((u) => u.id === body.id);
           authorize(installation, changed, codes);
           if (!changed) throw fail("Không tìm thấy tài khoản.", 404);
-          if (action === "unlock") clearLockout(changed);
-          else if (action === "password")
+          if (action === "unlock") {
+            clearLockout(changed);
+            clearClientLockoutsFor(changed.username);
+          } else if (action === "password") {
             applyPassword(changed, passwordFields);
-          else {
+            clearClientLockoutsFor(changed.username);
+          } else {
             const own = roleCodesOf(changed);
             if (
               changed.id === actor.id &&
@@ -708,7 +813,11 @@ export function createAccountStore(
       });
     },
     async logout(token) {
-      if (token) await sessions.deleteOne({ _id: digest(token) });
+      if (token) {
+        const key = digest(token);
+        sessionCache.delete(key);
+        await sessions.deleteOne({ _id: key });
+      }
     },
   };
 }

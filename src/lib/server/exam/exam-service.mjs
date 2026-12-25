@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
 import { hasSameOrigin } from "../http/request-origin.mjs";
-import { profiles, isChoice } from "../../shared/exercise-types.js";
+import { json } from "../http/respond.mjs";
+import {
+  LEVELS as levels,
+  profiles,
+  isChoice,
+} from "../../shared/exercise-types.js";
 import { bank as BANK } from "../banks/question-bank.mjs";
 import { selectSkillsQuestions, skillsBank } from "../banks/skills-bank.mjs";
 import {
@@ -13,7 +18,6 @@ import { generateQuestions } from "./exam-generator.mjs";
 import { seal, unseal } from "./exam-tokens.mjs";
 import { gradeQuestions } from "./grading.mjs";
 
-const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
 const counts = [30, 40, 50];
 const sessionModes = ["practice", "exam"];
 const topics = [
@@ -29,20 +33,12 @@ const MAX_BODY = 1500000;
 const MAX_ANSWER = 5000;
 const EXAM_TTL_MS = 4 * 60 * 60 * 1000;
 const TTS_CACHE_SIZE = 200;
+const TTS_CACHE_MAX_BYTES = 32 * 1024 * 1024;
 const TTS_CONCURRENCY = 4;
 const TTS_QUEUE_LIMIT = 24;
 const ATTEMPT_ID = /^[a-zA-Z0-9-]{1,64}$/;
 const RECORDING_MIMES = ["audio/webm", "audio/ogg", "audio/wav", "audio/mp4"];
 
-const json = (x, status = 200) =>
-  new Response(JSON.stringify(x), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
 const databaseRequired = (error) => json({ error, code: "DB_REQUIRED" }, 401);
 const notFound = () => json({ error: "Không tìm thấy chức năng." }, 404);
 const methodNotAllowed = () =>
@@ -62,9 +58,31 @@ const gradingEnv = (env, body) => ({
 });
 
 const ttsCache = new Map();
+let ttsCacheBytes = 0;
 const ttsInFlight = new Map();
 const ttsQueue = [];
 let ttsActive = 0;
+
+function cacheTts(text, wav) {
+  const existing = ttsCache.get(text);
+  if (existing) {
+    ttsCacheBytes -= existing.length;
+    ttsCache.delete(text);
+  }
+  if (wav.length > TTS_CACHE_MAX_BYTES) return;
+  while (
+    ttsCache.size >= TTS_CACHE_SIZE ||
+    ttsCacheBytes + wav.length > TTS_CACHE_MAX_BYTES
+  ) {
+    const oldestKey = ttsCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldest = ttsCache.get(oldestKey);
+    ttsCacheBytes -= oldest?.length || 0;
+    ttsCache.delete(oldestKey);
+  }
+  ttsCache.set(text, wav);
+  ttsCacheBytes += wav.length;
+}
 
 function drainTtsQueue() {
   while (ttsActive < TTS_CONCURRENCY && ttsQueue.length > 0) {
@@ -72,9 +90,7 @@ function drainTtsQueue() {
     ttsActive++;
     synthesizeRussian(job.text)
       .then((wav) => {
-        if (ttsCache.size >= TTS_CACHE_SIZE)
-          ttsCache.delete(ttsCache.keys().next().value);
-        ttsCache.set(job.text, wav);
+        cacheTts(job.text, wav);
         job.resolve(wav);
       }, job.reject)
       .finally(() => {
@@ -91,7 +107,11 @@ function drainTtsQueue() {
  */
 function speak(text) {
   const cached = ttsCache.get(text);
-  if (cached) return cached;
+  if (cached) {
+    ttsCache.delete(text);
+    ttsCache.set(text, cached);
+    return cached;
+  }
   const running = ttsInFlight.get(text);
   if (running) return running;
   if (ttsQueue.length >= TTS_QUEUE_LIMIT)
@@ -210,8 +230,7 @@ export async function readExamToken(token, env) {
       }),
     };
   }
-  if (typeof token === "string" && (env.EXAM_SECRET || env.OPENAI_API_KEY))
-    return unseal(token, env);
+  if (typeof token === "string" && env.EXAM_SECRET) return unseal(token, env);
   throw invalidExam("Không tìm thấy bài tập. Hãy tạo bài mới.");
 }
 
@@ -228,7 +247,7 @@ async function serveAsset(url, env) {
     headers: {
       "Content-Type": asset.mime,
       "Content-Length": String(bytes.length),
-      "Cache-Control": "private, max-age=86400",
+      "Cache-Control": "private, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
     },
@@ -267,7 +286,30 @@ async function serveTts(request, url, env) {
     .trim();
   if (!text || text.length > 300)
     return json({ error: "Nội dung phát âm không hợp lệ." }, 400);
-  const wav = await speak(text);
+  let wav = ttsCache.get(text);
+  if (wav) {
+    ttsCache.delete(text);
+    ttsCache.set(text, wav);
+  } else {
+    const assetId =
+      "audio-" +
+      createHash("sha256")
+        .update("tts-ru-v2:" + text)
+        .digest("hex");
+    const stored = await env.EXAM_STORE?.getAsset?.(assetId).catch(() => null);
+    if (stored?.data) {
+      wav = Buffer.from(stored.data, "base64");
+      cacheTts(text, wav);
+    } else {
+      wav = await speak(text);
+      void env.EXAM_STORE?.saveAsset?.({
+        _id: assetId,
+        mime: "audio/wav",
+        provider: "espeak-tts-ru",
+        data: wav.toString("base64"),
+      }).catch(() => {});
+    }
+  }
   return new Response(wav, {
     headers: {
       "Content-Type": "audio/wav",
@@ -322,6 +364,41 @@ async function writeDraft(body, env) {
     if (typeof body.attemptId !== "string" || !ATTEMPT_ID.test(body.attemptId))
       return json({ error: "Mã lượt làm bài không hợp lệ." }, 400);
     return json(await env.EXAM_STORE.deleteDraft(body.attemptId));
+  }
+  // Slim update: once the draft exists server-side, clients only send answers/checks.
+  if (body.token === undefined && body.exam === undefined) {
+    if (typeof body.attemptId !== "string" || !ATTEMPT_ID.test(body.attemptId))
+      return json({ error: "Thiếu mã lượt làm bài." }, 400);
+    const existing = await env.EXAM_STORE.getDraft(body.attemptId);
+    if (!existing)
+      return json(
+        { error: "Bản nháp chưa tồn tại.", code: "DRAFT_MISSING" },
+        404,
+      );
+    const storedCount = existing.exam?.questions?.length || 0;
+    if (
+      !Array.isArray(body.answers) ||
+      body.answers.length !== storedCount ||
+      !body.answers.every(
+        (a) => typeof a === "string" && a.length <= MAX_ANSWER,
+      )
+    )
+      return json({ error: "Dữ liệu bài nháp không hợp lệ." }, 400);
+    const checks = Array.isArray(body.checks)
+      ? body.checks.slice(0, storedCount).map((c) => (isRecord(c) ? c : null))
+      : [];
+    const saved = await env.EXAM_STORE.updateDraft({
+      attemptId: body.attemptId,
+      answers: body.answers,
+      checks,
+      revealed: isRecord(body.revealed) ? body.revealed : {},
+    });
+    if (!saved)
+      return json(
+        { error: "Bản nháp chưa tồn tại.", code: "DRAFT_MISSING" },
+        404,
+      );
+    return json(saved);
   }
   const exam = await readExamToken(body.token, env);
   if (!validAnswers(body.answers, exam))
@@ -435,10 +512,9 @@ async function saveSpeech(body, env, url) {
       body.mime,
       transcript,
     );
-  const existing = await env.EXAM_STORE.getRecording(
-    exam.attemptId,
-    body.questionId,
-  );
+  const existing = env.EXAM_STORE.getRecordingMeta
+    ? await env.EXAM_STORE.getRecordingMeta(exam.attemptId, body.questionId)
+    : await env.EXAM_STORE.getRecording(exam.attemptId, body.questionId);
   const same =
     existing?.contentHash ===
     createHash("sha256")
@@ -603,7 +679,7 @@ async function createExam(body, env) {
     });
 
   if (mode === "sample" && profile && profile !== "choice") {
-    if (!env.EXAM_SECRET && !env.OPENAI_API_KEY)
+    if (!env.EXAM_SECRET)
       throw new Error(
         "Backend cần khóa phiên để giữ kín đáp án bài đa kỹ năng.",
       );
@@ -798,12 +874,18 @@ export default {
     try {
       return await route(request, env);
     } catch (error) {
+      const safe = !!(error?.status || error?.expose);
+      if (!safe) {
+        console.error("[russo] Exam service unexpected error:", error);
+      }
       return json(
         {
-          error: error.message || "Có lỗi xảy ra. Hãy thử lại.",
-          ...(error.code ? { code: error.code } : {}),
+          error: safe
+            ? error.message || "Có lỗi xảy ra. Hãy thử lại."
+            : "Có lỗi xảy ra trên máy chủ. Hãy thử lại.",
+          ...(error?.code ? { code: error.code } : {}),
         },
-        error.status || 500,
+        error?.status || 500,
       );
     }
   },

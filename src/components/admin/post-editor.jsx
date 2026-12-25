@@ -4,11 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTrainer } from "@/providers/trainer-provider";
-import { blogCategoryLabels } from "@/lib/shared/blog-seed-catalog";
+import { blogCategoryLabels } from "@/lib/shared/blog-meta";
+import { LEVELS } from "@/lib/shared/exercise-types";
 import { pick } from "@/lib/shared/i18n";
 import { AdminListBar } from "./admin-list-chrome";
-
-const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 // Same limits as the server, which would otherwise cut the text silently.
 const MAX_SECTIONS = 12;
 const MAX_PARAGRAPHS = 12;

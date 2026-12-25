@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server.js";
 import { hasSameOrigin } from "../src/lib/server/http/request-origin.mjs";
+import { clientAddress } from "../src/lib/server/http/client-address.mjs";
 import { createBackend } from "../src/lib/server/http/api-handler.mjs";
 import service from "../src/lib/server/exam/exam-service.mjs";
 
@@ -116,5 +117,21 @@ test("ordinary same-origin hosts and server requests without Origin keep their b
       { RENDER_EXTERNAL_URL: "https://russian-trainer.onrender.com" },
     ),
     false,
+  );
+});
+
+test("clientAddress uses the rightmost trusted proxy hop and ignores spoofed leftmost entries", () => {
+  const forged = new Request("http://localhost:4173/api/auth/login", {
+    headers: { "x-forwarded-for": "1.2.3.4, 198.51.100.42" },
+  });
+  assert.equal(clientAddress(forged, {}), "198.51.100.42");
+  assert.equal(clientAddress(forged, { TRUSTED_PROXY_HOPS: "2" }), "1.2.3.4");
+  const direct = new Request("http://localhost:4173/api/auth/login", {
+    headers: { "x-real-ip": "203.0.113.9" },
+  });
+  assert.equal(clientAddress(direct, {}), "203.0.113.9");
+  assert.equal(
+    clientAddress(new Request("http://localhost:4173/api/auth/login"), {}),
+    "local",
   );
 });

@@ -18,19 +18,30 @@ const app = next({
   hostname,
   port,
   httpServer: server,
-  ...(dev ? { webpack: true } : {}),
 });
 await app.prepare();
 const handle = app.getRequestHandler();
 server.on("request", (request, response) => handle(request, response));
 
 // Imported after prepare(), which loads the .env files the backend reads.
-const { backend } = await import("./src/lib/server/backend.mjs");
+const [{ backend }, { handshakeRequest, hasSameOrigin }, { accountToken }] =
+  await Promise.all([
+    import("./src/lib/server/backend.mjs"),
+    import("./src/lib/server/http/request-origin.mjs"),
+    import("./src/lib/server/auth/accounts.mjs"),
+  ]);
 const io = new Server(server, {
   serveClient: false,
   // Messages are sent through /api/chat/send. What browsers send here are the
   // signals of a call, which describe their sound and video.
   maxHttpBufferSize: 100000,
+  allowRequest(incoming, callback) {
+    const request = handshakeRequest(incoming);
+    if (!hasSameOrigin(request) || !accountToken(request)) {
+      return callback("FORBIDDEN", false);
+    }
+    callback(null, true);
+  },
 });
 backend.attachChat(io);
 

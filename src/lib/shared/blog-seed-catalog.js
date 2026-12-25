@@ -1,25 +1,9 @@
 import { blogPosts } from "./blog-posts.js";
 import { localizeBlogPost } from "./blog-posts-ru.js";
 import { moreBlogPosts } from "./blog-catalog-more.js";
+import { blogCategoryLabels } from "./blog-meta.js";
 
-export const blogCategoryLabels = {
-  pronunciation: {
-    vi: "Phát âm & Chữ cái",
-    ru: "Фонетика и алфавит",
-  },
-  grammar: {
-    vi: "Ngữ pháp cốt lõi",
-    ru: "Базовая грамматика",
-  },
-  conversation: {
-    vi: "Giao tiếp thực tế",
-    ru: "Живое общение",
-  },
-  roadmap: {
-    vi: "Lộ trình & Phương pháp",
-    ru: "План и методика",
-  },
-};
+export { blogCategoryLabels };
 
 export function getSeedBlogDocuments() {
   const baseDocs = blogPosts.map((post) => {

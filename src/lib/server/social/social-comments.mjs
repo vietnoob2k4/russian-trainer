@@ -1,6 +1,6 @@
 import { STICKERS } from "../../shared/chat.js";
 import { MAX_COMMENT, POST_REACTIONS, titleOf } from "../../shared/social.js";
-import { choiceOf, fail, textOf } from "../chat/chat-input.mjs";
+import { choiceOf, fail, textOf } from "../http/input.mjs";
 import {
   choicesFor,
   commentIdOf,
@@ -78,9 +78,15 @@ async function showChange(ctx, viewer, post, comment, isNew = false) {
 export async function removeComment(ctx, viewer, post, comment) {
   const { connection } = ctx;
   const { social } = connection;
-  const answers = await social.comments.find({ parentId: comment._id });
-  for (const row of [comment, ...answers]) await releaseFiles(connection, row);
+  const answers = await social.comments.find({
+    postId: post._id,
+    parentId: comment._id,
+  });
+  await Promise.all(
+    [comment, ...answers].map((row) => releaseFiles(connection, row)),
+  );
   await social.comments.remove({
+    postId: post._id,
     $or: [{ _id: comment._id }, { parentId: comment._id }],
   });
   await social.reports.close(

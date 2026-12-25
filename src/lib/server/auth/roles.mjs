@@ -7,7 +7,8 @@ import {
   normalizePermissions,
 } from "../../shared/permissions.js";
 
-const fail = (message, status) => Object.assign(new Error(message), { status });
+import { fail } from "../http/errors.mjs";
+
 const MAX_ROLES = 30;
 const sanitizeTeacherPermissions = (code, permissions) =>
   isTeacherRoleCode(code)

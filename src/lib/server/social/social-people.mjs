@@ -1,5 +1,5 @@
 import { MAX_INTRO } from "../../shared/social.js";
-import { chatIdOf, fail, textOf } from "../chat/chat-input.mjs";
+import { chatIdOf, fail, textOf } from "../http/input.mjs";
 import { settingActions } from "../chat/chat-settings.mjs";
 import { firstIdAt } from "../db/time-ids.mjs";
 import {

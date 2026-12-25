@@ -237,12 +237,20 @@ export function ChatLogView({
     if (isNew && !place.current.isAtEnd && !hasNewer) setNews(true);
   }, [lastId, hasNewer]);
 
+  const scrollRaf = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(scrollRaf.current), []);
+
   function onScroll() {
-    remember();
-    const { scrollHeight, scrollTop, clientHeight } = box.current;
-    if (hasMore && scrollTop < NEAR_PX) void loadOlder();
-    if (hasNewer && scrollHeight - scrollTop - clientHeight < NEAR_PX)
-      void loadNewer();
+    if (scrollRaf.current) return;
+    scrollRaf.current = requestAnimationFrame(() => {
+      scrollRaf.current = 0;
+      if (!box.current) return;
+      remember();
+      const { scrollHeight, scrollTop, clientHeight } = box.current;
+      if (hasMore && scrollTop < NEAR_PX) void loadOlder();
+      if (hasNewer && scrollHeight - scrollTop - clientHeight < NEAR_PX)
+        void loadNewer();
+    });
   }
   async function toEnd() {
     if (hasNewer && !(await loadLatest())) return;

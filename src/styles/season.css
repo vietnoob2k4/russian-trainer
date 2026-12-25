@@ -1,396 +1,398 @@
-/* The living picture of the seasonal themes. */
-.season-card {
-  position: relative;
-  overflow: hidden;
-}
-.season-card > * {
-  position: relative;
-}
-.season-art {
-  display: block;
-  flex-shrink: 0;
-  aspect-ratio: 1;
-}
-.season-art img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.26));
-}
-/* Warm light behind the lanterns, baubles and pumpkins. */
-.season-art::before {
-  content: "";
-  position: absolute;
-  inset: 14% 8% 4%;
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    rgba(255, 205, 90, 0.5),
-    transparent
-  );
-  opacity: 0.5;
-}
-/* Each part turns about the twig it hangs from. */
-.season-swing-lanterns {
-  transform-origin: 48% 25%;
-}
-.season-swing-ball-1 {
-  transform-origin: 41.8% 27.7%;
-}
-.season-swing-ball-2 {
-  transform-origin: 63.3% 35.2%;
-}
-.season-swing-pumpkin {
-  transform-origin: 40% 16%;
-}
-.season-swing-ghost {
-  transform-origin: 72% 21.5%;
-}
-
-.season-card > .season-fall {
-  position: absolute;
-  inset: 0;
-  display: none;
-  pointer-events: none;
-}
-/* As tall as the card, so that a fall in % crosses all of it. */
-.season-fall i {
-  position: absolute;
-  top: 0;
-  height: 100%;
-  opacity: 0;
-}
-.season-fall i::before {
-  content: "";
-  display: block;
-  width: var(--size);
-  height: var(--size);
-}
-.season-fall-tet i::before {
-  border-radius: 80% 10% 80% 30%;
-  background: linear-gradient(135deg, #ffd9de, #f58fa3);
-}
-.season-fall-tet i:nth-child(even)::before {
-  background: linear-gradient(135deg, #fff0a3, #ffc526);
-}
-.season-fall-christmas i::before {
-  border-radius: 50%;
-  background: radial-gradient(#fff 35%, rgba(255, 255, 255, 0.25));
-}
-.season-fall-halloween i::before {
-  border-radius: 80% 10% 80% 30%;
-  background: linear-gradient(135deg, #ffb347, #e2570f);
-}
-/* Every third one is a bat, and bats fly up. */
-.season-fall-halloween i:nth-child(3n) {
-  animation-direction: reverse;
-}
-.season-fall-halloween i:nth-child(3n)::before {
-  width: calc(var(--size) * 3);
-  height: calc(var(--size) * 1.6);
-  border-radius: 0;
-  background: var(--bat, #6236a0);
-  clip-path: polygon(
-    0 40%,
-    17% 6%,
-    33% 32%,
-    42% 34%,
-    44% 8%,
-    49% 24%,
-    51% 24%,
-    56% 8%,
-    58% 34%,
-    67% 32%,
-    83% 6%,
-    100% 40%,
-    88% 45%,
-    84% 72%,
-    73% 57%,
-    65% 84%,
-    56% 72%,
-    50% 100%,
-    44% 72%,
-    35% 84%,
-    27% 57%,
-    16% 72%,
-    12% 45%
-  );
-}
-/* Lighter on the dark card, yet not too light behind its white words. */
-.season-card > .season-fall-halloween {
-  --bat: #8a5fc0;
-}
-.season-fall i:nth-child(1) {
-  --size: 7px;
-  left: 8%;
-  animation-duration: 7s;
-}
-.season-fall i:nth-child(2) {
-  --size: 5px;
-  left: 24%;
-  animation-duration: 9s;
-  animation-delay: -4s;
-}
-.season-fall i:nth-child(3) {
-  --size: 6px;
-  left: 40%;
-  animation-duration: 8s;
-  animation-delay: -6.5s;
-}
-.season-fall i:nth-child(4) {
-  --size: 7px;
-  left: 55%;
-  animation-duration: 10s;
-  animation-delay: -2s;
-}
-.season-fall i:nth-child(5) {
-  --size: 5px;
-  left: 68%;
-  animation-duration: 7.5s;
-  animation-delay: -5s;
-}
-.season-fall i:nth-child(6) {
-  --size: 6px;
-  left: 80%;
-  animation-duration: 9.5s;
-  animation-delay: -8s;
-}
-.season-fall i:nth-child(7) {
-  --size: 4px;
-  left: 92%;
-  animation-duration: 8.5s;
-  animation-delay: -1s;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .season-card > .season-fall {
-    display: block;
+@layer features {
+  /* The living picture of the seasonal themes. */
+  .season-card {
+    position: relative;
+    overflow: hidden;
   }
+  .season-card > * {
+    position: relative;
+  }
+  .season-art {
+    display: block;
+    flex-shrink: 0;
+    aspect-ratio: 1;
+  }
+  .season-art img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.26));
+  }
+  /* Warm light behind the lanterns, baubles and pumpkins. */
+  .season-art::before {
+    content: "";
+    position: absolute;
+    inset: 14% 8% 4%;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      rgba(255, 205, 90, 0.5),
+      transparent
+    );
+    opacity: 0.5;
+  }
+  /* Each part turns about the twig it hangs from. */
+  .season-swing-lanterns {
+    transform-origin: 48% 25%;
+  }
+  .season-swing-ball-1 {
+    transform-origin: 41.8% 27.7%;
+  }
+  .season-swing-ball-2 {
+    transform-origin: 63.3% 35.2%;
+  }
+  .season-swing-pumpkin {
+    transform-origin: 40% 16%;
+  }
+  .season-swing-ghost {
+    transform-origin: 72% 21.5%;
+  }
+
+  .season-card > .season-fall {
+    position: absolute;
+    inset: 0;
+    display: none;
+    pointer-events: none;
+  }
+  /* As tall as the card, so that a fall in % crosses all of it. */
   .season-fall i {
-    animation-name: season-fall;
-    animation-timing-function: linear;
-    animation-iteration-count: infinite;
+    position: absolute;
+    top: 0;
+    height: 100%;
+    opacity: 0;
+  }
+  .season-fall i::before {
+    content: "";
+    display: block;
+    width: var(--size);
+    height: var(--size);
   }
   .season-fall-tet i::before {
-    animation: season-flutter 2.6s ease-in-out infinite alternate;
+    border-radius: 80% 10% 80% 30%;
+    background: linear-gradient(135deg, #ffd9de, #f58fa3);
+  }
+  .season-fall-tet i:nth-child(even)::before {
+    background: linear-gradient(135deg, #fff0a3, #ffc526);
   }
   .season-fall-christmas i::before {
-    animation: season-drift 3s ease-in-out infinite alternate;
+    border-radius: 50%;
+    background: radial-gradient(#fff 35%, rgba(255, 255, 255, 0.25));
   }
   .season-fall-halloween i::before {
-    animation: season-flutter 2.6s ease-in-out infinite alternate;
+    border-radius: 80% 10% 80% 30%;
+    background: linear-gradient(135deg, #ffb347, #e2570f);
+  }
+  /* Every third one is a bat, and bats fly up. */
+  .season-fall-halloween i:nth-child(3n) {
+    animation-direction: reverse;
   }
   .season-fall-halloween i:nth-child(3n)::before {
-    animation:
-      season-drift 2.2s ease-in-out infinite alternate,
-      season-flap 0.24s ease-in-out infinite alternate;
+    width: calc(var(--size) * 3);
+    height: calc(var(--size) * 1.6);
+    border-radius: 0;
+    background: var(--bat, #6236a0);
+    clip-path: polygon(
+      0 40%,
+      17% 6%,
+      33% 32%,
+      42% 34%,
+      44% 8%,
+      49% 24%,
+      51% 24%,
+      56% 8%,
+      58% 34%,
+      67% 32%,
+      83% 6%,
+      100% 40%,
+      88% 45%,
+      84% 72%,
+      73% 57%,
+      65% 84%,
+      56% 72%,
+      50% 100%,
+      44% 72%,
+      35% 84%,
+      27% 57%,
+      16% 72%,
+      12% 45%
+    );
   }
-  .season-swing {
-    animation: season-swing 3.6s ease-in-out infinite alternate;
+  /* Lighter on the dark card, yet not too light behind its white words. */
+  .season-card > .season-fall-halloween {
+    --bat: #8a5fc0;
   }
-  .season-swing-ball-2,
-  .season-swing-ghost {
-    animation-duration: 2.9s;
-    animation-delay: -1.3s;
+  .season-fall i:nth-child(1) {
+    --size: 7px;
+    left: 8%;
+    animation-duration: 7s;
   }
-  .season-art::before {
-    animation: season-glow 2.4s ease-in-out infinite alternate;
+  .season-fall i:nth-child(2) {
+    --size: 5px;
+    left: 24%;
+    animation-duration: 9s;
+    animation-delay: -4s;
   }
-}
-@keyframes season-swing {
-  from {
-    transform: rotate(-3.5deg);
+  .season-fall i:nth-child(3) {
+    --size: 6px;
+    left: 40%;
+    animation-duration: 8s;
+    animation-delay: -6.5s;
   }
-  to {
-    transform: rotate(3.5deg);
+  .season-fall i:nth-child(4) {
+    --size: 7px;
+    left: 55%;
+    animation-duration: 10s;
+    animation-delay: -2s;
   }
-}
-@keyframes season-glow {
-  from {
-    opacity: 0.3;
+  .season-fall i:nth-child(5) {
+    --size: 5px;
+    left: 68%;
+    animation-duration: 7.5s;
+    animation-delay: -5s;
   }
-  to {
-    opacity: 1;
+  .season-fall i:nth-child(6) {
+    --size: 6px;
+    left: 80%;
+    animation-duration: 9.5s;
+    animation-delay: -8s;
   }
-}
-@keyframes season-fall {
-  0% {
-    opacity: 0;
-    transform: translateY(-8%);
+  .season-fall i:nth-child(7) {
+    --size: 4px;
+    left: 92%;
+    animation-duration: 8.5s;
+    animation-delay: -1s;
   }
-  12%,
-  80% {
-    opacity: 0.9;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(100%);
-  }
-}
-@keyframes season-flutter {
-  from {
-    transform: translateX(-6px) rotate(-40deg);
-  }
-  to {
-    transform: translateX(8px) rotate(120deg);
-  }
-}
-@keyframes season-drift {
-  from {
-    transform: translateX(-5px);
-  }
-  to {
-    transform: translateX(5px);
-  }
-}
-@keyframes season-flap {
-  to {
-    scale: 1 0.5;
-  }
-}
 
-/* Scenery behind the top bar, one for each theme. The bar is a stacking
+  @media (prefers-reduced-motion: no-preference) {
+    .season-card > .season-fall {
+      display: block;
+    }
+    .season-fall i {
+      animation-name: season-fall;
+      animation-timing-function: linear;
+      animation-iteration-count: infinite;
+    }
+    .season-fall-tet i::before {
+      animation: season-flutter 2.6s ease-in-out infinite alternate;
+    }
+    .season-fall-christmas i::before {
+      animation: season-drift 3s ease-in-out infinite alternate;
+    }
+    .season-fall-halloween i::before {
+      animation: season-flutter 2.6s ease-in-out infinite alternate;
+    }
+    .season-fall-halloween i:nth-child(3n)::before {
+      animation:
+        season-drift 2.2s ease-in-out infinite alternate,
+        season-flap 0.24s ease-in-out infinite alternate;
+    }
+    .season-swing {
+      animation: season-swing 3.6s ease-in-out infinite alternate;
+    }
+    .season-swing-ball-2,
+    .season-swing-ghost {
+      animation-duration: 2.9s;
+      animation-delay: -1.3s;
+    }
+    .season-art::before {
+      animation: season-glow 2.4s ease-in-out infinite alternate;
+    }
+  }
+  @keyframes season-swing {
+    from {
+      transform: rotate(-3.5deg);
+    }
+    to {
+      transform: rotate(3.5deg);
+    }
+  }
+  @keyframes season-glow {
+    from {
+      opacity: 0.3;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes season-fall {
+    0% {
+      opacity: 0;
+      transform: translateY(-8%);
+    }
+    12%,
+    80% {
+      opacity: 0.9;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(100%);
+    }
+  }
+  @keyframes season-flutter {
+    from {
+      transform: translateX(-6px) rotate(-40deg);
+    }
+    to {
+      transform: translateX(8px) rotate(120deg);
+    }
+  }
+  @keyframes season-drift {
+    from {
+      transform: translateX(-5px);
+    }
+    to {
+      transform: translateX(5px);
+    }
+  }
+  @keyframes season-flap {
+    to {
+      scale: 1 0.5;
+    }
+  }
+
+  /* Scenery behind the top bar, one for each theme. The bar is a stacking
    context, so -1 lies above its own background and below its text. */
-.topbar-scene {
-  --sky: linear-gradient(90deg, #fff8f5, #fdeee9 55%, #fbe2da);
-  --land: url("/images/topbar/default.svg");
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  background: var(--sky);
-  pointer-events: none;
-}
-.topbar-scene-red-gold {
-  --sky: linear-gradient(90deg, #fff3d5, #ffe6ab 55%, #ffd37c);
-  --land: url("/images/topbar/red-gold.svg");
-}
-.topbar-scene-christmas {
-  --sky: linear-gradient(90deg, #f2faf6, #dcf0e7 55%, #c4e4d6);
-  --land: url("/images/topbar/christmas.svg");
-}
-.topbar-scene-tet {
-  --sky: linear-gradient(90deg, #fff6df, #ffe9bd 55%, #ffd5b4);
-  --land: url("/images/topbar/tet.svg");
-}
-.topbar-scene-halloween {
-  --sky: linear-gradient(90deg, #fcf5f8, #efdff5 55%, #ffd9b8);
-  --land: url("/images/topbar/halloween.svg");
-}
-/* One tile wider than the bar, so that it can move by a whole tile. */
-.topbar-scene-land {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: calc(100% + 720px);
-  height: 64px;
-  background: var(--land) 0 100% / 720px 64px repeat-x;
-  /* A zoomed page shows the foot of the drawing along its top edge too. */
-  clip-path: inset(2px 0 0);
-}
-/* Keeps the name of the page readable. */
-.topbar-scene::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--sky);
-  mask-image: linear-gradient(90deg, #000 200px, transparent 460px);
-}
-.topbar-scene .season-fall {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 25%;
-  display: none;
-  width: 25%;
-}
-.topbar-scene .season-fall:nth-of-type(3) {
-  left: 50%;
-}
-.topbar-scene .season-fall:nth-of-type(4) {
-  left: 75%;
-}
-.season-fall-default i::before,
-.season-fall-red-gold i::before {
-  width: auto;
-  height: auto;
-  font:
-    700 calc(var(--size) * 2) / 1 Georgia,
-    serif;
-}
-.season-fall-default i::before {
-  content: "Я";
-  color: #cf6a5a;
-}
-.season-fall-default i:nth-child(3n)::before {
-  content: "Ж";
-}
-.season-fall-default i:nth-child(3n + 1)::before {
-  content: "Б";
-}
-.season-fall-red-gold i::before {
-  content: "★";
-  color: #cf2a22;
-}
-.season-fall-red-gold i:nth-child(even)::before {
-  color: #d99a1c;
-}
-
-.topbar-scene-hang i {
-  position: absolute;
-  top: -4px;
-  left: 38%;
-  width: 30px;
-  height: 48px;
-  background: url("/images/topbar/hang-tet.svg") center / contain no-repeat;
-  transform-origin: 50% 0;
-}
-.topbar-scene-christmas .topbar-scene-hang i {
-  background-image: url("/images/topbar/hang-christmas.svg");
-}
-.topbar-scene-halloween .topbar-scene-hang i {
-  background-image: url("/images/topbar/hang-halloween.svg");
-}
-.topbar-scene-hang i:nth-child(2) {
-  top: -14px;
-  left: 47%;
-}
-.topbar-scene-hang i:nth-child(3) {
-  left: 58%;
-}
-.topbar-scene-hang i:nth-child(4) {
-  top: -12px;
-  left: 68%;
-}
-
-/* No room beside the page name. */
-@media (max-width: 900px) {
-  .topbar-scene-hang {
-    display: none;
+  .topbar-scene {
+    --sky: linear-gradient(90deg, #fff8f5, #fdeee9 55%, #fbe2da);
+    --land: url("/images/topbar/default.svg");
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    background: var(--sky);
+    pointer-events: none;
   }
-}
-@media (prefers-reduced-motion: no-preference) {
+  .topbar-scene-red-gold {
+    --sky: linear-gradient(90deg, #fff3d5, #ffe6ab 55%, #ffd37c);
+    --land: url("/images/topbar/red-gold.svg");
+  }
+  .topbar-scene-christmas {
+    --sky: linear-gradient(90deg, #f2faf6, #dcf0e7 55%, #c4e4d6);
+    --land: url("/images/topbar/christmas.svg");
+  }
+  .topbar-scene-tet {
+    --sky: linear-gradient(90deg, #fff6df, #ffe9bd 55%, #ffd5b4);
+    --land: url("/images/topbar/tet.svg");
+  }
+  .topbar-scene-halloween {
+    --sky: linear-gradient(90deg, #fcf5f8, #efdff5 55%, #ffd9b8);
+    --land: url("/images/topbar/halloween.svg");
+  }
+  /* One tile wider than the bar, so that it can move by a whole tile. */
+  .topbar-scene-land {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: calc(100% + 720px);
+    height: 64px;
+    background: var(--land) 0 100% / 720px 64px repeat-x;
+    /* A zoomed page shows the foot of the drawing along its top edge too. */
+    clip-path: inset(2px 0 0);
+  }
+  /* Keeps the name of the page readable. */
+  .topbar-scene::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--sky);
+    mask-image: linear-gradient(90deg, #000 200px, transparent 460px);
+  }
   .topbar-scene .season-fall {
-    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 25%;
+    display: none;
+    width: 25%;
+  }
+  .topbar-scene .season-fall:nth-of-type(3) {
+    left: 50%;
+  }
+  .topbar-scene .season-fall:nth-of-type(4) {
+    left: 75%;
   }
   .season-fall-default i::before,
   .season-fall-red-gold i::before {
-    animation: season-drift 3s ease-in-out infinite alternate;
+    width: auto;
+    height: auto;
+    font:
+      700 calc(var(--size) * 2) / 1 Georgia,
+      serif;
   }
-  .topbar-scene-land {
-    animation: topbar-land 90s linear infinite;
+  .season-fall-default i::before {
+    content: "Я";
+    color: #cf6a5a;
   }
+  .season-fall-default i:nth-child(3n)::before {
+    content: "Ж";
+  }
+  .season-fall-default i:nth-child(3n + 1)::before {
+    content: "Б";
+  }
+  .season-fall-red-gold i::before {
+    content: "★";
+    color: #cf2a22;
+  }
+  .season-fall-red-gold i:nth-child(even)::before {
+    color: #d99a1c;
+  }
+
   .topbar-scene-hang i {
-    animation: season-swing 3.4s ease-in-out infinite alternate;
+    position: absolute;
+    top: -4px;
+    left: 38%;
+    width: 30px;
+    height: 48px;
+    background: url("/images/topbar/hang-tet.svg") center / contain no-repeat;
+    transform-origin: 50% 0;
   }
-  .topbar-scene-hang i:nth-child(even) {
-    animation-duration: 2.7s;
-    animation-delay: -1.2s;
+  .topbar-scene-christmas .topbar-scene-hang i {
+    background-image: url("/images/topbar/hang-christmas.svg");
   }
-}
-@keyframes topbar-land {
-  to {
-    transform: translateX(-720px);
+  .topbar-scene-halloween .topbar-scene-hang i {
+    background-image: url("/images/topbar/hang-halloween.svg");
+  }
+  .topbar-scene-hang i:nth-child(2) {
+    top: -14px;
+    left: 47%;
+  }
+  .topbar-scene-hang i:nth-child(3) {
+    left: 58%;
+  }
+  .topbar-scene-hang i:nth-child(4) {
+    top: -12px;
+    left: 68%;
+  }
+
+  /* No room beside the page name. */
+  @media (max-width: 900px) {
+    .topbar-scene-hang {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .topbar-scene .season-fall {
+      display: block;
+    }
+    .season-fall-default i::before,
+    .season-fall-red-gold i::before {
+      animation: season-drift 3s ease-in-out infinite alternate;
+    }
+    .topbar-scene-land {
+      animation: topbar-land 90s linear infinite;
+    }
+    .topbar-scene-hang i {
+      animation: season-swing 3.4s ease-in-out infinite alternate;
+    }
+    .topbar-scene-hang i:nth-child(even) {
+      animation-duration: 2.7s;
+      animation-delay: -1.2s;
+    }
+  }
+  @keyframes topbar-land {
+    to {
+      transform: translateX(-720px);
+    }
   }
 }
