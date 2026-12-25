@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#851525" />
+    <title>Russo · Đang ngoại tuyến</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #faf5ef;
+        color: #222b36;
+      }
+      main {
+        max-width: 420px;
+        width: 100%;
+        background: #ffffff;
+        border: 1px solid #eadfd6;
+        border-radius: 20px;
+        padding: 32px 26px;
+        text-align: center;
+        box-shadow: 0 16px 40px rgba(133, 21, 37, 0.08);
+      }
+      img {
+        width: 72px;
+        height: 72px;
+        border-radius: 18px;
+        margin-bottom: 16px;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 22px;
+        color: #851525;
+      }
+      p {
+        margin: 0 0 22px;
+        font-size: 14.5px;
+        line-height: 1.6;
+        color: #555b66;
+      }
+      button {
+        border: 0;
+        border-radius: 12px;
+        background: #851525;
+        color: #fff2d7;
+        font: inherit;
+        font-size: 15px;
+        font-weight: 700;
+        padding: 12px 24px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icons/icon-192.png" alt="Russo" />
+      <h1>Không có kết nối mạng</h1>
+      <p>
+        Russo cần kết nối Internet để đồng bộ bài làm, tin nhắn và dữ liệu học tập.
+        Kiểm tra Wi-Fi hoặc dữ liệu di động rồi thử lại.
+      </p>
+      <p style="font-size:13px;margin-top:-12px">
+        Нет подключения к интернету. Проверьте сеть и попробуйте снова.
+      </p>
+      <button type="button" onclick="location.reload()">Thử lại · Повторить</button>
+    </main>
+  </body>
+</html>

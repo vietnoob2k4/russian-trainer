@@ -258,7 +258,10 @@ export function SubmissionGradeModal({
                   const itemId = item?.id ?? i;
                   const draft = drafts[itemId] || { score: "", feedback: "" };
                   return (
-                    <article className="fb-history-item grade-item-card" key={itemId}>
+                    <article
+                      className="fb-history-item grade-item-card"
+                      key={itemId}
+                    >
                       <div className="fb-history-top">
                         <strong>
                           {pick(lang, `Câu ${i + 1}`, `Вопрос ${i + 1}`)} ·{" "}
@@ -321,7 +324,9 @@ export function SubmissionGradeModal({
                       {canGrade && (
                         <div className="grade-controls">
                           <label className="admin-field">
-                            <span>{pick(lang, "Điểm (0–100)", "Балл (0–100)")}</span>
+                            <span>
+                              {pick(lang, "Điểm (0–100)", "Балл (0–100)")}
+                            </span>
                             <input
                               type="number"
                               min={0}

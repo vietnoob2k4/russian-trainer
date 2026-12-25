@@ -25,7 +25,8 @@ export function createChatCrypto(rawSecret) {
   if (!key) {
     return {
       enabled: false,
-      isEncrypted: (text) => typeof text === "string" && text.startsWith(PREFIX),
+      isEncrypted: (text) =>
+        typeof text === "string" && text.startsWith(PREFIX),
       encrypt: (text) => text,
       decrypt: (text) => text,
     };

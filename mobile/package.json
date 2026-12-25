@@ -1,0 +1,17 @@
+{
+  "name": "russo-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Capacitor mobile wrapper for Russo (https://russian-trainer.onrender.com)",
+  "scripts": {
+    "sync": "node scripts/sync-config.mjs && cap sync android",
+    "open:android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.4",
+    "@capacitor/core": "^7.4.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.4"
+  }
+}

@@ -268,7 +268,11 @@ export function VocabScreen() {
             )}
           </p>
           <div className="result-actions">
-            <button type="button" className="primary" onClick={databaseSettings}>
+            <button
+              type="button"
+              className="primary"
+              onClick={databaseSettings}
+            >
               {pick(lang, "Kết nối MongoDB", "Подключить MongoDB")}
             </button>
             <button
@@ -400,7 +404,9 @@ export function VocabScreen() {
                     <strong>
                       {pick(lang, vi, ru)} ({i + 1})
                     </strong>
-                    <small>{formatIntervalLabel(activeCard, quality, lang)}</small>
+                    <small>
+                      {formatIntervalLabel(activeCard, quality, lang)}
+                    </small>
                   </button>
                 ))}
               </div>
@@ -438,7 +444,9 @@ export function VocabScreen() {
               </div>
               <div className="fb-two-cols">
                 <label className="admin-field">
-                  <span>{pick(lang, "Phiên âm / cách đọc", "Транскрипция")}</span>
+                  <span>
+                    {pick(lang, "Phiên âm / cách đọc", "Транскрипция")}
+                  </span>
                   <input
                     maxLength={120}
                     value={form.phonetic}
@@ -513,7 +521,9 @@ export function VocabScreen() {
               value={levelFilter}
               onChange={(e) => setLevelFilter(e.target.value)}
             >
-              <option value="">{pick(lang, "Mọi trình độ", "Все уровни")}</option>
+              <option value="">
+                {pick(lang, "Mọi trình độ", "Все уровни")}
+              </option>
               {levels.map((lvl) => (
                 <option key={lvl} value={lvl}>
                   {lvl}

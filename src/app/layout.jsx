@@ -13,6 +13,7 @@ import { TrainerProvider } from "@/providers/trainer-provider";
 import { CallProvider } from "@/providers/call-provider";
 import { ChatProvider } from "@/providers/chat-provider";
 import { AppShell } from "@/components/layout/app-shell";
+import { PwaRegister } from "@/components/layout/pwa-register";
 import { ScrollDirection } from "@/components/layout/scroll-direction";
 
 const inter = Inter({
@@ -61,10 +62,26 @@ const BOOT_SCRIPT = `(() => {
   } catch (e) {}
 })();`;
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#851525",
+};
+
 export const metadata = {
   title: "Russo · Luyện tiếng Nga mỗi ngày",
+  applicationName: "Russo",
   description:
     "Luyện tiếng Nga A1–C2, kho đề MongoDB, thi và luyện tập với giải thích bằng tiếng Việt.",
+  appleWebApp: {
+    capable: true,
+    title: "Russo",
+    statusBarStyle: "default",
+  },
+  icons: {
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 export default function RootLayout({ children }) {
   return (
@@ -85,6 +102,7 @@ export default function RootLayout({ children }) {
               <AssistantWidget />
               <ChatWidget />
               <CallScreen />
+              <PwaRegister />
             </CallProvider>
           </ChatProvider>
         </TrainerProvider>

@@ -328,7 +328,9 @@ export function ChatLogView({
                 isPinned={person.pins.includes(message.id)}
                 isTarget={target?.id === message.id}
                 actions={actions}
-                decryptedText={message.e2ee ? e2ee?.decryptMessage(message) : undefined}
+                decryptedText={
+                  message.e2ee ? e2ee?.decryptMessage(message) : undefined
+                }
               />
               {readers.has(message.id) && (
                 <Readers

@@ -628,17 +628,14 @@ export function TrainerProvider({ children }) {
     skill = "",
     sessionMode,
   } = {}) {
-    if (
-      !fresh &&
-      !examId &&
-      !random &&
-      !mistakes &&
-      settings.mode === "ai"
-    ) {
+    if (!fresh && !examId && !random && !mistakes && settings.mode === "ai") {
       navigate("/library");
       return;
     }
-    if ((settings.mode === "ai" || random || examId || mistakes) && !connected) {
+    if (
+      (settings.mode === "ai" || random || examId || mistakes) &&
+      !connected
+    ) {
       setSetupSkipped(false);
       return;
     }

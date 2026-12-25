@@ -9,9 +9,7 @@ export function scheduleSm2(card = {}, quality, nowMs = Date.now()) {
   const q = [1, 3, 4, 5].includes(quality) ? quality : 4;
   let ease = Number.isFinite(card.easeFactor) ? card.easeFactor : 2.5;
   let reps = Number.isInteger(card.repetitions) ? card.repetitions : 0;
-  let intervalDays = Number.isFinite(card.intervalDays)
-    ? card.intervalDays
-    : 0;
+  let intervalDays = Number.isFinite(card.intervalDays) ? card.intervalDays : 0;
   let dueMs;
 
   if (q === 1) {
@@ -31,11 +29,7 @@ export function scheduleSm2(card = {}, quality, nowMs = Date.now()) {
     dueMs = nowMs + intervalDays * DAY_MS;
   } else {
     intervalDays =
-      reps === 0
-        ? 4
-        : reps === 1
-          ? 10
-          : Math.round(intervalDays * ease * 1.3);
+      reps === 0 ? 4 : reps === 1 ? 10 : Math.round(intervalDays * ease * 1.3);
     reps += 1;
     ease = Math.min(3.5, Number((ease + 0.15).toFixed(2)));
     dueMs = nowMs + intervalDays * DAY_MS;

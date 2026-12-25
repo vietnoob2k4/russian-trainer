@@ -420,49 +420,55 @@ export function AdminShell({ children }) {
                                               "Sổ từ vựng & Drill",
                                               "Словарь и тренажёры",
                                             )
-                                        : pathname === "/practice"
-                                        ? pick(lang, "Luyện tập", "Тренировка")
-                                        : pathname === "/library"
-                                          ? pick(
-                                              lang,
-                                              "Kho đề đã lưu",
-                                              "Банк тестов",
-                                            )
-                                          : pathname === "/history"
+                                          : pathname === "/practice"
                                             ? pick(
                                                 lang,
-                                                "Lịch sử làm bài",
-                                                "История",
+                                                "Luyện tập",
+                                                "Тренировка",
                                               )
-                                            : pathname.startsWith("/history/")
+                                            : pathname === "/library"
                                               ? pick(
                                                   lang,
-                                                  "Xem lại bài",
-                                                  "Разбор попытки",
+                                                  "Kho đề đã lưu",
+                                                  "Банк тестов",
                                                 )
-                                              : pathname === "/guide"
+                                              : pathname === "/history"
                                                 ? pick(
                                                     lang,
-                                                    "Cách học hiệu quả",
-                                                    "Методика",
+                                                    "Lịch sử làm bài",
+                                                    "История",
                                                   )
-                                                : pathname === "/exam"
+                                                : pathname.startsWith(
+                                                      "/history/",
+                                                    )
                                                   ? pick(
                                                       lang,
-                                                      "Làm bài",
-                                                      "Задание",
+                                                      "Xem lại bài",
+                                                      "Разбор попытки",
                                                     )
-                                                  : pathname === "/result"
+                                                  : pathname === "/guide"
                                                     ? pick(
                                                         lang,
-                                                        "Kết quả",
-                                                        "Результаты",
+                                                        "Cách học hiệu quả",
+                                                        "Методика",
                                                       )
-                                                    : pick(
-                                                        lang,
-                                                        "Quản trị",
-                                                        "Управление",
-                                                      );
+                                                    : pathname === "/exam"
+                                                      ? pick(
+                                                          lang,
+                                                          "Làm bài",
+                                                          "Задание",
+                                                        )
+                                                      : pathname === "/result"
+                                                        ? pick(
+                                                            lang,
+                                                            "Kết quả",
+                                                            "Результаты",
+                                                          )
+                                                        : pick(
+                                                            lang,
+                                                            "Quản trị",
+                                                            "Управление",
+                                                          );
 
   const displayName =
     profile?.fullName?.trim() ||

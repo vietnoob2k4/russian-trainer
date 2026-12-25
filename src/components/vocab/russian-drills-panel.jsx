@@ -107,7 +107,11 @@ export function RussianDrillsPanel({ lang, onSaveWord }) {
         <div className="review-head">
           <span>
             {mode === "stress"
-              ? pick(lang, "Bấm vào âm tiết nhận trọng âm", "Выберите ударный слог")
+              ? pick(
+                  lang,
+                  "Bấm vào âm tiết nhận trọng âm",
+                  "Выберите ударный слог",
+                )
               : mode === "cases"
                 ? current.caseName
                 : current.pair}

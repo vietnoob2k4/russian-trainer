@@ -7,7 +7,8 @@ export const STRESS_DRILLS = [
     syllables: ["мо", "ло", "ко"],
     meaningVi: "sữa",
     meaningRu: "молочный напиток",
-    noteVi: "Âm cuối -ко́ nhận trọng âm; hai chữ 'о' đầu đọc giảm thành 'а' (малако́).",
+    noteVi:
+      "Âm cuối -ко́ nhận trọng âm; hai chữ 'о' đầu đọc giảm thành 'а' (малако́).",
     noteRu: "Ударение на последнем слоге: ма-ла-ко́.",
   },
   {
@@ -18,7 +19,8 @@ export const STRESS_DRILLS = [
     syllables: ["зво", "нить"],
     meaningVi: "gọi điện thoại",
     meaningRu: "делать телефонный звонок",
-    noteVi: "Động từ 'звони́ть' và các dạng chia luôn nhấn vào -ить / -и́т (звони́шь, звони́т).",
+    noteVi:
+      "Động từ 'звони́ть' và các dạng chia luôn nhấn vào -ить / -и́т (звони́шь, звони́т).",
     noteRu: "Ударение всегда на окончании: звони́ть, звони́шь, звони́т.",
   },
   {
@@ -29,7 +31,8 @@ export const STRESS_DRILLS = [
     syllables: ["до", "го", "вор"],
     meaningVi: "hợp đồng",
     meaningRu: "соглашение",
-    noteVi: "Chuẩn văn học nhấn vào âm tiết cuối: догово́р (số nhiều: догово́ры).",
+    noteVi:
+      "Chuẩn văn học nhấn vào âm tiết cuối: догово́р (số nhiều: догово́ры).",
     noteRu: "Нормативное ударение на последний слог: догово́р.",
   },
   {
@@ -95,7 +98,8 @@ export const STRESS_DRILLS = [
     syllables: ["ки", "ло", "метр"],
     meaningVi: "ki-lô-mét",
     meaningRu: "единица длины",
-    noteVi: "Các đơn vị đo kết thúc bằng -метр đều nhấn ở -ме́тр (сантиме́тр, миллиме́тр).",
+    noteVi:
+      "Các đơn vị đo kết thúc bằng -метр đều nhấn ở -ме́тр (сантиме́тр, миллиме́тр).",
     noteRu: "Во всех словах на -метр ударение на «е»: киломе́тр.",
   },
   {
@@ -173,7 +177,8 @@ export const CASE_DRILLS = [
     prompt: "У меня нет ___ (брат).",
     options: ["брата", "брату", "братом", "о брате"],
     answer: "брата",
-    explanationVi: "Cấu trúc phủ định «нет + кого/чего?» dùng Sinh cách. Danh từ giống đực phụ âm cứng thêm -а.",
+    explanationVi:
+      "Cấu trúc phủ định «нет + кого/чего?» dùng Sinh cách. Danh từ giống đực phụ âm cứng thêm -а.",
     explanationRu: "После «нет» всегда нужен родительный падеж (кого?): брата.",
   },
   {
@@ -182,7 +187,8 @@ export const CASE_DRILLS = [
     prompt: "Я пишу сообщение ___ (подруга).",
     options: ["подруге", "подруги", "подругу", "подругой"],
     answer: "подруге",
-    explanationVi: "Động từ «писать кому?» (viết cho ai) yêu cầu Tặng cách: подруга → подруге.",
+    explanationVi:
+      "Động từ «писать кому?» (viết cho ai) yêu cầu Tặng cách: подруга → подруге.",
     explanationRu: "Писать (кому?) — дательный падеж: подруге.",
   },
   {
@@ -191,7 +197,8 @@ export const CASE_DRILLS = [
     prompt: "Анна читает интересную ___ (книга).",
     options: ["книгу", "книги", "книге", "книгой"],
     answer: "книгу",
-    explanationVi: "Tân ngữ trực tiếp của «читать что?» ở Đối cách: giống cái -а → -у.",
+    explanationVi:
+      "Tân ngữ trực tiếp của «читать что?» ở Đối cách: giống cái -а → -у.",
     explanationRu: "Читать (что?) — винительный падеж: книгу.",
   },
   {
@@ -200,8 +207,10 @@ export const CASE_DRILLS = [
     prompt: "Я пью чай с ___ (лимон).",
     options: ["лимоном", "лимона", "лимону", "лимоне"],
     answer: "лимоном",
-    explanationVi: "Giới từ «с + кем/чем?» (với ai/cái gì) dùng Công cụ cách: лимон → лимоном.",
-    explanationRu: "Предлог «с» в значении совместности требует творительного падежа: лимоном.",
+    explanationVi:
+      "Giới từ «с + кем/чем?» (với ai/cái gì) dùng Công cụ cách: лимон → лимоном.",
+    explanationRu:
+      "Предлог «с» в значении совместности требует творительного падежа: лимоном.",
   },
   {
     id: "cs-5",
@@ -209,7 +218,8 @@ export const CASE_DRILLS = [
     prompt: "Мы живём в ___ (Москва).",
     options: ["Москве", "Москву", "Москвы", "Москвой"],
     answer: "Москве",
-    explanationVi: "Chỉ nơi chốn đứng yên «жить где?» dùng Giới cách: Москва → в Москве.",
+    explanationVi:
+      "Chỉ nơi chốn đứng yên «жить где?» dùng Giới cách: Москва → в Москве.",
     explanationRu: "Местонахождение (где?) — предложный падеж: в Москве.",
   },
   {
@@ -218,7 +228,8 @@ export const CASE_DRILLS = [
     prompt: "Завтра мы едем в ___ (Москва).",
     options: ["Москву", "Москве", "Москвы", "Москвой"],
     answer: "Москву",
-    explanationVi: "Chỉ hướng chuyển động «ехать куда?» dùng Đối cách: в Москву (phân biệt với ở đâu: в Москве).",
+    explanationVi:
+      "Chỉ hướng chuyển động «ехать куда?» dùng Đối cách: в Москву (phân biệt với ở đâu: в Москве).",
     explanationRu: "Направление (куда?) — винительный падеж: в Москву.",
   },
   {
@@ -227,8 +238,10 @@ export const CASE_DRILLS = [
     prompt: "Я приехал из ___ (Вьетнам).",
     options: ["Вьетнама", "Вьетнаму", "Вьетнамом", "Вьетнаме"],
     answer: "Вьетнама",
-    explanationVi: "Giới từ «из» (từ đâu đến) luôn đi với Sinh cách: из Вьетнама.",
-    explanationRu: "Предлог «из» (откуда?) требует родительного падежа: из Вьетнама.",
+    explanationVi:
+      "Giới từ «из» (từ đâu đến) luôn đi với Sinh cách: из Вьетнама.",
+    explanationRu:
+      "Предлог «из» (откуда?) требует родительного падежа: из Вьетнама.",
   },
   {
     id: "cs-8",
@@ -236,7 +249,8 @@ export const CASE_DRILLS = [
     prompt: "Сегодня мы идём к ___ (врач).",
     options: ["врачу", "врача", "врачом", "враче"],
     answer: "врачу",
-    explanationVi: "Giới từ «к + кому?» (đến gặp ai) luôn đi với Tặng cách: к врачу.",
+    explanationVi:
+      "Giới từ «к + кому?» (đến gặp ai) luôn đi với Tặng cách: к врачу.",
     explanationRu: "Предлог «к» всегда требует дательного падежа: к врачу.",
   },
   {
@@ -245,8 +259,10 @@ export const CASE_DRILLS = [
     prompt: "Мой старший брат работает ___ (инженер).",
     options: ["инженером", "инженера", "инженеру", "инженере"],
     answer: "инженером",
-    explanationVi: "Sau «работать / стать кем?» (làm nghề gì) luôn dùng Công cụ cách: инженером.",
-    explanationRu: "Профессия после «работать» — творительный падеж: инженером.",
+    explanationVi:
+      "Sau «работать / стать кем?» (làm nghề gì) luôn dùng Công cụ cách: инженером.",
+    explanationRu:
+      "Профессия после «работать» — творительный падеж: инженером.",
   },
   {
     id: "cs-10",
@@ -254,8 +270,10 @@ export const CASE_DRILLS = [
     prompt: "Они часто говорят о ___ (Россия).",
     options: ["России", "Россию", "Россией", "Россие"],
     answer: "России",
-    explanationVi: "Sau «о чём?» danh từ giống cái kết thúc bằng -ия chuyển thành -ии: о России.",
-    explanationRu: "У существительных на -ия в предложном падеже окончание -ии: о России.",
+    explanationVi:
+      "Sau «о чём?» danh từ giống cái kết thúc bằng -ия chuyển thành -ии: о России.",
+    explanationRu:
+      "У существительных на -ия в предложном падеже окончание -ии: о России.",
   },
   {
     id: "cs-11",
@@ -263,7 +281,8 @@ export const CASE_DRILLS = [
     prompt: "Кофе без ___ (сахар).",
     options: ["сахара", "сахару", "сахаром", "сахаре"],
     answer: "сахара",
-    explanationVi: "Giới từ «без» (không có) luôn đi với Sinh cách: без сахара.",
+    explanationVi:
+      "Giới từ «без» (không có) luôn đi với Sinh cách: без сахара.",
     explanationRu: "Предлог «без» требует родительного падежа: без сахара.",
   },
   {
@@ -272,8 +291,10 @@ export const CASE_DRILLS = [
     prompt: "Он купил ___ (словарь).",
     options: ["словарь", "словаря", "словарю", "словарём"],
     answer: "словарь",
-    explanationVi: "Danh từ bất động vật giống đực ở Đối cách giữ nguyên hình thức Danh cách: словарь.",
-    explanationRu: "Неодушевлённое мужского рода в винительном падеже не меняется: словарь.",
+    explanationVi:
+      "Danh từ bất động vật giống đực ở Đối cách giữ nguyên hình thức Danh cách: словарь.",
+    explanationRu:
+      "Неодушевлённое мужского рода в винительном падеже не меняется: словарь.",
   },
 ];
 
@@ -284,8 +305,10 @@ export const ASPECT_DRILLS = [
     prompt: "Каждый вечер я ___ по-русски 20 минут.",
     options: ["читаю", "прочитаю"],
     answer: "читаю",
-    explanationVi: "«Каждый вечер» (mỗi tối) chỉ hành động lặp lại → dùng thể chưa hoàn thành (НСВ): читаю.",
-    explanationRu: "Повторяющееся действие («каждый вечер») — несовершенный вид: читаю.",
+    explanationVi:
+      "«Каждый вечер» (mỗi tối) chỉ hành động lặp lại → dùng thể chưa hoàn thành (НСВ): читаю.",
+    explanationRu:
+      "Повторяющееся действие («каждый вечер») — несовершенный вид: читаю.",
   },
   {
     id: "as-2",
@@ -293,7 +316,8 @@ export const ASPECT_DRILLS = [
     prompt: "Я уже ___ эту статью. Она очень интересная!",
     options: ["прочитал", "читал"],
     answer: "прочитал",
-    explanationVi: "«Уже» (đã xong) nhấn mạnh kết quả hoàn tất → dùng thể hoàn thành (СВ): прочитал.",
+    explanationVi:
+      "«Уже» (đã xong) nhấn mạnh kết quả hoàn tất → dùng thể hoàn thành (СВ): прочитал.",
     explanationRu: "Результат действия («уже») — совершенный вид: прочитал.",
   },
   {
@@ -302,7 +326,8 @@ export const ASPECT_DRILLS = [
     prompt: "Завтра я обязательно ___ тебе письмо.",
     options: ["напишу", "буду писать"],
     answer: "напишу",
-    explanationVi: "Hành động đơn lẻ có kết quả cụ thể trong tương lai (viết xong bức thư) → СВ: напишу.",
+    explanationVi:
+      "Hành động đơn lẻ có kết quả cụ thể trong tương lai (viết xong bức thư) → СВ: напишу.",
     explanationRu: "Однократное действие с результатом в будущем — СВ: напишу.",
   },
   {
@@ -329,7 +354,8 @@ export const ASPECT_DRILLS = [
     prompt: "Я весь вечер ___ новые слова.",
     options: ["учил", "выучил"],
     answer: "учил",
-    explanationVi: "«Весь вечер» nhấn mạnh khoảng thời gian thực hiện quá trình học → НСВ: учил.",
+    explanationVi:
+      "«Весь вечер» nhấn mạnh khoảng thời gian thực hiện quá trình học → НСВ: учил.",
     explanationRu: "Длительность процесса («весь вечер») — НСВ: учил.",
   },
   {
@@ -338,7 +364,8 @@ export const ASPECT_DRILLS = [
     prompt: "Наконец я ___ все 33 буквы алфавита!",
     options: ["выучил", "учил"],
     answer: "выучил",
-    explanationVi: "«Наконец» (cuối cùng cũng đã thuộc) nhấn mạnh kết quả → СВ: выучил.",
+    explanationVi:
+      "«Наконец» (cuối cùng cũng đã thuộc) nhấn mạnh kết quả → СВ: выучил.",
     explanationRu: "Достигнутый результат («наконец») — СВ: выучил.",
   },
   {

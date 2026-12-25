@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Russo</string>
+    <string name="title_activity_main">Russo</string>
+    <string name="package_name">vn.russo.app</string>
+    <string name="custom_url_scheme">vn.russo.app</string>
+</resources>

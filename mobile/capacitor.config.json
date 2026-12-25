@@ -1,0 +1,21 @@
+{
+  "appId": "vn.russo.app",
+  "appName": "Russo",
+  "webDir": "www",
+  "backgroundColor": "#faf5ef",
+  "server": {
+    "url": "https://russian-trainer.onrender.com",
+    "cleartext": false,
+    "androidScheme": "https",
+    "errorPath": "offline.html",
+    "allowNavigation": [
+      "russian-trainer.onrender.com"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#faf5ef",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}

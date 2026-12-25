@@ -258,7 +258,12 @@ export function createChatStore(db, now = Date.now, { encryptionKey } = {}) {
         ...row,
         text: row.e2ee ? "" : crypto.decrypt(row.text || ""),
         ...(row.replyTo?.text
-          ? { replyTo: { ...row.replyTo, text: crypto.decrypt(row.replyTo.text) } }
+          ? {
+              replyTo: {
+                ...row.replyTo,
+                text: crypto.decrypt(row.replyTo.text),
+              },
+            }
           : {}),
       };
     },

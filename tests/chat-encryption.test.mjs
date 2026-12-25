@@ -104,7 +104,12 @@ test("1-1 E2EE Secret Chat uses ECDH P-256 + HKDF + AES-GCM and keeps server bli
       ["deriveBits"],
     );
     const fullPub = await crypto.subtle.exportKey("jwk", pair.publicKey);
-    const pub = { kty: fullPub.kty, crv: fullPub.crv, x: fullPub.x, y: fullPub.y };
+    const pub = {
+      kty: fullPub.kty,
+      crv: fullPub.crv,
+      x: fullPub.x,
+      y: fullPub.y,
+    };
     return { pub, priv: pair.privateKey, keyId: await publicKeyId(pub) };
   };
   const alice = await gen();
@@ -150,7 +155,10 @@ test("1-1 E2EE Secret Chat uses ECDH P-256 + HKDF + AES-GCM and keeps server bli
   const summary = summaryOf(stored);
   assert.equal(summary.kind, "e2ee");
   assert.equal(summary.text, "");
-  assert.match(messageText(summary, { me: "bob", lang: "vi-ru" }), /mã hóa đầu cuối/);
+  assert.match(
+    messageText(summary, { me: "bob", lang: "vi-ru" }),
+    /mã hóa đầu cuối/,
+  );
 
   // Server search never returns E2EE messages.
   const found = await chat.search([conv], "bob", "Секретное");

@@ -110,7 +110,8 @@ function collectMistakesAndSkills(records) {
           level: record.exam?.level || "A1",
           completedAt: record.completedAt || null,
           studentAnswer: typeof answers[i] === "string" ? answers[i] : "",
-          correction: typeof item.correction === "string" ? item.correction : "",
+          correction:
+            typeof item.correction === "string" ? item.correction : "",
           feedback: typeof item.feedback === "string" ? item.feedback : "",
           skill,
           question: q,

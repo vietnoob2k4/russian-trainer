@@ -32,7 +32,8 @@ export function ExamScreen() {
   const autoSubmittedRef = useRef(null);
   const hasDeadline = Number.isFinite(exam?.deadlineAt);
   const remainingMs = hasDeadline ? Math.max(0, exam.deadlineAt - now) : null;
-  const remainingSec = remainingMs !== null ? Math.ceil(remainingMs / 1000) : null;
+  const remainingSec =
+    remainingMs !== null ? Math.ceil(remainingMs / 1000) : null;
   // On small screens the question map is a one-line strip: keep the current
   // number visible, and bring a new question's start back into view.
   useEffect(() => {
@@ -47,7 +48,10 @@ export function ExamScreen() {
       cardRef.current.scrollIntoView({ block: "start" });
   }, [index]);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), hasDeadline ? 1000 : 15000);
+    const timer = setInterval(
+      () => setNow(Date.now()),
+      hasDeadline ? 1000 : 15000,
+    );
     return () => clearInterval(timer);
   }, [hasDeadline]);
   useEffect(() => {

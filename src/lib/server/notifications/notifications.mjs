@@ -96,7 +96,10 @@ export function createNotifier({ accounts, notifications } = {}, hub) {
           data: { title, className, dueAt, by: actor.username },
         }),
       ),
-    assignmentGraded: ({ studentId, attemptId, title, className, score }, actor) =>
+    assignmentGraded: (
+      { studentId, attemptId, title, className, score },
+      actor,
+    ) =>
       quietly(() =>
         deliver([studentId], {
           kind: "assignment_graded",

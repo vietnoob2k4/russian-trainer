@@ -607,7 +607,11 @@ export function createClassStore(db, now = Date.now) {
         const attemptId =
           typeof body.attemptId === "string" ? body.attemptId.trim() : "";
         const questionId = Number(body.questionId);
-        if (!Number.isInteger(questionId) || questionId < 0 || questionId > 49) {
+        if (
+          !Number.isInteger(questionId) ||
+          questionId < 0 ||
+          questionId > 49
+        ) {
           throw fail("Mã câu hỏi ghi âm không hợp lệ.", 400);
         }
         const cls = await classroomsCol.findOne(
@@ -690,7 +694,8 @@ export function createClassStore(db, now = Date.now) {
         }
 
         const summary = recomputeResultSummary(questions, nextItems);
-        const teacherName = nameMap.get(actor.id) || actor.username || "Giáo viên";
+        const teacherName =
+          nameMap.get(actor.id) || actor.username || "Giáo viên";
         const nextResult = {
           ...attempt.result,
           ...summary,
@@ -962,8 +967,7 @@ export function createClassStore(db, now = Date.now) {
               "",
             completed: matches.length > 0,
             attemptCount: matches.length,
-            limitReached:
-              a.maxAttempts > 0 && matches.length >= a.maxAttempts,
+            limitReached: a.maxAttempts > 0 && matches.length >= a.maxAttempts,
             bestScore,
             pendingReview: latest?.result?.pendingReview || 0,
             gradedByTeacher: latest?.result?.gradedBy === "teacher",

@@ -246,7 +246,11 @@ export function HomeScreen() {
                     {[10, 30, 40, 50].map((count) => (
                       <option key={count} value={count}>
                         {count === 10
-                          ? pick(lang, "10 câu · Ôn nhanh", "10 вопросов · Быстро")
+                          ? pick(
+                              lang,
+                              "10 câu · Ôn nhanh",
+                              "10 вопросов · Быстро",
+                            )
                           : pick(lang, `${count} câu`, `${count} вопросов`)}
                       </option>
                     ))}

@@ -142,8 +142,7 @@ export function createVocabStore(db, now = Date.now) {
           level: validLevel(body.level, "A1"),
           note:
             typeof body.note === "string" ? body.note.trim().slice(0, 320) : "",
-          tag:
-            typeof body.tag === "string" ? body.tag.trim().slice(0, 60) : "",
+          tag: typeof body.tag === "string" ? body.tag.trim().slice(0, 60) : "",
           source:
             typeof body.source === "string"
               ? body.source.trim().slice(0, 40)
@@ -183,16 +182,24 @@ export function createVocabStore(db, now = Date.now) {
           patch.meaning = meaning;
         }
         if (body.phonetic !== undefined) {
-          patch.phonetic = String(body.phonetic || "").trim().slice(0, 120);
+          patch.phonetic = String(body.phonetic || "")
+            .trim()
+            .slice(0, 120);
         }
         if (body.example !== undefined) {
-          patch.example = String(body.example || "").trim().slice(0, 320);
+          patch.example = String(body.example || "")
+            .trim()
+            .slice(0, 320);
         }
         if (body.note !== undefined) {
-          patch.note = String(body.note || "").trim().slice(0, 320);
+          patch.note = String(body.note || "")
+            .trim()
+            .slice(0, 320);
         }
         if (body.tag !== undefined) {
-          patch.tag = String(body.tag || "").trim().slice(0, 60);
+          patch.tag = String(body.tag || "")
+            .trim()
+            .slice(0, 60);
         }
         if (body.level !== undefined) {
           patch.level = validLevel(body.level, existing.level);

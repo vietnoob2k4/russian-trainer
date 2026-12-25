@@ -214,7 +214,9 @@ test("mistake notebook collects, filters, isolates and clears mastered mistakes"
   assert.equal(stats.longestStreak, 1);
   assert.equal(stats.todayCount, 1);
   assert.equal(stats.todayQuestions, 10);
-  assert.ok(stats.skillStats.some((s) => s.skill === "language" && s.graded === 10));
+  assert.ok(
+    stats.skillStats.some((s) => s.skill === "language" && s.graded === 10),
+  );
 
   const list = await (
     await app.fetch(request("/api/mistakes", {}, studentCookie))
@@ -258,7 +260,11 @@ test("mistake notebook collects, filters, isolates and clears mastered mistakes"
     (q) => bank.A1.find((row) => row[0] === q.prompt)[2],
   );
   const fixGrade = await app.fetch(
-    request("/api/grade", { token: review.token, answers: fixAnswers }, studentCookie),
+    request(
+      "/api/grade",
+      { token: review.token, answers: fixAnswers },
+      studentCookie,
+    ),
   );
   assert.equal(fixGrade.status, 200);
   assert.equal((await fixGrade.json()).score, 100);

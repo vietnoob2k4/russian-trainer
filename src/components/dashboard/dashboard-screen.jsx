@@ -6,7 +6,12 @@ import { useTrainer } from "@/providers/trainer-provider";
 import { apiGet } from "@/lib/client/api-client";
 import { usePaginatedResource } from "@/lib/client/use-paginated-resource";
 import { formatDate, levels, levelNames } from "@/lib/client/constants";
-import { levelNamesRu, pick, profileLabel, skillLabel } from "@/lib/shared/i18n";
+import {
+  levelNamesRu,
+  pick,
+  profileLabel,
+  skillLabel,
+} from "@/lib/shared/i18n";
 import { BlogMiniCalendar } from "@/components/blog/blog-calendar";
 import { useRussoTheme } from "@/lib/client/theme";
 
@@ -104,7 +109,9 @@ export function DashboardScreen() {
   const todayCount = dbStats?.todayCount || 0;
   const todayQuestions = dbStats?.todayQuestions || 0;
   const mistakeCount = dbStats?.mistakeCount || 0;
-  const skillStats = (dbStats?.skillStats || []).filter((item) => item.graded > 0);
+  const skillStats = (dbStats?.skillStats || []).filter(
+    (item) => item.graded > 0,
+  );
   const weakestSkill = skillStats.length
     ? [...skillStats].sort((a, b) => a.score - b.score)[0]
     : null;
@@ -392,9 +399,7 @@ export function DashboardScreen() {
             ✦
           </span>
           <div>
-            <strong>
-              {pick(lang, `${streak} ngày`, `${streak} дн.`)}
-            </strong>
+            <strong>{pick(lang, `${streak} ngày`, `${streak} дн.`)}</strong>
             <small>
               {longestStreak > 0
                 ? pick(

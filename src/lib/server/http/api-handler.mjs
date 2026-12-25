@@ -716,7 +716,10 @@ function createApi({
         if (request.method !== "POST") return methodNotAllowed();
         if (!connection?.vocab?.manage) {
           return json(
-            { error: "Hãy kết nối MongoDB để dùng sổ từ vựng.", code: "DB_REQUIRED" },
+            {
+              error: "Hãy kết nối MongoDB để dùng sổ từ vựng.",
+              code: "DB_REQUIRED",
+            },
             401,
           );
         }

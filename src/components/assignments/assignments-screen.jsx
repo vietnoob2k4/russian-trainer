@@ -202,8 +202,7 @@ export function AssignmentsScreen() {
                     )}
                     {item.timeLimitMinutes > 0 && (
                       <span className="admin-muted-note">
-                        ◷ {item.timeLimitMinutes}{" "}
-                        {pick(lang, "phút", "мин")}
+                        ◷ {item.timeLimitMinutes} {pick(lang, "phút", "мин")}
                       </span>
                     )}
                     {item.maxAttempts > 0 && (

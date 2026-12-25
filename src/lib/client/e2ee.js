@@ -9,8 +9,12 @@ const dec = new TextDecoder();
 const toB64Url = (buffer) => {
   const bytes = new Uint8Array(buffer);
   let binary = "";
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  for (let i = 0; i < bytes.length; i++)
+    binary += String.fromCharCode(bytes[i]);
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 };
 
 const fromB64Url = (str) => {
@@ -23,9 +27,9 @@ const fromB64Url = (str) => {
 };
 
 const toHex = (buffer) =>
-  Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, "0")).join(
-    "",
-  );
+  Array.from(new Uint8Array(buffer), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
 
 function openKeyDb() {
   return new Promise((resolve, reject) => {
@@ -191,8 +195,7 @@ export async function safetyFingerprint(pubA, pubB) {
   );
   const groups = [];
   for (let i = 0; i < 12; i++) {
-    const n =
-      ((digest[i * 2] << 8) | digest[i * 2 + 1]) % 100000;
+    const n = ((digest[i * 2] << 8) | digest[i * 2 + 1]) % 100000;
     groups.push(String(n).padStart(5, "0"));
   }
   return groups.join(" ");

@@ -1311,9 +1311,7 @@ function ClassDetailModal({
                             <span>{sub.fullName || `@${sub.username}`}</span>
                             <strong
                               className={
-                                sub.pendingReview > 0
-                                  ? "is-review"
-                                  : "is-done"
+                                sub.pendingReview > 0 ? "is-review" : "is-done"
                               }
                             >
                               {sub.pendingReview > 0

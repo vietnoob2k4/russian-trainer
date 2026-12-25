@@ -277,7 +277,11 @@ export function MistakesScreen() {
                     ) : (
                       <details className="mistakes-reveal">
                         <summary className="tiny">
-                          {pick(lang, "Xem đáp án & giải thích", "Показать ответ")}
+                          {pick(
+                            lang,
+                            "Xem đáp án & giải thích",
+                            "Показать ответ",
+                          )}
                         </summary>
                         <div className="answer-review good">
                           <strong>

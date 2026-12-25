@@ -57,7 +57,10 @@ const KINDS = {
   },
   assignment_graded: {
     symbol: "✅",
-    heading: ["Bài làm đã được giáo viên chấm", "Преподаватель проверил работу"],
+    heading: [
+      "Bài làm đã được giáo viên chấm",
+      "Преподаватель проверил работу",
+    ],
     tone: "info",
     text: ({ className, score }, lang) =>
       [

@@ -13,3 +13,12 @@ out/
 
 # Private server-side project settings
 appsettings.local.json
+
+# Mobile app build artifacts
+mobile/node_modules/
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
+*.apk
+*.aab
