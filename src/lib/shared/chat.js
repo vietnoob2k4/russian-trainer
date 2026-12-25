@@ -40,6 +40,7 @@ export const isGroupId = (id) => typeof id === "string" && id.startsWith("g-");
 export function kindOf(message) {
   if (message.kind) return message.kind;
   if (message.unsent || message.deletedAt) return "unsent";
+  if (message.e2ee) return "e2ee";
   for (const kind of ["event", "call", "poll", "sticker", "place", "shared"])
     if (message[kind]) return kind;
   const [first, ...rest] = message.files || [];
@@ -219,6 +220,18 @@ export function eventText({ type, targets = [], value }, by, options) {
             "отключили автоудаление сообщений.",
             "отключил(а) автоудаление сообщений.",
           );
+    case "secret":
+      return value
+        ? say(
+            "đã bật mã hóa đầu cuối (Secret Chat).",
+            "включили сквозное шифрование (секретный чат).",
+            "включил(а) сквозное шифрование (секретный чат).",
+          )
+        : say(
+            "đã tắt mã hóa đầu cuối.",
+            "отключили сквозное шифрование.",
+            "отключил(а) сквозное шифрование.",
+          );
     default:
       return "";
   }
@@ -232,6 +245,12 @@ export function messageText(message, options) {
   switch (kindOf(message)) {
     case "unsent":
       return pick(lang, "Tin nhắn đã thu hồi", "Сообщение удалено");
+    case "e2ee":
+      return pick(
+        lang,
+        "🔒 Tin nhắn mã hóa đầu cuối",
+        "🔒 Зашифрованное сообщение",
+      );
     case "hidden":
       return pick(lang, "Bạn đã gỡ một tin nhắn", "Вы удалили сообщение");
     case "expired":

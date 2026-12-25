@@ -74,6 +74,11 @@ function Pending({ item, lang, onRetry, onDiscard }) {
             {(content.text || content.poll) && (
               <p>{content.text || content.poll.question}</p>
             )}
+            {content.e2ee && (
+              <p className="is-e2ee-msg">
+                {pick(lang, "🔒 Tin nhắn mã hóa đầu cuối", "🔒 Зашифровано")}
+              </p>
+            )}
             {content.place && <p>{pick(lang, "Vị trí", "Геопозиция")}</p>}
             {files.length > 0 && !error && (
               <progress value={progress} aria-hidden="true" />
@@ -162,6 +167,7 @@ export function ChatLogView({
   typing,
   actions,
   outbox,
+  e2ee,
 }) {
   const { user, lang } = useTrainer();
   const { log, error, loadOlder, loadNewer, loadLatest } = view;
@@ -322,6 +328,7 @@ export function ChatLogView({
                 isPinned={person.pins.includes(message.id)}
                 isTarget={target?.id === message.id}
                 actions={actions}
+                decryptedText={message.e2ee ? e2ee?.decryptMessage(message) : undefined}
               />
               {readers.has(message.id) && (
                 <Readers

@@ -7,6 +7,7 @@ import { useChat } from "@/providers/chat-provider";
 import { useCall } from "@/providers/call-provider";
 import { activeText, titleOf } from "@/lib/client/chat-names";
 import { useChatLog } from "@/lib/client/use-chat-log";
+import { useE2ee } from "@/lib/client/use-e2ee";
 import { pick } from "@/lib/shared/i18n";
 import { roleName } from "@/lib/shared/permissions";
 import { ChatAvatar } from "./chat-avatar";
@@ -87,6 +88,7 @@ export function ChatThread({ person, onBack, actions: extra }) {
   const { id, call } = person;
   const isGroup = person.kind === "group";
   const view = useChatLog(id);
+  const e2ee = useE2ee(person);
   // `{ type, message }` while answering or correcting a message.
   const [mode, setMode] = useState(null);
   const [forwarded, setForwarded] = useState(null);
@@ -276,6 +278,35 @@ export function ChatThread({ person, onBack, actions: extra }) {
             </span>
           </button>
         )}
+        {person.secretChat && (
+          <div className="chat-bar is-e2ee">
+            <span>
+              🔒{" "}
+              {e2ee.ready
+                ? pick(
+                    lang,
+                    "Mã hóa đầu cuối đang bật — chỉ hai thiết bị này đọc được.",
+                    "Сквозное шифрование включено — читают только эти устройства.",
+                  )
+                : e2ee.waitingForPeer
+                  ? pick(
+                      lang,
+                      "Đang chờ thiết bị kia mở cuộc trò chuyện để trao đổi khóa…",
+                      "Ожидание ключа собеседника…",
+                    )
+                  : pick(
+                      lang,
+                      "Đang thiết lập khóa mã hóa đầu cuối…",
+                      "Настройка сквозного шифрования…",
+                    )}
+            </span>
+            {e2ee.fingerprint && (
+              <button type="button" onClick={() => setInfo("main")}>
+                {pick(lang, "Mã bảo mật", "Ключ")}
+              </button>
+            )}
+          </div>
+        )}
         <ChatLogView
           person={person}
           view={view}
@@ -284,13 +315,32 @@ export function ChatThread({ person, onBack, actions: extra }) {
           typing={typingIn(id)}
           actions={actions}
           outbox={outbox}
+          e2ee={e2ee}
         />
         {person.canSend ? (
           <ChatComposer
             person={person}
             mode={mode}
             onMode={setMode}
-            onSend={(content, files) => outbox.send(id, content, files)}
+            onSend={async (content, files) => {
+              const plainOnly =
+                content.text &&
+                !files?.length &&
+                !content.sticker &&
+                !content.poll &&
+                !content.place &&
+                !content.question &&
+                !content.shared;
+              if (person.secretChat && e2ee.ready && plainOnly) {
+                const sealed = await e2ee.encrypt(content.text);
+                if (sealed) {
+                  const { text: _drop, ...rest } = content;
+                  outbox.send(id, { ...rest, e2ee: sealed }, files);
+                  return;
+                }
+              }
+              outbox.send(id, content, files);
+            }}
             onEdit={(message, text) =>
               text.trim() !== message.text &&
               changeMessage("edit", message, { text })
@@ -301,7 +351,13 @@ export function ChatThread({ person, onBack, actions: extra }) {
         )}
       </div>
       {info && (
-        <ChatInfo person={person} view={info} onView={setInfo} onJump={jump} />
+        <ChatInfo
+          person={person}
+          view={info}
+          onView={setInfo}
+          onJump={jump}
+          e2ee={e2ee}
+        />
       )}
       {forwarded && (
         <ChatForwardDialog

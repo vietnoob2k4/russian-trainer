@@ -168,4 +168,64 @@ export const settingActions = {
     hub.send(user.id, "people", {});
     return { invisible };
   },
+
+  /** Publishes this device's public ECDH P-256 JWK (never accepts private keys). */
+  async "e2ee-key"(ctx, body) {
+    const jwk = body.publicKey;
+    const keyId = body.keyId;
+    if (
+      !jwk ||
+      typeof jwk !== "object" ||
+      jwk.kty !== "EC" ||
+      jwk.crv !== "P-256" ||
+      typeof jwk.x !== "string" ||
+      typeof jwk.y !== "string" ||
+      jwk.x.length > 128 ||
+      jwk.y.length > 128 ||
+      "d" in jwk ||
+      typeof keyId !== "string" ||
+      !/^[0-9a-f]{16}$/.test(keyId)
+    ) {
+      throw fail("Khóa công khai E2EE không hợp lệ.");
+    }
+    const clean = { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y };
+    return ctx.connection.chat.savePublicKey(ctx.user.id, {
+      publicKey: clean,
+      keyId,
+    });
+  },
+
+  /** Returns public keys for a 1-1 conversation so clients derive the shared secret. */
+  async "e2ee-peer"(ctx, body) {
+    const chat = await open(ctx, body);
+    if (chat.isGroup) {
+      throw fail("Mã hóa đầu cuối chỉ hỗ trợ cuộc trò chuyện 1–1.");
+    }
+    const [self, peer] = await Promise.all([
+      ctx.connection.chat.getPublicKey(ctx.user.id),
+      ctx.connection.chat.getPublicKey(chat.id),
+    ]);
+    return {
+      conversationId: chat.conversation._id,
+      secretChat: !!chat.conversation.secretChat,
+      self,
+      peer,
+    };
+  },
+
+  /** Toggles Secret Chat (true 1-1 E2EE) on a direct conversation. */
+  async "secret-chat"(ctx, body) {
+    const chat = await open(ctx, body);
+    if (chat.isGroup) {
+      throw fail("Mã hóa đầu cuối chỉ hỗ trợ cuộc trò chuyện 1–1.");
+    }
+    assertCanSend(chat);
+    const enabled = body.enabled === true;
+    if (enabled === !!chat.conversation.secretChat) {
+      return { secretChat: enabled };
+    }
+    await changeChat(ctx, chat, { $set: { secretChat: enabled } });
+    await post(ctx, chat, { event: { type: "secret", value: enabled } });
+    return { secretChat: enabled };
+  },
 };

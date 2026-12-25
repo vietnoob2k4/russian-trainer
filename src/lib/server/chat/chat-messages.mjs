@@ -65,8 +65,38 @@ function placeOf(place) {
   return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
 }
 
+function e2eeOf(raw) {
+  if (
+    !raw ||
+    typeof raw !== "object" ||
+    raw.v !== 1 ||
+    typeof raw.iv !== "string" ||
+    raw.iv.length < 12 ||
+    raw.iv.length > 64 ||
+    typeof raw.ct !== "string" ||
+    raw.ct.length < 1 ||
+    raw.ct.length > 16000 ||
+    typeof raw.fromKeyId !== "string" ||
+    !/^[0-9a-f]{16}$/.test(raw.fromKeyId) ||
+    typeof raw.toKeyId !== "string" ||
+    !/^[0-9a-f]{16}$/.test(raw.toKeyId)
+  ) {
+    throw fail("Dữ liệu mã hóa đầu cuối không hợp lệ.");
+  }
+  return {
+    v: 1,
+    iv: raw.iv,
+    ct: raw.ct,
+    fromKeyId: raw.fromKeyId,
+    toKeyId: raw.toKeyId,
+  };
+}
+
 /** What a new message says, as far as the request alone can tell. */
 function contentOf(body, userId) {
+  if (body.e2ee !== undefined) {
+    return { text: "", e2ee: e2eeOf(body.e2ee) };
+  }
   if (body.sticker !== undefined)
     return {
       sticker: choiceOf(body.sticker, STICKERS, "Nhãn dán không hợp lệ."),
@@ -214,12 +244,15 @@ export const messageActions = {
     if (ctx.limited("send"))
       throw fail("Bạn nhắn quá nhanh. Hãy chờ một phút.", 429);
     const { connection, user } = ctx;
-    if (body.question)
+    if (content.e2ee && chat.isGroup) {
+      throw fail("Mã hóa đầu cuối (Secret Chat) chỉ hỗ trợ chat 1–1.");
+    }
+    if (body.question && !content.e2ee)
       content.question = await questionOf(
         connection.forUser(user.id),
         body.question,
       );
-    if (body.shared) {
+    if (body.shared && !content.e2ee) {
       if (!ctx.resolveShared)
         throw fail("Tính năng chia sẻ hiện chưa sẵn sàng.", 503);
       content.shared = await ctx.resolveShared(ctx, body.shared);
@@ -233,9 +266,12 @@ export const messageActions = {
       if (!row || !isContent(kindOf(row)))
         throw fail("Không tìm thấy tin nhắn để trả lời.", 404);
       content.replyTo = quoteOf(publicMessage(row));
+      if (content.e2ee) content.replyTo.text = "";
     }
-    const mentions = mentionsOf(content.text, chat);
-    if (mentions) content.mentions = mentions;
+    if (!content.e2ee) {
+      const mentions = mentionsOf(content.text, chat);
+      if (mentions) content.mentions = mentions;
+    }
     return { message: await postWithFiles(ctx, chat, content) };
   },
 

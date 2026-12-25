@@ -115,11 +115,40 @@ function CallCard({ call, me, isOwn, person, lang, onCall }) {
 }
 
 /** The bubble of a message; some kinds are shown without one. */
-function MessageBody({ message, person, me, lang, onCall, onChange }) {
+function MessageBody({
+  message,
+  person,
+  me,
+  lang,
+  onCall,
+  onChange,
+  decryptedText,
+}) {
   const kind = kindOf(message);
   const { text, files } = message;
   if (kind === "unsent")
     return <p className="is-unsent">{messageText(message, { me, lang })}</p>;
+  if (kind === "e2ee") {
+    if (typeof decryptedText === "string") {
+      return (
+        <p className="is-e2ee-msg">
+          <span className="e2ee-lock" aria-hidden="true">
+            🔒
+          </span>{" "}
+          <ChatText text={decryptedText} />
+        </p>
+      );
+    }
+    return (
+      <p className="is-unsent">
+        {pick(
+          lang,
+          "🔒 Tin nhắn mã hóa đầu cuối (chưa giải mã được trên thiết bị này)",
+          "🔒 Зашифрованное сообщение (нет ключа на этом устройстве)",
+        )}
+      </p>
+    );
+  }
   if (kind === "sticker") return <ChatSticker id={message.sticker} />;
   if (kind === "place") return <PlaceCard place={message.place} lang={lang} />;
   if (kind === "poll")
@@ -354,6 +383,7 @@ export const ChatMessage = memo(function ChatMessage({
   isPinned,
   isTarget,
   actions,
+  decryptedText,
 }) {
   if (message.event)
     return <ChatEvent message={message} person={person} me={me} lang={lang} />;
@@ -420,6 +450,7 @@ export const ChatMessage = memo(function ChatMessage({
             lang={lang}
             onCall={actions.call}
             onChange={actions.update}
+            decryptedText={decryptedText}
           />
           <time
             dateTime={message.createdAt}

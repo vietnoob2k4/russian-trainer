@@ -33,6 +33,7 @@ function settingsOf(conversation, userId, now) {
     nicknames: conversation.nicknames || {},
     pins: conversation.pins || [],
     ttl: conversation.ttl || 0,
+    secretChat: !conversation.kind && !!conversation.secretChat,
     muted: own.mutedUntil > now ? own.mutedUntil : 0,
     pinned: !!own.pinned,
     archived: !!own.archived,

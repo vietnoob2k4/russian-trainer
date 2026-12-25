@@ -428,11 +428,12 @@ function GroupPhoto({ group }) {
  * Everything about a conversation that is not a message. `view` is the part
  * of it that is open; `onView(null)` closes the panel.
  */
-export function ChatInfo({ person, view, onView, onJump }) {
+export function ChatInfo({ person, view, onView, onJump, e2ee }) {
   const { user, lang } = useTrainer();
   const { change, setSelected, visit } = useChat();
   const { enter, current } = useCall();
   const [dialog, setDialog] = useState(null);
+  const [showFingerprint, setShowFingerprint] = useState(false);
   const panel = useRef(null);
   const { id } = person;
   const isGroup = person.kind === "group";
@@ -637,6 +638,62 @@ export function ChatInfo({ person, view, onView, onJump }) {
 
         <section>
           <h4>{pick(lang, "Quyền riêng tư", "Конфиденциальность")}</h4>
+          {!isGroup && person.canSend && e2ee && (
+            <>
+              <Row
+                icon="lock"
+                text={
+                  person.secretChat
+                    ? pick(
+                        lang,
+                        "Tắt mã hóa đầu cuối (Secret Chat)",
+                        "Выключить сквозное шифрование",
+                      )
+                    : pick(
+                        lang,
+                        "Bật mã hóa đầu cuối (Secret Chat)",
+                        "Включить сквозное шифрование",
+                      )
+                }
+                value={person.secretChat ? "ON" : "OFF"}
+                onClick={async () => {
+                  const next = !person.secretChat;
+                  if (next) await e2ee.syncKeys();
+                  await change("secret-chat", { with: id, enabled: next });
+                }}
+              />
+              {person.secretChat && e2ee.fingerprint && (
+                <div className="chat-e2ee-card">
+                  <button
+                    type="button"
+                    className="chat-e2ee-toggle"
+                    onClick={() => setShowFingerprint((v) => !v)}
+                  >
+                    🔒{" "}
+                    {showFingerprint
+                      ? pick(lang, "Ẩn mã bảo mật", "Скрыть код безопасности")
+                      : pick(
+                          lang,
+                          "Xem mã bảo mật (60 số)",
+                          "Показать код безопасности",
+                        )}
+                  </button>
+                  {showFingerprint && (
+                    <div className="chat-e2ee-fp">
+                      <code>{e2ee.fingerprint}</code>
+                      <small>
+                        {pick(
+                          lang,
+                          "Đối chiếu dãy số này với người kia để xác nhận không có bên thứ ba nghe lén.",
+                          "Сравните эти цифры с собеседником для проверки подлинности ключа.",
+                        )}
+                      </small>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
           {person.canSend && isAdmin && (
             <div className="chat-info-row">
               <ChatIcon name="timer" />

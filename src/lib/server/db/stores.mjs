@@ -37,7 +37,9 @@ export function createStores(
   const blog = createBlogStore(db);
   const feedback = createFeedbackStore(db, now);
   const profile = createProfileStore(db, now);
-  const chat = createChatStore(db, now);
+  const chat = createChatStore(db, now, {
+    encryptionKey: env.CHAT_ENCRYPTION_KEY,
+  });
   const resolvedChatMax =
     chatMaxBytes ??
     (Number(env.CHAT_STORAGE_MB) || DEFAULT_STORAGE_MB) * 1024 * 1024;

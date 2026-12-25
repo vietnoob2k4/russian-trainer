@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { previewOf, summaryOf } from "../../shared/chat.js";
 import { accentPattern } from "../../shared/text-match.js";
 import { createTimeIds } from "../db/time-ids.mjs";
+import { createChatCrypto } from "./chat-crypto.mjs";
 
 const PAGE_SIZE = 30;
 // Parts that only some messages have; they are stored and shown as they are.
@@ -19,17 +20,31 @@ const PARTS = [
   "forwarded",
   "reactions",
   "expiresAt",
+  "e2ee",
 ];
 
-export function publicMessage(row) {
+export function publicMessage(row, crypto) {
   const message = {
     id: row._id,
     from: row.senderId,
-    text: row.text || "",
+    text: row.e2ee
+      ? ""
+      : crypto
+        ? crypto.decrypt(row.text || "")
+        : row.text || "",
     createdAt: row.createdAt,
   };
-  for (const part of PARTS)
-    if (row[part] !== undefined) message[part] = row[part];
+  for (const part of PARTS) {
+    if (row[part] === undefined) continue;
+    if (part === "replyTo" && crypto && row.replyTo?.text) {
+      message.replyTo = {
+        ...row.replyTo,
+        text: crypto.decrypt(row.replyTo.text),
+      };
+    } else {
+      message[part] = row[part];
+    }
+  }
   if (row.editedAt) message.edited = true;
   if (row.deletedAt) message.unsent = true;
   return message;
@@ -40,10 +55,27 @@ export function publicMessage(row) {
  * asking: `openChat` decides which conversations a user reaches, and only
  * those may be passed in.
  */
-export function createChatStore(db, now = Date.now) {
+export function createChatStore(db, now = Date.now, { encryptionKey } = {}) {
   const conversations = db.collection("chat_conversations");
   const messages = db.collection("chat_messages");
   const settings = db.collection("chat_settings");
+  const e2eeKeys = db.collection("chat_e2ee_keys");
+  const crypto = createChatCrypto(encryptionKey);
+  const toPublic = (row) => publicMessage(row, crypto);
+  const decryptSummary = (conv) => {
+    if (!conv || !crypto.enabled || !conv.lastMessage?.text) return conv;
+    return {
+      ...conv,
+      lastMessage: {
+        ...conv.lastMessage,
+        text: crypto.decrypt(conv.lastMessage.text),
+      },
+    };
+  };
+  const encryptSummary = (summary) => {
+    if (!crypto.enabled || !summary?.text) return summary;
+    return { ...summary, text: crypto.encrypt(summary.text) };
+  };
 
   const newId = createTimeIds(now);
 
@@ -92,10 +124,10 @@ export function createChatStore(db, now = Date.now) {
       returnDocument: "after",
     });
     if (!row) return null;
-    const message = publicMessage(row);
+    const message = toPublic(row);
     await conversations.updateOne(
       { _id: row.conversationId, "lastMessage.id": id },
-      { $set: { lastMessage: summaryOf(message) } },
+      { $set: { lastMessage: encryptSummary(summaryOf(message)) } },
     );
     return message;
   }
@@ -103,7 +135,28 @@ export function createChatStore(db, now = Date.now) {
   return {
     newId,
     change,
+    encryptionEnabled: crypto.enabled,
     keyOf: (a, b) => [a, b].sort().join(":"),
+    async savePublicKey(userId, { publicKey, keyId }) {
+      const updatedAt = new Date(now());
+      await e2eeKeys.updateOne(
+        { _id: userId },
+        { $set: { publicKey, keyId, updatedAt } },
+        { upsert: true },
+      );
+      return { userId, publicKey, keyId, updatedAt };
+    },
+    async getPublicKey(userId) {
+      const doc = await e2eeKeys.findOne({ _id: userId });
+      return doc
+        ? {
+            userId: doc._id,
+            publicKey: doc.publicKey,
+            keyId: doc.keyId,
+            updatedAt: doc.updatedAt,
+          }
+        : null;
+    },
     async initialize() {
       await Promise.all([
         messages.createIndex({ conversationId: 1, _id: -1 }),
@@ -117,12 +170,15 @@ export function createChatStore(db, now = Date.now) {
       ]);
     },
 
-    conversation: (key) => conversations.findOne({ _id: key }),
-    conversationsOf: (userId) =>
-      conversations
-        .find({ participants: userId })
-        .sort({ updatedAt: -1 })
-        .toArray(),
+    conversation: async (key) =>
+      decryptSummary(await conversations.findOne({ _id: key })),
+    conversationsOf: async (userId) =>
+      (
+        await conversations
+          .find({ participants: userId })
+          .sort({ updatedAt: -1 })
+          .toArray()
+      ).map(decryptSummary),
 
     /** Whether a user is in any of these conversations. */
     isInAny: async (keys, userId) =>
@@ -173,7 +229,7 @@ export function createChatStore(db, now = Date.now) {
           messages: [
             ...older.slice(0, half).reverse(),
             ...newer.slice(0, half),
-          ].map(publicMessage),
+          ].map(toPublic),
           hasMore: older.length > half,
           hasNewer: newer.length > half,
         };
@@ -181,20 +237,31 @@ export function createChatStore(db, now = Date.now) {
       if (after) {
         const rows = await find({ $gt: after }, 1, PAGE_SIZE + 1);
         return {
-          messages: rows.slice(0, PAGE_SIZE).map(publicMessage),
+          messages: rows.slice(0, PAGE_SIZE).map(toPublic),
           hasNewer: rows.length > PAGE_SIZE,
         };
       }
       const rows = await find(before ? { $lt: before } : {}, -1, PAGE_SIZE + 1);
       return {
-        messages: rows.slice(0, PAGE_SIZE).reverse().map(publicMessage),
+        messages: rows.slice(0, PAGE_SIZE).reverse().map(toPublic),
         hasMore: rows.length > PAGE_SIZE,
       };
     },
 
     /** The stored row, which the functions below take. */
-    message: (conversation, id, userId) =>
-      messages.findOne(visible(conversation, userId, { $eq: id })),
+    message: async (conversation, id, userId) => {
+      const row = await messages.findOne(
+        visible(conversation, userId, { $eq: id }),
+      );
+      if (!row || !crypto.enabled) return row;
+      return {
+        ...row,
+        text: row.e2ee ? "" : crypto.decrypt(row.text || ""),
+        ...(row.replyTo?.text
+          ? { replyTo: { ...row.replyTo, text: crypto.decrypt(row.replyTo.text) } }
+          : {}),
+      };
+    },
 
     async pinned(conversation, userId) {
       const pins = conversation.pins || [];
@@ -204,41 +271,89 @@ export function createChatStore(db, now = Date.now) {
         .toArray();
       return rows
         .sort((a, b) => pins.indexOf(b._id) - pins.indexOf(a._id))
-        .map(publicMessage);
+        .map(toPublic);
     },
 
     /** Messages in any of `found` that contain `text`, newest first. */
     async search(found, userId, text) {
       if (!found.length) return [];
-      const rows = await messages
+      if (!crypto.enabled) {
+        const rows = await messages
+          .find({
+            $or: found.map((conversation) => visible(conversation, userId)),
+            e2ee: { $exists: false },
+            text: { $regex: accentPattern(text), $options: "i" },
+          })
+          .sort({ _id: -1 })
+          .limit(PAGE_SIZE)
+          .toArray();
+        return rows.map((row) => ({
+          conversationId: row.conversationId,
+          message: toPublic(row),
+        }));
+      }
+      // When server-side encryption at rest is enabled, match in memory after
+      // decrypting non-E2EE cloud messages. E2EE messages are never searchable.
+      const matcher = new RegExp(accentPattern(text), "i");
+      const candidates = await messages
         .find({
           $or: found.map((conversation) => visible(conversation, userId)),
-          text: { $regex: accentPattern(text), $options: "i" },
+          e2ee: { $exists: false },
         })
         .sort({ _id: -1 })
-        .limit(PAGE_SIZE)
+        .limit(400)
         .toArray();
-      return rows.map((row) => ({
-        conversationId: row.conversationId,
-        message: publicMessage(row),
-      }));
+      const hits = [];
+      for (const row of candidates) {
+        const message = toPublic(row);
+        if (message.text && matcher.test(message.text)) {
+          hits.push({ conversationId: row.conversationId, message });
+          if (hits.length >= PAGE_SIZE) break;
+        }
+      }
+      return hits;
     },
 
     /** Messages with files of these `kinds`, or else with links. */
     async media(conversation, userId, kinds, before) {
-      const rows = await messages
+      if (kinds || !crypto.enabled) {
+        const rows = await messages
+          .find({
+            ...visible(conversation, userId, before ? { $lt: before } : {}),
+            ...(kinds
+              ? { "files.kind": { $in: kinds } }
+              : {
+                  e2ee: { $exists: false },
+                  text: { $regex: "https?://", $options: "i" },
+                }),
+          })
+          .sort({ _id: -1 })
+          .limit(PAGE_SIZE + 1)
+          .toArray();
+        return {
+          messages: rows.slice(0, PAGE_SIZE).map(toPublic),
+          hasMore: rows.length > PAGE_SIZE,
+        };
+      }
+      const candidates = await messages
         .find({
           ...visible(conversation, userId, before ? { $lt: before } : {}),
-          ...(kinds
-            ? { "files.kind": { $in: kinds } }
-            : { text: { $regex: "https?://", $options: "i" } }),
+          e2ee: { $exists: false },
         })
         .sort({ _id: -1 })
-        .limit(PAGE_SIZE + 1)
+        .limit(400)
         .toArray();
+      const matched = [];
+      for (const row of candidates) {
+        const msg = toPublic(row);
+        if (/https?:\/\//i.test(msg.text || "")) {
+          matched.push(msg);
+          if (matched.length > PAGE_SIZE) break;
+        }
+      }
       return {
-        messages: rows.slice(0, PAGE_SIZE).map(publicMessage),
-        hasMore: rows.length > PAGE_SIZE,
+        messages: matched.slice(0, PAGE_SIZE),
+        hasMore: matched.length > PAGE_SIZE,
       };
     },
 
@@ -250,24 +365,41 @@ export function createChatStore(db, now = Date.now) {
     async add(conversation, senderId, content, { id = newId(), unread } = {}) {
       const { _id: conversationId, participants, ttl } = conversation;
       const createdAt = new Date(now());
+      const storedContent = { ...content };
+      if (storedContent.e2ee) {
+        storedContent.text = "";
+        if (storedContent.replyTo?.text) {
+          storedContent.replyTo = { ...storedContent.replyTo, text: "" };
+        }
+      } else if (crypto.enabled) {
+        if (storedContent.text) {
+          storedContent.text = crypto.encrypt(storedContent.text);
+        }
+        if (storedContent.replyTo?.text) {
+          storedContent.replyTo = {
+            ...storedContent.replyTo,
+            text: crypto.encrypt(storedContent.replyTo.text),
+          };
+        }
+      }
       const row = {
         _id: id,
         conversationId,
         senderId,
         text: "",
-        ...content,
+        ...storedContent,
         ...(ttl && !content.event
           ? { expiresAt: new Date(now() + ttl * 1000) }
           : {}),
         createdAt,
       };
       await messages.insertOne(row);
-      const message = publicMessage(row);
+      const message = toPublic(row);
       const others = participants.filter((userId) => userId !== senderId);
       const readers = unread ?? (content.event || content.call ? [] : others);
       await change(conversation, {
         $set: {
-          lastMessage: summaryOf(message),
+          lastMessage: encryptSummary(summaryOf(message)),
           updatedAt: createdAt,
           // Someone who just left the group no longer reads it.
           ...(participants.includes(senderId)
@@ -299,12 +431,16 @@ export function createChatStore(db, now = Date.now) {
     },
 
     async edit(row, text, mentions) {
+      const storedText = crypto.enabled ? crypto.encrypt(text) : text;
+      const storedPreview = crypto.enabled
+        ? crypto.encrypt(previewOf({ text }))
+        : previewOf({ text });
       await messages.updateMany(
         { conversationId: row.conversationId, "replyTo.id": row._id },
-        { $set: { "replyTo.text": previewOf({ text }) } },
+        { $set: { "replyTo.text": storedPreview } },
       );
       return changeMessage(row._id, {
-        $set: { text, mentions, editedAt: new Date(now()) },
+        $set: { text: storedText, mentions, editedAt: new Date(now()) },
       });
     },
 
